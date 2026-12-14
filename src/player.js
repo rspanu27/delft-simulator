@@ -1,0 +1,231 @@
+// player.js: the player's body, how it moves, and the third-person camera.
+//
+// - WASD / arrows move relative to the camera, Shift runs, Space jumps, mouse looks (pointer lock), wheel zooms.
+// - On a bike: the same keys steer toward where you point; speed builds up, the bike leans into turns, the camera
+//   swings in behind when you stop moving the mouse.
+// - Sitting (bench), sitting and lying on the grass, climbing onto the TU Delft letters, waving: poses from one rig.
+// - Collision: building footprints (2D), extra solids (sign letters, the Library cone), water (you cannot walk into a
+//   canal), tree trunks. Walkable surfaces (the Library's grass roof, low platforms) lift you up when the step is small
+//   enough; a step that is too high is a wall.
+import * as THREE from 'three';
+import { createCharacter } from './character.js';
+import { rideBike } from './bike.js';
+import { inside, closest } from './geom.js';
+
+const R = 0.35, WALK = 2.9, RUN = 6.2, BIKE = 7.2, BIKE_FAST = 10.8, STRIDE = 1.35, EYE = 1.5, STEP = 0.65;
+
+export function createPlayer({ camera, dom, world, look }) {
+  const pos = new THREE.Vector3(0, 0, 0);
+  const st = {
+    yaw: 0, camYaw: 0, camPitch: -0.12, vy: 0, ground: true, phase: 0, camDist: 5, zoom: 5, mode: 'walk',
+    speed: 0, bikeV: 0, bikeDist: 0, lean: 0, wave: 0, waveT: 0, t: 0, idleMouse: 0, seat: null, climb: null, photo: null, sprint: false,
+  };
+  const keys = new Set();
+  const input = { mx: 0, mz: 0, run: false, touch: false };
+  const char = createCharacter(look);
+  const rig = new THREE.Group(); rig.add(char.root);
+  let bike = null, bikeColor = '#1f1f22';
+
+  // ---- input
+  addEventListener('keydown', e => {
+    if (e.target?.tagName === 'INPUT') return;
+    keys.add(e.code);
+    if (e.code === 'Space' && !e.repeat) jump();
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  addEventListener('mousemove', e => { if (document.pointerLockElement === dom) addLook(e.movementX, e.movementY); });
+  dom.addEventListener('wheel', e => { st.zoom = THREE.MathUtils.clamp(st.zoom * (1 + Math.sign(e.deltaY) * 0.12), 2.2, 16); e.preventDefault(); }, { passive: false });
+  function addLook(dx, dy, k = 0.0025) {
+    const inv = world.settings?.invertY ? -1 : 1, sens = world.settings?.sensitivity ?? 1;
+    st.camYaw -= dx * k * sens; st.camPitch = THREE.MathUtils.clamp(st.camPitch - dy * k * sens * inv, -1.25, 0.85); st.idleMouse = 0;
+  }
+  function jump() {
+    if (st.mode === 'walk' && st.ground) { st.vy = 5.4; st.ground = false; }
+    else if (st.mode === 'sit' || st.mode === 'sitGround' || st.mode === 'lie') stand();
+  }
+
+  // ---- the world: ground height under a point, and what blocks it
+  function groundAt(x, z, y) {
+    let g = world.heightAt(x, z);
+    for (const f of world.surfaces) { const h = f(x, z); if (h !== null && h <= y + STEP && h > g) g = h; }
+    for (const b of world.grid.at(x, z)) if ((b.platform || b.top - b.base < 30) && !b.walkable && b.top <= y + STEP && b.top > g && inside(b.rings, x, z)) g = b.top;
+    return g;
+  }
+  function blockedSurface(x, z, y) { // a walkable surface too high to step onto
+    for (const f of world.surfaces) { const h = f(x, z); if (h !== null && h > y + STEP) return true; }
+    return false;
+  }
+  const near = (x, z, r) => { const s = new Set(); for (const [a, b] of [[r, r], [-r, r], [r, -r], [-r, -r]]) for (const rec of world.grid.at(x + a, z + b)) s.add(rec); return s; };
+  function collide(r) {
+    for (const b of near(pos.x, pos.z, r)) {
+      if (b.walkable || pos.y > b.top - 0.2 || pos.y + 1.8 < b.base) continue;
+      let best = null;
+      for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
+        const c = closest(pos.x, pos.z, ...ring[i], ...ring[(i + 1) % ring.length]);
+        if (!best || c[2] < best[2]) best = c;
+      }
+      if (!best) continue;
+      const d = Math.sqrt(best[2]), into = inside(b.rings, pos.x, pos.z);
+      if (!into && d >= r) continue;
+      const nx = (pos.x - best[0]) / (d || 1), nz = (pos.z - best[1]) / (d || 1), s = into ? -1 : 1;
+      pos.x = best[0] + nx * s * r; pos.z = best[1] + nz * s * r;
+      if (st.mode === 'bike') st.bikeV *= 0.6;
+    }
+    for (const t of world.trunks.at(pos.x, pos.z)) {
+      const dx = pos.x - t[0], dz = pos.z - t[1], d = Math.hypot(dx, dz), m = r * 0.7 + t[2];
+      if (d < m && d > 1e-4) { pos.x = t[0] + dx / d * m; pos.z = t[1] + dz / d * m; }
+    }
+  }
+  const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > b.base - 1 && inside(b.rings, x, z))
+    || world.surfaces.some(f => { const h = f(x, z); return h !== null && y < h + 0.3; });
+
+  // ---- actions (main.js decides when they apply)
+  function mount(color) {
+    bikeColor = color || bikeColor;
+    if (bike) rig.remove(bike.group);
+    bike = rideBike(bikeColor); rig.add(bike.group);
+    st.mode = 'bike'; st.bikeV = 0; st.zoom = Math.max(st.zoom, 6.5);
+  }
+  function dismount() {
+    const out = { x: pos.x, z: pos.z, yaw: st.yaw, color: bikeColor };
+    if (bike) { rig.remove(bike.group); bike = null; }
+    // step off to the side
+    pos.x += Math.cos(st.yaw) * 0.8; pos.z -= Math.sin(st.yaw) * 0.8;
+    st.mode = 'walk'; st.bikeV = 0; st.zoom = Math.min(st.zoom, 5.5);
+    return out;
+  }
+  function sitAt(seat) { st.mode = 'sit'; st.seat = seat; pos.set(seat.x, world.heightAt(seat.x, seat.z), seat.z); st.yaw = seat.yaw; }
+  function sitGround() { st.mode = st.mode === 'sitGround' ? 'lie' : 'sitGround'; }
+  function stand() {
+    if (st.mode === 'sign') return climbDown();
+    if (st.mode === 'sit' && st.seat) { pos.x -= Math.sin(st.yaw) * 0.7; pos.z -= Math.cos(st.yaw) * 0.7; }
+    st.mode = 'walk'; st.seat = null; st.photo = null;
+  }
+  function climbTo(seat, photo) {
+    st.mode = 'climb';
+    const fx = -Math.sin(seat.yaw), fz = -Math.cos(seat.yaw);
+    st.climb = { seat, photo, t: 0, from: pos.clone(), foot: new THREE.Vector3(seat.x + fx * 0.75, groundAt(seat.x + fx * 0.75, seat.z + fz * 0.75, pos.y + 0.5), seat.z + fz * 0.75) };
+  }
+  function climbDown() {
+    const s = st.seat; st.photo = null; st.seat = null; st.mode = 'walk';
+    if (s) { const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw); pos.set(s.x + fx * 1.4, 0, s.z + fz * 1.4); pos.y = groundAt(pos.x, pos.z, 0.5); st.vy = 0; }
+  }
+  function wave() { st.waveT = 2.2; }
+
+  const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3(), pivot = new THREE.Vector3(), dir = new THREE.Vector3();
+  function update(dt) {
+    dt = Math.min(dt, 0.05); st.t += dt; st.idleMouse += dt;
+    fwd.set(-Math.sin(st.camYaw), 0, -Math.cos(st.camYaw)); right.set(-fwd.z, 0, fwd.x);
+    move.set(0, 0, 0);
+    if (keys.has('KeyW') || keys.has('ArrowUp')) move.add(fwd);
+    if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(fwd);
+    if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+    if (input.mx || input.mz) move.addScaledVector(right, input.mx).addScaledVector(fwd, -input.mz);
+    const amount = Math.min(1, move.length());
+    st.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || input.run;
+    const x0 = pos.x, z0 = pos.z;
+    st.waveT = Math.max(0, st.waveT - dt);
+    st.wave += ((st.waveT > 0 ? 1 : 0) - st.wave) * Math.min(1, dt * 8);
+
+    if (st.mode === 'walk') {
+      if (amount > 0.05) {
+        move.normalize().multiplyScalar((st.sprint ? RUN : WALK) * amount * dt);
+        tryMove(move.x, move.z, R);
+        const want = Math.atan2(-move.x, -move.z);
+        st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * Math.min(1, dt * 12);
+      }
+      collide(R);
+      physics(dt);
+    } else if (st.mode === 'bike') {
+      let target = 0;
+      if (amount > 0.05) {
+        const want = Math.atan2(-move.x, -move.z), diff = Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw));
+        if (Math.abs(diff) > 2.3 && st.bikeV > 0.5) target = 0;                       // pulling back: brake
+        else {
+          const rate = Math.min(2.4, 0.9 + st.bikeV * 0.25);
+          const turn = THREE.MathUtils.clamp(diff, -rate * dt, rate * dt);
+          st.yaw += turn; st.lean += ((-turn / dt) * st.bikeV * 0.035 - st.lean) * Math.min(1, dt * 6);
+          target = (st.sprint ? BIKE_FAST : BIKE) * amount * Math.max(0.2, Math.cos(diff));
+        }
+      } else st.lean *= Math.max(0, 1 - dt * 4);
+      st.lean = THREE.MathUtils.clamp(st.lean, -0.35, 0.35);
+      st.bikeV += (target - st.bikeV) * Math.min(1, dt * (target > st.bikeV ? 1.2 : 2.5));
+      const s = st.bikeV * dt;
+      tryMove(-Math.sin(st.yaw) * s, -Math.cos(st.yaw) * s, 0.45);
+      collide(0.45);
+      physics(dt);
+      st.bikeDist += Math.hypot(pos.x - x0, pos.z - z0);
+      bike.spin(st.bikeDist);
+      // the camera swings in behind the bike when the mouse is left alone
+      if (st.idleMouse > 1.2 && st.bikeV > 1) st.camYaw += Math.atan2(Math.sin(st.yaw - st.camYaw), Math.cos(st.yaw - st.camYaw)) * Math.min(1, dt * 1.6);
+    } else if (st.mode === 'climb') {
+      const c = st.climb; c.t += dt;
+      if (c.t < 0.5) { pos.lerpVectors(c.from, c.foot, c.t / 0.5); st.yaw += Math.atan2(Math.sin(c.seat.yaw + Math.PI - st.yaw), Math.cos(c.seat.yaw + Math.PI - st.yaw)) * Math.min(1, dt * 10); }
+      else if (c.t < 1.9) { const k = (c.t - 0.5) / 1.4; pos.set(c.foot.x + (c.seat.x - c.foot.x) * k, c.foot.y + (c.seat.y - c.foot.y) * Math.sin(k * Math.PI / 2), c.foot.z + (c.seat.z - c.foot.z) * k); }
+      else { st.mode = 'sign'; st.seat = c.seat; st.photo = c.photo; pos.set(c.seat.x, c.seat.y, c.seat.z); st.yaw = c.seat.yaw; }
+    }
+    st.speed = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
+
+    // ---- pose
+    const moved = Math.hypot(pos.x - x0, pos.z - z0);
+    st.phase = (st.phase + moved / (STRIDE * (st.sprint ? 1.5 : 1) * 2)) % 1;
+    const k = Math.min(1, moved / dt / WALK), run = THREE.MathUtils.clamp((moved / dt - WALK) / (RUN - WALK), 0, 1);
+    const poseMode = st.mode === 'walk' ? (st.ground ? 'walk' : 'air') : st.mode === 'sign' ? 'sitHigh' : st.mode;
+    char.pose({ mode: poseMode, phase: st.phase, k, run, t: st.t, wave: st.wave, crank: -st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), lean: st.lean });
+    rig.position.copy(pos);
+    rig.rotation.set(0, st.yaw, 0);
+    if (bike) { bike.group.rotation.z = st.lean; char.root.rotation.z = 0; }
+
+    updateCamera(dt);
+  }
+
+  function tryMove(dx, dz, r) {
+    const water = (x, z) => world.water(x, z) && pos.y < 0.6;
+    const ok = (x, z) => !water(x, z) && !blockedSurface(x, z, pos.y);
+    if (ok(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; return; }
+    if (ok(pos.x + dx, pos.z)) { pos.x += dx; if (st.mode === 'bike') st.bikeV *= 0.85; return; }
+    if (ok(pos.x, pos.z + dz)) { pos.z += dz; if (st.mode === 'bike') st.bikeV *= 0.85; return; }
+    if (st.mode === 'bike') st.bikeV *= 0.5;
+  }
+  function physics(dt) {
+    const g = groundAt(pos.x, pos.z, pos.y);
+    st.vy -= 15 * dt; pos.y += st.vy * dt;
+    if (pos.y <= g) { pos.y = g; st.vy = 0; st.ground = true; }
+    else if (st.ground && pos.y - g < STEP && st.vy <= 0) pos.y = g; // follow slopes and steps down
+    else st.ground = false;
+  }
+
+  function updateCamera(dt) {
+    if (st.photo) { // the graduation photo: pull back in front of the sign, frame the sitter and the letters
+      const p = st.photo, tx = (pos.x + p.cx) / 2, tz = (pos.z + p.cz) / 2;
+      camera.position.lerp(dir.set(p.x, p.y, p.z), Math.min(1, dt * 2.2));
+      pivot.set(tx, pos.y * 0.55 + 0.9, tz);
+      camera.lookAt(pivot);
+      setFov(camera.aspect < 1 ? 70 : 46, dt);
+      return;
+    }
+    const sitting = st.mode !== 'walk' && st.mode !== 'bike';
+    pivot.set(pos.x, pos.y + (sitting ? (st.mode === 'sign' ? 0.9 : 0.9) : EYE), pos.z);
+    dir.set(Math.sin(st.camYaw) * Math.cos(st.camPitch), -Math.sin(st.camPitch), Math.cos(st.camYaw) * Math.cos(st.camPitch));
+    const want = st.zoom * (st.sprint && st.speed > 3 ? 1.1 : 1) * (st.mode === 'bike' ? 1.15 : 1);
+    let free = want;
+    for (let t = 0.3; t <= want; t += 0.25) { const x = pivot.x + dir.x * t, y = pivot.y + dir.y * t, z = pivot.z + dir.z * t; if (camSolid(x, y, z)) { free = Math.max(0.3, t - 0.3); break; } }
+    st.camDist = free < st.camDist ? free : st.camDist + (free - st.camDist) * Math.min(1, dt * 3);
+    camera.position.copy(pivot).addScaledVector(dir, st.camDist);
+    rig.visible = st.camDist > 1.0;
+    camera.lookAt(pivot);
+    setFov((camera.aspect < 1 ? 72 : 55) + (st.speed > 6.5 ? 5 : 0), dt);
+  }
+  function setFov(f, dt) { if (Math.abs(camera.fov - f) > 0.05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
+
+  return {
+    rig, pos, state: st, input, character: char, update, addLook, keys,
+    get mode() { return st.mode; }, get speed() { return st.speed; }, get yaw() { return st.yaw; },
+    get busy() { return st.mode !== 'walk'; }, get bikeColor() { return bikeColor; },
+    mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump,
+    go(x, z) { pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.mode = 'walk'; },
+    look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
+  };
+}

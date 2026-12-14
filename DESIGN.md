@@ -1,0 +1,77 @@
+# Campus Delft: design
+
+An unofficial, walkable, stylised 1:1 TU Delft campus in the browser. Every later phase checks against this file.
+
+## The user's answers (verbatim where quoted)
+
+1. **Campus / bounds.** TU Delft, the OpenStreetMap campus outline (way 201337847). Start point: **51.999149, 4.374017,
+   in front of the EEMCS building**. This is the world origin (0, 0, 0).
+   - Baked bbox (south, west, north, east): `51.9855, 4.3630, 52.0115, 4.3900` (about 1.85 x 2.9 km, the campus
+     outline plus a margin so the horizon has real buildings).
+   - Local metres: +x east, +z south, y up. Projection: equirectangular around the origin (`tools/fetch_campus.py`).
+   - Ground is flat (Delft is polder at about NAP 0 m), so we bake with `--flat`; water is carved below it.
+2. **Landmarks, most important first** (OSM ids in the baked data):
+   1. EEMCS / EWI, the tallest (tower `w454877744`, 90 m, inside the complex `w551121051`)
+   2. TU Delft Library (`w60302729`)
+   3. Aula (`w44383989`)
+   4. Echo (`w886526035`)
+   5. X TU Delft (`w779656995`, plus X Unit Culture `w44385979`)
+   6. Industrial Design Engineering (Building 32, `w775124204`)
+   7. Civil Engineering and Geosciences (Building 23, `w253721837`, plus Stevin II/III)
+   Plus the **TU Delft letter signs**: one in front of the Aula, one behind Echo.
+3. **Look and feel** (verbatim): "A stylised, open-world, 3D recreation of the TU Delft campus that users can freely
+   explore directly in their browser. The visual style should be realistic in terms of campus layout, building
+   locations, architecture, and proportions, but slightly stylised and playful rather than photorealistic. Think
+   low-poly 3D graphics, clean geometry, natural colours, soft lighting, detailed greenery, and a warm, inviting
+   atmosphere. [...] The overall aesthetic should be similar to a polished, stylised open-world indie game: charming,
+   clean, colourful, and recognisably TU Delft. Prioritise geographical accuracy and recognisable campus architecture
+   over graphical complexity. It should feel like actually being on the TU Delft campus, not walking through a generic
+   3D university environment."
+4. **What the player does.** Walk (WASD), run (Shift), jump (Space), ride the bikes parked around campus (E to mount
+   and dismount), sit on benches, relax on the grass, climb and sit on the TU Delft signs with the camera pulling back
+   for a graduation-style photo, wave, customise the character, see other players with names (multiplayer), discover
+   and learn about landmarks, small optional challenges (cycling between landmarks, finding hidden spots), a minimap.
+   No mandatory missions.
+5. **Only at TU Delft.** Ducks and geese everywhere, especially Mekelpark, ponds and canals: ducks swim, cross paths,
+   group up, rest on the grass, ducklings follow their mother; geese roam, cross bike paths and walk up to players.
+   Bikes, ponds, green spaces.
+6. **Phones:** yes.
+7. **Host:** free hosting and a free domain for now (GitHub Pages: `https://<user>.github.io/<repo>/`).
+
+## Reading of the art direction
+
+- **Light:** a soft early-summer sun (sun path computed for Delft, 52.0 N, on 1 June) with warm lit faces and cool
+  hue-keeping shade; long gentle golden hours; night is deep blue with warm windows and lamps.
+- **Mood:** warm, airy, a little hazy, Dutch sky with big soft clouds. Weather cycles clear / cloudy / rain / mist.
+- **Palette** (sRGB):
+
+| Use | Hex | Note |
+|---|---|---|
+| TU Delft cyan (UI accent, the "U", flags) | `#00A6D6` | identity colour, accent only |
+| TU Delft dark blue (UI text on light, panels) | `#0C2340` | |
+| Campus concrete (Aula, CiTG) | `#b9b3a7` .. `#cfc9bd` | board-marked, warm grey |
+| White render / panels (X, IDE) | `#e9e7e1` | |
+| Dutch brick (housing) | `#9b5a45` | red-brown |
+| Dark roofs (slate, zinc, bitumen) | `#4b5056` | |
+| Glass | `#55656f` | dark tinted, never sky blue |
+| EEMCS end walls and crown | `#c8452f` | the red edges of the tower |
+| Lawn | `#7aa84f` | lush, wet-climate green |
+| Trees | `#5b8c3c` `#6c9a43` `#4d7f36` | |
+| Cycle paths | `#b0574a` | red asphalt, very Dutch |
+| Roads | `#62656a` | |
+| Footpaths and paving | `#cdc6b8` | |
+| Water | `#4d8794` | canals and ponds |
+
+- **UI:** one font (system sans: Segoe UI / Roboto / Helvetica), white text on translucent TU Delft dark blue panels,
+  cyan accents, hierarchy by size and opacity only. Minimal HUD: place name, minimap, a context prompt.
+
+## Name
+
+"Campus Delft" (working title, easy to change in `index.html`). Clearly unofficial: no TU Delft seal or logo in the
+UI; the physical letter signs are modelled as campus landmarks.
+
+## Assumptions to confirm with the user
+
+- The second sign "behind Echo" is placed on the west side of Echo (facing D:DREAM); move it if that is wrong.
+- Multiplayer needs a small relay server (Cloudflare Worker, free tier, in `server/`); until it is deployed the game
+  runs single-player.

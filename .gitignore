@@ -1,0 +1,7 @@
+.snaps/
+__pycache__/
+data/*.raw.json
+.snaps/
+dist/
+labs/
+.claude/

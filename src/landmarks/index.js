@@ -1,0 +1,47 @@
+// landmarks/index.js: the hand-built landmarks, keyed by the OSM id of the map building each one replaces. The
+// extruded building with that id is skipped (buildings.js). A builder returns { object, rings?, solids?, surface? }:
+//   rings    replaces the footprint used for collision (e.g. the Aula: you can walk under the overhang)
+//   solids   extra collision blocks { rings, base, top } (the Library cone, the Aula's raised box)
+//   surface  (x, z) => height or null: walkable ground over the footprint (the Library's grass roof)
+import * as THREE from 'three';
+import { solidMaterial } from '../look.js';
+import eemcs from './eemcs.js';
+import library from './library.js';
+import aula from './aula.js';
+import echo from './echo.js';
+import x, { makeX } from './x.js';
+import ide from './ide.js';
+import citg from './citg.js';
+
+export const LANDMARKS = {
+  w551121051: { key: 'eemcs', build: eemcs },
+  w60302729: { key: 'library', build: library },
+  w44383989: { key: 'aula', build: aula },
+  w886526035: { key: 'echo', build: echo },
+  w779656995: { key: 'x', build: x },
+  w44385979: { key: 'x', build: makeX(14), part: true },
+  w775124204: { key: 'ide', build: ide },
+  w253721837: { key: 'citg', build: citg },
+};
+
+export function buildLandmarks(records, heightAt) {
+  const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], byKey = {};
+  for (const rec of records) {
+    const L = LANDMARKS[rec.id];
+    if (!L) continue;
+    try {
+      const res = L.build({ building: rec, heightAt, solidMat });
+      res.object.name = `landmark:${L.key}`;
+      res.object.traverse(o => { if (o.isMesh) o.geometry.computeBoundingSphere(); });
+      group.add(res.object);
+      if (res.rings) rec.rings = res.rings;
+      for (const s of res.solids || []) solids.push(s);
+      if (res.surface) { rec.walkable = true; surfaces.push(res.surface); }
+      if (!L.part) byKey[L.key] = { rec, res };
+      built.push(L.key);
+    } catch (e) { console.warn(`landmark ${L.key} (${rec.id}) failed to build:`, e); }
+  }
+  let triangles = 0, drawCalls = 0;
+  group.traverse(o => { if (o.isMesh) { drawCalls++; const g = o.geometry; triangles += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  return { group, solids, surfaces, byKey, stats: { landmarks: built, drawCalls, triangles: Math.round(triangles) } };
+}

@@ -1,0 +1,199 @@
+// look.js: the palette, the shared uniforms and the shader chunks every material uses.
+//
+// One sun, two tones: lit = albedo x sun tint, shade = albedo x a cool multiplier borrowed from the sky (hue kept).
+// A real sun shadow map (env.js renders it) decides lit or shade on the ground and walls. Every material ends with
+// the same fog() call, so the campus melts into the horizon colour. The time-of-day and weather code (env.js) writes
+// the uniforms in U once per frame; no material owns its own light.
+import * as THREE from 'three';
+
+export const palette = {
+  // identity
+  cyan: '#00A6D6', navy: '#0C2340',
+  // buildings
+  wall: '#d4cfc5', wallJitter: 0.05,
+  concrete: '#bcb6aa', concreteLight: '#d0cabe', render: '#e9e7e1', brick: '#9b5a45', brickDark: '#7d4636',
+  yellowBrick: '#c4a06c', metal: '#8f969c',
+  roof: '#7d8186', roofPitched: '#5a4a44', roofTile: '#8b4e3c', trim: '#ece9e2', base: '#8f897f',
+  glass: '#4f5f69', red: '#c8452f',
+  // ground
+  ground: '#93ad6c', grass: '#7aa84f', park: '#76a64c', wood: '#5f8f42', pitch: '#6aaa45',
+  water: '#3f7a7c', bank: '#6f6a5f', path: '#cdc6b8', road: '#62656a', cycle: '#b0574a', steps: '#bfb8aa',
+  paving: '#c3bcae', sand: '#d8c9a3',
+  // trees
+  crowns: ['#5b8c3c', '#6c9a43', '#4d7f36', '#79a547'], conifer: '#3d6a3a', trunk: '#6b5a4a',
+  // the default character
+  body: '#f0ebe2', accent: '#00A6D6',
+};
+
+export const lin = hex => new THREE.Color(hex);
+
+// A small tiling value-noise texture (256 x 256, 4 channels of independent noise at different scales). Materials read
+// it instead of computing sin() hashes per pixel (cheap on phones).
+export const noiseTex = (() => {
+  const N = 256, d = new Uint8Array(N * N * 4);
+  const lattice = (cells, seed) => {
+    const g = new Float32Array(cells * cells);
+    let s = seed;
+    for (let i = 0; i < g.length; i++) { s = (s * 16807) % 2147483647; g[i] = s / 2147483647; }
+    return (x, y) => { // smooth value noise, tiling
+      const fx = x * cells / N, fy = y * cells / N, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+      const a = g[(j % cells) * cells + (i % cells)], b = g[(j % cells) * cells + ((i + 1) % cells)];
+      const c = g[((j + 1) % cells) * cells + (i % cells)], e = g[((j + 1) % cells) * cells + ((i + 1) % cells)];
+      const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+      return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + e * su) * sv;
+    };
+  };
+  const ch = [[lattice(8, 11), lattice(16, 12)], [lattice(32, 13), lattice(64, 14)], [lattice(4, 15), lattice(8, 16)], [lattice(128, 17), lattice(256, 18)]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let k = 0; k < 4; k++) {
+    const [a, b] = ch[k]; d[(y * N + x) * 4 + k] = Math.round((a(x, y) * 0.65 + b(x, y) * 0.35) * 255);
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+})();
+
+// Shared uniforms: every material spreads these in. env.js updates the values each frame.
+export const U = {
+  uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, uSunTint: { value: new THREE.Vector3(1, 0.97, 0.92) },
+  uShadeMul: { value: new THREE.Vector3(0.45, 0.52, 0.66) }, uBounce: { value: new THREE.Vector3(0.08, 0.06, 0.04) },
+  uHorizon: { value: lin('#dfe9ef') }, uHorizonSun: { value: lin('#f6eedd') },
+  uFog: { value: new THREE.Vector4(0.0002, 0.00006, 1 / 35, 0.9) }, uFogDesat: { value: 0.15 },
+  uSkyTop: { value: lin('#5e9ad6') }, uSkyMid: { value: lin('#9cc4e8') }, uSunColor: { value: lin('#fff4dc') },
+  uNight: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0.35 }, uTime: { value: 0 },
+  uNoise: { value: noiseTex },
+  uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 2048 },
+  uShadowStrength: { value: 1 },
+};
+
+// Two-tone lighting with a sun shadow map. `n` is the world normal, `wp` the world position.
+export const LIGHT = /* glsl */`
+uniform vec3 uSunDir, uSunTint, uShadeMul, uBounce;
+uniform float uNight, uWet, uTime, uShadowOn, uShadowTexel, uShadowStrength;
+uniform sampler2D uNoise, uShadowMap; uniform mat4 uShadowMat;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float sunShadow(vec3 wp, vec3 n) {
+  if (uShadowOn < 0.5) return 1.0;
+  float ndl = dot(n, uSunDir);
+  vec4 sc = uShadowMat * vec4(wp + n * (0.06 + 0.25 * (1.0 - abs(ndl))), 1.0);
+  vec3 p = sc.xyz * 0.5 + 0.5;
+  vec2 e = min(p.xy, 1.0 - p.xy);
+  float edge = smoothstep(0.0, 0.06, min(e.x, e.y));
+  if (edge <= 0.0 || p.z > 1.0) return 1.0;
+  float z = p.z - 0.0009, t = uShadowTexel, s = 0.0;
+  s += step(z, texture2D(uShadowMap, p.xy + vec2(-0.6, -0.6) * t).r);
+  s += step(z, texture2D(uShadowMap, p.xy + vec2( 0.6, -0.6) * t).r);
+  s += step(z, texture2D(uShadowMap, p.xy + vec2(-0.6,  0.6) * t).r);
+  s += step(z, texture2D(uShadowMap, p.xy + vec2( 0.6,  0.6) * t).r);
+  return mix(1.0, mix(1.0, s * 0.25, uShadowStrength), edge);
+}
+vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
+  albedo *= 1.0 - 0.28 * uWet * (1.0 - abs(n.y) * 0.3);
+  float ndl = dot(n, uSunDir);
+  float lit = smoothstep(-0.04, 0.16, ndl) * shadow;
+  float wall = 1.0 - abs(n.y);
+  vec3 sun = albedo * uSunTint;
+  vec3 form = albedo * mix(uShadeMul, vec3(0.80, 0.80, 0.86) * length(uShadeMul) / 0.97, 0.55) + albedo * uBounce * wall;
+  vec3 castShade = albedo * uShadeMul + albedo * uBounce * wall * 0.5;
+  vec3 shade = ndl < 0.0 ? form : castShade;
+  shade *= min(1.0, 0.62 * luma(sun) / max(luma(shade), 1e-4) + uNight);
+  sun *= mix(1.0, mix(0.84, 1.0, clamp(ndl, 0.0, 1.0)), wall);
+  return mix(shade, sun, lit);
+}`;
+
+// Fog to the horizon colour (distance + analytic height fog), slightly desaturating.
+export const FOG = /* glsl */`
+uniform vec3 uHorizon, uHorizonSun; uniform vec4 uFog; uniform float uFogDesat;
+vec3 horizonColor(vec3 dir) {
+  vec2 d = normalize(dir.xz + 1e-5), s = normalize(uSunDir.xz + 1e-5);
+  return mix(uHorizon, uHorizonSun, pow(max(dot(d, s), 0.0), 4.0) * smoothstep(-0.25, 0.05, uSunDir.y));
+}
+vec3 fog(vec3 col, vec3 wp) {
+  vec3 v = wp - cameraPosition; float d = length(v), k = uFog.z;
+  float fd = 1.0 - exp(-uFog.x * d);
+  float hi = abs(v.y) > 0.01 ? (exp(-k * cameraPosition.y) - exp(-k * wp.y)) / (k * v.y) * d : exp(-k * cameraPosition.y) * d;
+  float f = min(1.0 - (1.0 - fd) * exp(-uFog.y * max(hi, 0.0)), uFog.w);
+  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), uFogDesat * f);
+  return mix(col, horizonColor(v / max(d, 1e-3)), f);
+}`;
+
+// One shared material for anything coloured per vertex (trees, props, landmarks, animals). Instanced meshes with
+// instance colours multiply them in where the vertex attribute aTint says so (default 1 when absent: use opts).
+// opts.tint: a uniform colour multiplier (characters use one material per part). opts.emissive: per-vertex emission
+// lives in the alpha of a vec4 colour? No: parts that glow at night are painted with paintGlow() (attribute aGlow).
+export function solidMaterial(opts = {}) {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...U, uTintColor: { value: new THREE.Color(opts.tint ?? '#ffffff') }, uWind: { value: opts.wind ?? 0 } },
+    vertexColors: true,
+    side: opts.side ?? THREE.FrontSide,
+    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1 },
+    vertexShader: /* glsl */`
+      varying vec3 vCol, vN, vWorld; varying float vGlow;
+      uniform float uTime, uWind;
+      #if HAS_TINT_ATTR
+      attribute float aTint;
+      #endif
+      #if HAS_GLOW
+      attribute float aGlow;
+      #endif
+      void main() {
+        mat4 m = modelMatrix;
+        #ifdef USE_INSTANCING
+        m = m * instanceMatrix;
+        #endif
+        vCol = color;
+        #ifdef USE_INSTANCING_COLOR
+        #if HAS_TINT_ATTR
+        vCol *= mix(vec3(1.0), instanceColor, aTint);
+        #else
+        vCol *= instanceColor;
+        #endif
+        #endif
+        vGlow = 0.0;
+        #if HAS_GLOW
+        vGlow = aGlow;
+        #endif
+        vec4 wp = m * vec4(position, 1.0);
+        if (uWind > 0.0) { // gentle sway for crowns: grows with height above the trunk, slow gusts in world space
+          float h = max(position.y - 2.5, 0.0);
+          float g = sin(uTime * 0.9 + wp.x * 0.05 + wp.z * 0.04) * 0.5 + sin(uTime * 2.3 + wp.x * 0.3) * 0.15;
+          wp.x += g * h * 0.03 * uWind; wp.z += g * h * 0.02 * uWind;
+        }
+        vWorld = wp.xyz;
+        vN = normalize(mat3(m) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */`${LIGHT}${FOG}
+      uniform vec3 uTintColor;
+      varying vec3 vCol, vN, vWorld; varying float vGlow;
+      void main() {
+        vec3 n = normalize(vN);
+        if (!gl_FrontFacing) n = -n;
+        vec3 c = twoTone(vCol * uTintColor, n, sunShadow(vWorld, n));
+        c = fog(c, vWorld);
+        c += vGlow * uNight * vec3(1.0, 0.78, 0.45) * 1.4;
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  return m;
+}
+
+// Paint a geometry with one colour as a vertex attribute (so differently coloured parts merge into one mesh).
+export function paint(geo, hex, glow = 0) {
+  const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
+  return geo;
+}
+
+// Merge-ready: non-indexed, no uv, colour + glow present.
+export function prep(geo) {
+  if (geo.index) geo = geo.toNonIndexed();
+  if (geo.attributes.uv) geo.deleteAttribute('uv');
+  if (geo.attributes.uv1) geo.deleteAttribute('uv1');
+  if (!geo.attributes.color) paint(geo, '#ffffff');
+  if (!geo.attributes.aGlow) geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
+  return geo;
+}

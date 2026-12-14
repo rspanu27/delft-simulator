@@ -1,0 +1,439 @@
+// main.js: Campus Delft. Loads the baked campus, builds the world in stages while the HTML loading bar moves, runs
+// the title flyover, then the game: player, bikes, ducks and geese, landmarks, challenges, multiplayer, UI.
+import * as THREE from 'three';
+import { makeHeightField, buildTerrain } from './terrain.js';
+import { paintGround } from './ground.js';
+import { buildWater } from './water.js';
+import { buildBuildings } from './buildings.js';
+import { buildTrees } from './trees.js';
+import { buildProps } from './props.js';
+import { buildSign } from './sign.js';
+import { buildGrass } from './grass.js';
+import { buildAnimals } from './animals.js';
+import { createEnv, WEATHER } from './env.js';
+import { createPlayer } from './player.js';
+import { createAudio } from './audio.js';
+import { createMap } from './map.js';
+import { createChallenges } from './challenges.js';
+import { createNet } from './net.js';
+import { installTouch } from './touch.js';
+import { installDebug } from './debug.js';
+import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
+import { PLACES } from './info.js';
+import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
+import { toPts, inside, area, closest } from './geom.js';
+import { solidMaterial } from './look.js';
+
+const $ = id => document.getElementById(id);
+const CFG = window.CAMPUS_CONFIG || {};
+const params = new URLSearchParams(location.search);
+const MOBILE = matchMedia('(pointer: coarse)').matches;
+const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = text; };
+const tick = () => new Promise(r => setTimeout(r, 0));
+const fail = msg => { $('status').textContent = msg; $('load').classList.add('error'); throw new Error(msg); };
+const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return { ...d }; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+
+const SETTINGS_KEY = 'campusDelft.settings.v1', LOOK_KEY = 'campusDelft.look.v1';
+const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, names: true, mp: true, clock: 1, weather: 'auto' });
+const QUALITY = {
+  low: { dpr: 1, px: 1.0e6, shadow: 0, shadowRange: 0, shadowEvery: 3, grass: false, treeFar: 700, label: 'Low' },
+  medium: { dpr: Math.min(devicePixelRatio, 1.5), px: 2.3e6, shadow: 2048, shadowRange: 110, shadowEvery: 2, grass: true, treeFar: 1100, label: 'Medium' },
+  high: { dpr: Math.min(devicePixelRatio, 2), px: 3.7e6, shadow: 4096, shadowRange: 160, shadowEvery: 1, grass: true, treeFar: 1700, label: 'High' },
+};
+let preset = settings.quality === 'auto' ? (MOBILE ? 'medium' : 'high') : settings.quality;
+let renderScale = 1;
+const quality = () => QUALITY[preset];
+
+async function load(name) {
+  const res = await fetch(`data/${encodeURIComponent(name)}.json`).catch(() => null);
+  if (!res || !res.ok) fail(`Could not load the campus data (data/${name}.json).`);
+  const total = +res.headers.get('Content-Length') || 1.1e6, reader = res.body.getReader(), parts = [];
+  for (let got = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    bar(Math.min(0.4, 0.4 * got / total));
+  }
+  return JSON.parse(await new Blob(parts).text());
+}
+
+async function main() {
+  const canvas = $('view');
+  if (!canvas.getContext('webgl2')) fail('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.');
+  bar(0.02, 'Fetching the campus map');
+  const data = await load(params.get('data') || 'tudelft');
+  const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(quality().dpr);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
+  camera.layers.enable(1);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = 'The graphics context was lost. Tap to reload.'; $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
+
+  // ---- world
+  bar(0.45, 'Laying out lawns, canals and cycle paths'); await tick();
+  const field = makeHeightField(data.terrain), { heightAt } = field;
+  const ground = paintGround(data, field, renderer);
+  scene.add(buildTerrain(field, ground.texture), buildWater(field));
+
+  bar(0.55, 'Raising the buildings'); await tick();
+  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
+  const landmarks = buildLandmarks(buildings.records, heightAt);
+  scene.add(buildings.group, landmarks.group);
+  const addSolid = s => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of s.rings[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    buildings.grid.add(s, x0, z0, x1, z1);
+  };
+  landmarks.solids.forEach(addSolid);
+  const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && inside(b.rings, x, z));
+  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz)) return [px, pz]; } return [x, z]; };
+
+  // the TU Delft letters: in front of the Aula, and behind Echo
+  const signs = [], signMat = solidMaterial();
+  const aulaSpots = landmarks.byKey.aula?.res.spots;
+  if (aulaSpots?.front) { const f = aulaSpots.front; signs.push({ where: 'Aula', ...signAt(f.x + f.nx * 17, f.z + f.nz * 17, f.nx, f.nz) }); }
+  const echoRec = landmarks.byKey.echo?.rec;
+  if (echoRec) {
+    const r = echoRec.rings[0]; let best = null;
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!best || nx * L < best.s) best = { s: nx * L, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz }; }
+    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 13, best.z + best.nz * 13, best.nx, best.nz) });
+  }
+  function signAt(x, z, nx, nz) {
+    [x, z] = freeNear(x, z, 12);
+    const s = buildSign({ x, z, yaw: Math.atan2(-nx, -nz), base: heightAt(x, z) });
+    const mesh = new THREE.Mesh(s.geo, signMat); scene.add(mesh);
+    s.solids.forEach(addSolid);
+    s.photo.cx = x; s.photo.cz = z;
+    return s;
+  }
+
+  bar(0.68, 'Planting trees and parking bikes'); await tick();
+  const trees = buildTrees(data, heightAt, buildings, ground);
+  const props = buildProps({ data, heightAt, buildings, ground });
+  scene.add(trees.group, props.group);
+  // a few extra bikes at the popular spots: by the signs and the landmarks' doors
+  for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw + Math.PI / 2, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
+
+  bar(0.8, 'Painting the sky; waking the ducks'); await tick();
+  const env = createEnv({ renderer, quality });
+  env.setShadowSize(quality().shadow);
+  env.state.hour = 15.5;
+  env.state.speed = settings.clock / 60;
+  if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
+  scene.add(env.sky, env.rain);
+  const grass = buildGrass({ ground, heightAt, count: MOBILE ? 4000 : 9000, radius: MOBILE ? 30 : 42 });
+  scene.add(grass.mesh);
+  const audio = createAudio(); audio.setVolume(settings.volume);
+  const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
+  scene.add(animals.group);
+
+  // ---- the player
+  const look = store(LOOK_KEY, defaultLook());
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings };
+  const player = createPlayer({ camera, dom: canvas, world, look });
+  scene.add(player.rig);
+  const spawn = () => { const [x, z] = freeNear(0, 0, 20); player.go(x, z); player.look(2.32, 0.05); };
+  spawn();
+  let hissT = 0;
+  player.onHiss = () => { if (hissT <= 0) { toast('A goose hisses at you. Fair enough.'); hissT = 30; } };
+
+  // ---- landmarks: discovery, info, map markers
+  const places = Object.entries(landmarks.byKey).map(([key, { rec }]) => {
+    const r = rec.rings[0]; let cx = 0, cz = 0; for (const p of r) { cx += p[0]; cz += p[1]; }
+    return { key, rings: rec.rings, cx: cx / r.length, cz: cz / r.length, info: PLACES[key] };
+  });
+  const mekel = data.areas.find(a => a.name === 'Mekelpark');
+  if (mekel) places.push({ key: 'mekelpark', area: mekel.rings.map(toPts), cx: 0, cz: 0, info: PLACES.mekelpark });
+  const distTo = (p, x, z) => {
+    if (p.area) return inside(p.area, x, z) ? 0 : 999;
+    if (inside(p.rings, x, z)) return 0;
+    let d = Infinity; for (const r of p.rings) for (let i = 0; i < r.length; i++) d = Math.min(d, closest(x, z, ...r[i], ...r[(i + 1) % r.length])[2]);
+    return Math.sqrt(d);
+  };
+
+  // ---- challenges: golden ducks and time trials
+  const lib = landmarks.byKey.library?.res.spots?.cone;
+  const placeOf = k => places.find(p => p.key === k);
+  const nearPlace = (k, dx = 0, dz = 0) => { const p = placeOf(k); return p ? freeNear(p.cx + dx, p.cz + dz, 60) : null; };
+  const duckSpots = [];
+  const addDuck = (id, xz, hint, y) => { if (xz) duckSpots.push({ id, x: xz[0], z: xz[1], y, hint }); };
+  addDuck('aula', aulaSpots?.under, 'Under the Aula, where the concrete hangs overhead.');
+  if (lib) { const x = lib[0] - 14, z = lib[1] + 2; addDuck('library', [x, z], 'High on the Library roof.', landmarks.surfaces[0]?.(x, z) ?? undefined); }
+  addDuck('eemcs', freeNear(-70, 0, 30), 'In the shadow of the EEMCS tower.');
+  if (echoRec) { const r = echoRec.rings[0]; addDuck('echo', freeNear((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2 - 1.5, 20), 'Sheltering under the roof of Echo.'); }
+  addDuck('x', nearPlace('x', -60, 0), 'Doing laps around X.');
+  addDuck('ide', nearPlace('ide', 80, 0), 'By the pond in front of Industrial Design.');
+  addDuck('citg', nearPlace('citg', -40, -90), 'At the north end of Civil Engineering.');
+  addDuck('park', freeNear(-120, -160, 50), 'Hiding out by the long pond.');
+  const rugby = data.areas.find(a => a.name === 'Rugbyveld TU');
+  if (rugby) { const r = toPts(rugby.rings[0]); addDuck('rugby', freeNear(r[0][0], r[0][1], 20), 'Out on the rugby pitch.'); }
+  if (signs[1]) addDuck('sign', freeNear(signs[1].photo.cx + 8, signs[1].photo.cz + 6, 20), 'Posing behind the letters by Echo.');
+  const pt = (k, d = 0) => { const p = placeOf(k); return p ? freeNear(p.cx + d, p.cz, 70) : null; };
+  const sA = signs[0] && freeNear(signs[0].photo.cx + Math.sin(signs[0].yaw) * -6, signs[0].photo.cz + Math.cos(signs[0].yaw) * -6, 15);
+  const sE = signs[1] && freeNear(signs[1].photo.cx + Math.sin(signs[1].yaw) * -6, signs[1].photo.cz + Math.cos(signs[1].yaw) * -6, 15);
+  const trials = [
+    { id: 'sprint', name: 'Mekelpark sprint', points: [sA, freeNear(-40, -200, 30), freeNear(-20, -90, 30), freeNear(4, -14, 20)] },
+    { id: 'echo', name: 'Library to Echo', points: [pt('library', -40), freeNear(150, -250, 40), sE] },
+    { id: 'tour', name: 'Grand tour', points: [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)] },
+  ].filter(t => t.points.every(Boolean));
+  const ui = { toldBike: false };
+  const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
+  const seen = new Set(challenges.prog.seen || []);
+
+  // ---- map, multiplayer
+  const map = createMap({ data, field, mini: $('mini').querySelector('canvas'), big: $('bigmap') });
+  const mpUrl = params.get('mp') || CFG.multiplayer;
+  const net = createNet({
+    url: mpUrl, scene, camera, labels: $('names'),
+    getSelf: () => ({ name: look.name, look, pos: player.pos, yaw: player.yaw, mode: player.mode, wave: player.state.waveT > 0, bikeColor: player.bikeColor }),
+    onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = `${n} online`; },
+  });
+  if (mpUrl && settings.mp) net.connect();
+
+  // ---- UI helpers
+  function toast(html) {
+    const el = document.createElement('div'); el.className = 'toast chip'; el.innerHTML = html;
+    $('toasts').appendChild(el); setTimeout(() => el.remove(), 5200);
+    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  }
+  let bannerT = 0;
+  function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
+  const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info'];
+  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); };
+  const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); };
+  const anyPanel = () => panels.some(p => !$(p).classList.contains('hidden'));
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
+  document.querySelectorAll('.panel').forEach(p => p.addEventListener('pointerdown', e => { if (e.target === p) closePanels(); }));
+  $('mini').addEventListener('click', () => openPanel('panel-map'));
+
+  // customise
+  const rows = [['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Hairstyle', 'hairStyle', HAIR_STYLES], ['Top', 'top', CLOTHES], ['Top style', 'topStyle', TOP_STYLES], ['Trousers', 'bottom', CLOTHES], ['Shoes', 'shoes', CLOTHES]];
+  function fillCustom() {
+    $('c-name').value = look.name || '';
+    $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${label}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${v}</button>`).join('')}</div>`).join('');
+    $('c-rows').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; applyLook(); fillCustom(); }));
+  }
+  function applyLook() { player.character.setLook(look); keep(LOOK_KEY, look); net.rename(look.name, look); }
+  $('c-name').addEventListener('input', e => { look.name = e.target.value.slice(0, 18); keep(LOOK_KEY, look); });
+  $('c-name').addEventListener('change', () => net.rename(look.name, look));
+  $('c-random').addEventListener('click', () => { Object.assign(look, randomLook(), { name: look.name }); applyLook(); fillCustom(); });
+
+  // settings
+  const opts = (id, list, cur, fn) => { const el = $(id); el.innerHTML = list.map(([v, l]) => `<button class="opt${v === cur ? ' on' : ''}" data-v="${v}">${l}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); fillSettings(); })); };
+  function fillSettings() {
+    $('s-time').value = env.state.hour; $('s-time-v').textContent = clock(env.state.hour);
+    opts('s-speed', [['0', 'Stopped'], ['1', 'Normal'], ['6', 'Fast']], String(settings.clock), v => { settings.clock = +v; env.state.speed = +v / 60; save(); });
+    opts('s-weather', [['auto', 'Changing'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['mist', 'Mist']], settings.weather, v => { settings.weather = v; env.state.auto = v === 'auto'; if (v !== 'auto') env.state.weather = v; save(); });
+    opts('s-quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.quality, v => { settings.quality = v; preset = v === 'auto' ? (MOBILE ? 'medium' : 'high') : v; renderScale = 1; applyQuality(); save(); });
+    $('s-sens').value = settings.sensitivity; $('s-vol').value = settings.volume;
+    opts('s-invert', [['false', 'Off'], ['true', 'On']], String(settings.invertY), v => { settings.invertY = v === 'true'; save(); });
+    opts('s-names', [['true', 'Show'], ['false', 'Hide']], String(settings.names), v => { settings.names = v === 'true'; save(); });
+    opts('s-mp', mpUrl ? [['true', 'On'], ['false', 'Off']] : [['off', 'No server set up']], mpUrl ? String(settings.mp) : 'off', v => { if (!mpUrl) return; settings.mp = v === 'true'; save(); if (settings.mp) net.connect(); else net.close(); });
+  }
+  const save = () => keep(SETTINGS_KEY, settings);
+  $('s-time').addEventListener('input', e => { env.state.hour = +e.target.value; $('s-time-v').textContent = clock(env.state.hour); });
+  $('s-sens').addEventListener('input', e => { settings.sensitivity = +e.target.value; save(); });
+  $('s-vol').addEventListener('input', e => { settings.volume = +e.target.value; audio.setVolume(settings.volume); save(); });
+  function applyQuality() { env.setShadowSize(quality().shadow); resize(); }
+
+  const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  function fillJournal() {
+    $('j-places').innerHTML = places.map(p => `<div class="item${seen.has(p.key) ? ' done' : ''}"><span class="dot"></span><div><b>${seen.has(p.key) ? p.info.name : 'Undiscovered'}</b><small>${seen.has(p.key) ? p.info.full : 'Keep exploring'}</small></div></div>`).join('');
+    $('j-places').querySelectorAll('.item.done').forEach((el, i) => { const p = places.filter(q => seen.has(q.key))[i]; el.style.cursor = 'pointer'; el.addEventListener('click', () => showInfo(p.key)); });
+    $('j-trials').innerHTML = challenges.trials.map(t => `<div class="item${challenges.prog.best[t.id] ? ' done' : ''}"><span class="dot"></span><div><b>${t.name}</b><small>${challenges.prog.best[t.id] ? `Best ${challenges.fmt(challenges.prog.best[t.id])}` : `${t.points.length - 1} gates. Start ring on the map.`}</small></div></div>`).join('');
+    const n = challenges.ducks.filter(d => d.got).length;
+    $('j-ducks').textContent = `${n} of ${challenges.ducks.length} found.${n < challenges.ducks.length ? ' They glow a little at night.' : ' Every one of them!'}`;
+  }
+  function showInfo(key) {
+    const p = PLACES[key]; if (!p) return;
+    $('i-name').textContent = p.name; $('i-full').textContent = p.full; $('i-lines').innerHTML = p.lines.map(l => `<p>${l}</p>`).join('');
+    openPanel('panel-info');
+  }
+  const markers = () => [
+    ...places.filter(p => !p.area).map(p => ({ kind: 'landmark', x: p.cx, z: p.cz, done: seen.has(p.key), label: seen.has(p.key) ? p.info.name : '' })),
+    ...signs.map(s => ({ kind: 'sign', x: s.photo.cx, z: s.photo.cz })),
+    ...challenges.markers(),
+    ...[...net.peers.values()].map(p => ({ kind: 'peer', x: p.rig.position.x, z: p.rig.position.z })),
+  ];
+  const drawBig = () => map.drawBig({ x: player.pos.x, z: player.pos.z, yawPlayer: player.yaw }, markers());
+
+  // ---- interactions
+  let riding = null, inter = null;
+  function findInteraction() {
+    const m = player.mode, p = player.pos;
+    if (m === 'bike') return { label: 'Get off the bike', act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
+    if (m === 'sign') return { label: 'Climb down', act: () => player.stand() };
+    if (m === 'sit' || m === 'sitGround' || m === 'lie') return { label: 'Stand up', act: () => player.stand() };
+    if (m !== 'walk') return null;
+    let best = null;
+    const consider = (d, max, it) => { if (d < max && (!best || d < best.d)) best = { d, ...it }; };
+    for (const s of signs) for (const seat of s.seats) {
+      const fx = -Math.sin(seat.yaw), fz = -Math.cos(seat.yaw);
+      consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: `Climb onto the "${seat.letter}"`, act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast('Say cheese! <b>F</b> takes the photo.'), 1900); } });
+    }
+    for (let dx = -12; dx <= 12; dx += 12) for (let dz = -12; dz <= 12; dz += 12) for (const b of props.bikeGrid.at(p.x + dx, p.z + dz)) {
+      if (!b.parked) continue;
+      consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast('WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
+    }
+    for (const s of props.seats) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
+    if (best) return best;
+    for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
+    return null;
+  }
+  const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
+  const sit = () => { if (state !== 'play') return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
+  const wave = () => { if (state !== 'play') return; player.wave(); net.emit('wave'); };
+  let photoReq = false;
+  addEventListener('keydown', e => {
+    if (e.target?.tagName === 'INPUT') return;
+    if (e.code === 'Escape') { if (anyPanel()) closePanels(); else if (state === 'play') pause(); return; }
+    if (state !== 'play') return;
+    if (e.code === 'KeyE') interact();
+    else if (e.code === 'KeyC') sit();
+    else if (e.code === 'KeyG') wave();
+    else if (e.code === 'KeyB' && player.mode === 'bike') audio.call('bell');
+    else if (e.code === 'KeyF') photoReq = true;
+    else if (e.code === 'KeyM') anyPanel() ? closePanels() : openPanel('panel-map');
+    else if (e.code === 'KeyJ') anyPanel() ? closePanels() : openPanel('panel-journal');
+    else if (e.code === 'KeyH') anyPanel() ? closePanels() : openPanel('panel-help');
+    else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast('Time trial cancelled.'); }
+  });
+  const lock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ } };
+  canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
+  const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
+
+  // ---- title, play, pause
+  let state = 'title';
+  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
+  $('keys').innerHTML = KEYS;
+  function play() {
+    state = 'play'; closePanels();
+    $('title').classList.add('gone'); $('hud').classList.remove('hidden'); $('credit').classList.remove('hidden');
+    $('m-play').textContent = 'Resume';
+    if (!MOBILE) lock();
+    $('touch').classList.toggle('hidden', !MOBILE);
+    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => toast(`<b>Welcome to campus.</b><br>${MOBILE ? 'Stick to walk, drag to look, E to interact.' : 'Click to look around. WASD to walk, E to interact, H for help.'}`), 600); }
+  }
+  function pause() { state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
+  $('m-play').addEventListener('click', play);
+  $('m-custom').addEventListener('click', () => { fillCustom(); openPanel('panel-custom'); });
+  $('m-settings').addEventListener('click', () => openPanel('panel-settings'));
+  $('m-help').addEventListener('click', () => openPanel('panel-help'));
+
+  // flyover targets: the landmarks, circled one after another
+  const fly = places.filter(p => !p.area).map(p => { const rec = landmarks.byKey[p.key].rec; return { x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
+  const eem = fly[0]; if (eem) { eem.h = 90; eem.r = 140; }
+  let flyT = 0;
+  const flyPos = (f, t) => { const a = t * 0.06 + f.x * 0.01; return [f.x + Math.cos(a) * f.r, Math.max(28, f.h * 0.55 + 18), f.z + Math.sin(a) * f.r]; };
+  function flyover(dt) {
+    flyT += dt;
+    const per = 11, i = Math.floor(flyT / per) % fly.length, j = (i + 1) % fly.length, k = THREE.MathUtils.smoothstep((flyT % per) - (per - 2.5), 0, 2.5);
+    const a = flyPos(fly[i], flyT), b = flyPos(fly[j], flyT);
+    camera.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+    const tx = fly[i].x + (fly[j].x - fly[i].x) * k, tz = fly[i].z + (fly[j].z - fly[i].z) * k, ty = (fly[i].h + (fly[j].h - fly[i].h) * k) * 0.35;
+    camera.lookAt(tx, ty, tz);
+    if (Math.abs(camera.fov - 50) > 0.1) { camera.fov = 50; camera.updateProjectionMatrix(); }
+  }
+
+  // ---- per frame
+  const resize = () => {
+    const w = innerWidth || 1280, h = innerHeight || 800;
+    renderer.setPixelRatio(Math.min(quality().dpr, Math.sqrt(quality().px / (w * h))) * renderScale); // cap the pixels drawn
+    renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize); resize();
+  let placeAt = 0, discAt = 0, miniAt = 0, fpsAcc = 0, fpsN = 0;
+  const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
+  function hud(t) {
+    const p = player.pos;
+    if (t - placeAt > 250) {
+      placeAt = t;
+      let name = '';
+      for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 22) name = pl.info.name;
+      if (!name) name = buildings.grid.at(p.x, p.z).find(b => b.name && inside(b.rings, p.x, p.z))?.name || named.find(a => inside(a.rings, p.x, p.z))?.name || '';
+      $('place').textContent = name;
+      inter = findInteraction();
+      $('prompt').innerHTML = inter && player.mode !== 'sign' ? `<span class="key">E</span>${inter.label}` : '';
+      $('time').textContent = clock(env.state.hour);
+      $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
+      $('photo').classList.toggle('hidden', player.mode !== 'sign');
+    }
+    if (t - discAt > 400) {
+      discAt = t;
+      for (const pl of places) if (!seen.has(pl.key) && distTo(pl, p.x, p.z) < (pl.area ? 1 : 28)) {
+        seen.add(pl.key); challenges.prog.seen = [...seen]; keep('campusDelft.progress.v1', challenges.prog);
+        banner(pl.info.name); audio.call('ding'); toast(`<b>${pl.info.name}</b> added to your journal. <span class="key">J</span>`);
+      }
+    }
+    if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }
+  }
+
+  function frame(dt) {
+    const t = performance.now();
+    env.update(dt, camera.position);
+    audio.weather(env.state.w.rain);
+    hissT -= dt;
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
+    if (state === 'play' && !anyPanel()) player.update(dt);
+    else if (state === 'play') player.update(0.0001);
+    animals.update(dt, player);
+    const trial = challenges.update(dt, player);
+    $('timer').classList.toggle('hidden', !trial);
+    if (trial) $('timer').innerHTML = `${trial.time}<small>${trial.name} &middot; gate ${trial.gate} &middot; ${Math.round(trial.dist)} m</small>`;
+    net.update(dt, settings.names);
+    if (state === 'title') flyover(dt);
+    if (state === 'play' && !$('panel-custom').classList.contains('hidden')) { // customise: the camera turns to face you
+      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), sx = innerWidth > 700 ? 0.9 : 0, rx = -Math.cos(player.yaw) * sx, rz = Math.sin(player.yaw) * sx;
+      camera.position.set(player.pos.x + fx * 3.4 + rx, player.pos.y + 1.35, player.pos.z + fz * 3.4 + rz); camera.lookAt(player.pos.x + rx, player.pos.y + 1.0, player.pos.z + rz);
+    }
+    const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
+    if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
+    const focus = state === 'play' ? player.pos : camera.position;
+    trees.update(camera.position, quality().treeFar);
+    grass.update(focus, quality().grass && state === 'play');
+    env.renderShadow(scene, fc ? new THREE.Vector3(fc.at[0], 0, fc.at[2]) : state === 'play' ? player.pos : new THREE.Vector3(camera.position.x, 0, camera.position.z));
+    renderer.render(scene, camera);
+    if (photoReq) { photoReq = false; takePhoto(); }
+    if (state === 'play') hud(t);
+    // auto quality: steer the render scale from real frame times
+    if (settings.quality === 'auto') {
+      fpsAcc += dt; fpsN++;
+      if (fpsAcc > 2) {
+        const ms = fpsAcc / fpsN * 1000; fpsAcc = 0; fpsN = 0;
+        if (ms > 24 && renderScale > 0.55) { renderScale = Math.max(0.55, renderScale - 0.12); applyQuality(); }
+        else if (ms > 24 && preset === 'high') { preset = 'medium'; applyQuality(); }
+        else if (ms < 13 && renderScale < 1) { renderScale = Math.min(1, renderScale + 0.08); applyQuality(); }
+      }
+    }
+  }
+  function takePhoto() {
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 60); audio.call('shutter');
+      document.getElementById('polaroid')?.remove();
+      const el = document.createElement('div'); el.id = 'polaroid';
+      const name = `campus-delft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+      el.innerHTML = `<img src="${url}" alt="Your photo"><a href="${url}" download="${name}">Save photo</a> &middot; <a href="#" data-x>Close</a>`;
+      el.querySelector('[data-x]').addEventListener('click', e => { e.preventDefault(); el.remove(); });
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 15000);
+    }, 'image/png');
+  }
+
+  installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, net, props, animals, ground, setState: s => { state = s; } });
+
+  let last = performance.now();
+  renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
+  clearTimeout(slow);
+  bar(1, '');
+  $('title').classList.remove('loading');
+  $('load').classList.add('hidden');
+  $('menu').classList.remove('hidden');
+  if (params.has('play')) play();
+}
+
+main().catch(e => { console.error(e); if (!$('load').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });

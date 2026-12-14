@@ -1,0 +1,160 @@
+// props.js: the street furniture that makes it feel like a Dutch campus. All instanced: one draw call per prototype.
+//
+// - Benches and picnic tables from OSM, each turned to face its nearest path (OSM nodes have no direction).
+// - Bike racks from OSM, filled with parked city bikes in rows along the nearest path. Every parked bike is rideable:
+//   main.js hides an instance when the player takes it and puts it back where the player leaves it.
+// - Street lamps along roads and main paths, their heads glowing at night.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { solidMaterial, paint, prep } from './look.js';
+import { parkedGeometry, bikeMaterial } from './bike.js';
+import { toPts, inside, rng, Grid, closest } from './geom.js';
+
+const BIKE_COLOURS = ['#1f1f22', '#1f1f22', '#1f1f22', '#2a2f3a', '#3b4a5c', '#6b6f73', '#7b2a26', '#2d4a35', '#d8d4cc', '#1c3d6e', '#5b3b2a', '#9a9da0'];
+
+function benchGeo() {
+  const wood = '#9a6b45', metal = '#3a3d40', p = [];
+  for (let k = 0; k < 3; k++) p.push(paint(prep(new THREE.BoxGeometry(1.8, 0.04, 0.11).translate(0, 0.45, -0.17 + k * 0.13)), wood));
+  for (let k = 0; k < 2; k++) p.push(paint(prep(new THREE.BoxGeometry(1.8, 0.11, 0.04).rotateX(-0.2).translate(0, 0.66 + k * 0.15, 0.19 + k * 0.03)), wood));
+  for (const x of [-0.75, 0.75]) {
+    p.push(paint(prep(new THREE.BoxGeometry(0.06, 0.45, 0.06).translate(x, 0.225, -0.15)), metal));
+    p.push(paint(prep(new THREE.BoxGeometry(0.06, 0.85, 0.06).rotateX(-0.2).translate(x, 0.42, 0.15)), metal));
+    p.push(paint(prep(new THREE.BoxGeometry(0.06, 0.05, 0.45).translate(x, 0.42, 0.0)), metal));
+  }
+  return mergeGeometries(p); // faces -z (people sit looking toward -z)
+}
+function picnicGeo() {
+  const wood = '#8f6a47', p = [];
+  p.push(paint(prep(new THREE.BoxGeometry(1.9, 0.06, 0.8).translate(0, 0.75, 0)), wood));
+  for (const z of [-0.65, 0.65]) p.push(paint(prep(new THREE.BoxGeometry(1.9, 0.05, 0.28).translate(0, 0.45, z)), wood));
+  for (const x of [-0.75, 0.75]) for (const s of [-1, 1]) p.push(paint(prep(new THREE.BoxGeometry(0.08, 0.95, 0.08).rotateX(s * 0.6).translate(x, 0.38, 0)), wood));
+  return mergeGeometries(p);
+}
+function rackGeo() { // a low "nietje" rack: an inverted U loop
+  const g = new THREE.TorusGeometry(0.32, 0.025, 4, 10, Math.PI).translate(0, 0.5, 0);
+  return mergeGeometries([paint(prep(g), '#8b9096'), paint(prep(new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(0.32, 0.25, 0)), '#8b9096'),
+    paint(prep(new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(-0.32, 0.25, 0)), '#8b9096')]);
+}
+function lampGeo() {
+  const pole = '#5d6166';
+  return mergeGeometries([
+    paint(prep(new THREE.CylinderGeometry(0.05, 0.08, 5.2, 6).translate(0, 2.6, 0)), pole),
+    paint(prep(new THREE.BoxGeometry(0.08, 0.06, 0.7).translate(0, 5.15, -0.3)), pole),
+    paint(prep(new THREE.CylinderGeometry(0.17, 0.12, 0.16, 8).translate(0, 5.05, -0.62)), '#e9e4d0', 1),
+  ]);
+}
+
+export function buildProps({ data, heightAt, buildings, ground }) {
+  const r = rng(7), group = new THREE.Group(), mat = solidMaterial();
+  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => inside(b.rings, x, z));
+  const freeAt = (x, z) => !inBuilding(x, z) && !ground.water(x, z);
+
+  // nearest path direction: a grid of path segments
+  const segs = new Grid(24);
+  for (const p of data.paths) {
+    const pts = toPts(p.p);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]];
+      segs.add([...a, ...b, p.w, p.k], Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+    }
+  }
+  const nearestPath = (x, z, kinds) => {
+    let best = null;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const s of segs.at(x + dx * 24, z + dz * 24)) {
+      if (kinds && !kinds.includes(s[5])) continue;
+      const c = closest(x, z, s[0], s[1], s[2], s[3]);
+      if (!best || c[2] < best.d) best = { d: c[2], px: c[0], pz: c[1], dir: Math.atan2(s[2] - s[0], s[3] - s[1]), w: s[4] };
+    }
+    return best;
+  };
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+  const place = (geo, list) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+    list.forEach((p, i) => { q.setFromAxisAngle(up, p.yaw); m4.compose(v.set(p.x, heightAt(p.x, p.z), p.z), q, one); mesh.setMatrixAt(i, m4); });
+    mesh.count = list.length; mesh.computeBoundingSphere(); group.add(mesh); return mesh;
+  };
+
+  // ---- benches and picnic tables: face the nearest path
+  const benches = [], picnics = [], seats = [];
+  for (const [k, x, z] of data.props) {
+    if (k === 'rack' || !freeAt(x, z)) continue;
+    const n = nearestPath(x, z);
+    let yaw = r() * Math.PI * 2;
+    if (n && n.d < 400) { yaw = Math.atan2(-(n.px - x), -(n.pz - z)); } // -z of the model points at the path
+    if (k === 'bench') {
+      benches.push({ x, z, yaw });
+      seats.push({ x: x + Math.sin(yaw) * 0.02, z: z + Math.cos(yaw) * 0.02, yaw, kind: 'bench' });
+    } else {
+      picnics.push({ x, z, yaw });
+      for (const s of [-1, 1]) seats.push({ x: x - Math.sin(yaw) * 0.65 * s, z: z - Math.cos(yaw) * 0.65 * s, yaw: yaw + (s > 0 ? Math.PI : 0), kind: 'picnic' });
+    }
+  }
+  place(benchGeo(), benches);
+  place(picnicGeo(), picnics);
+
+  // ---- bike racks with parked bikes
+  const bikes = [], racks = [];
+  for (const [k, x, z, cap] of data.props) {
+    if (k !== 'rack' || !freeAt(x, z)) continue;
+    const n = nearestPath(x, z), along = n ? n.dir : r() * 6.28; // the row runs along the path; bikes stand across it
+    const count = Math.max(3, Math.min(16, Math.round((cap || 10) * (0.45 + r() * 0.4))));
+    const ax = Math.sin(along), az = Math.cos(along);
+    for (let i = 0; i < count; i++) {
+      const o = (i - (count - 1) / 2) * 0.7, bx = x + ax * o, bz = z + az * o;
+      if (!freeAt(bx, bz) || (n && n.d < 0.6)) continue;
+      racks.push({ x: bx, z: bz, yaw: along });
+      if (r() < 0.82) bikes.push({ x: bx, z: bz, yaw: along + Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.25, color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
+    }
+  }
+  // a few bikes left leaning wherever people stopped: near the landmark entrances (main.js adds those) and benches
+  for (const b of benches) if (r() < 0.12) {
+    const bx = b.x + Math.cos(b.yaw) * 1.6, bz = b.z - Math.sin(b.yaw) * 1.6;
+    if (freeAt(bx, bz)) bikes.push({ x: bx, z: bz, yaw: b.yaw + (r() - 0.5), color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
+  }
+  place(rackGeo(), racks);
+
+  const bikeMesh = new THREE.InstancedMesh(parkedGeometry(), bikeMaterial, bikes.length + 64);
+  const bikeGrid = new Grid(12), col = new THREE.Color();
+  const setBike = (i, show = true) => {
+    const b = bikes[i];
+    q.setFromAxisAngle(up, b.yaw);
+    m4.compose(v.set(b.x, heightAt(b.x, b.z), b.z), q, show ? one : v.clone().set(0, 0, 0));
+    if (!show) m4.makeScale(0, 0, 0);
+    bikeMesh.setMatrixAt(i, m4); bikeMesh.instanceMatrix.needsUpdate = true;
+  };
+  bikes.forEach((b, i) => { b.i = i; setBike(i); bikeMesh.setColorAt(i, col.set(b.color)); bikeGrid.add(b, b.x, b.z, b.x, b.z); });
+  bikeMesh.count = bikes.length; bikeMesh.computeBoundingSphere();
+  bikeMesh.boundingSphere.radius = 1e5; // bikes move around; never cull the whole set by a stale sphere
+  group.add(bikeMesh);
+  const addBike = (x, z, yaw, color) => {
+    const b = { x, z, yaw, color, parked: true, i: bikes.length };
+    bikes.push(b); bikeMesh.count = bikes.length; bikeMesh.setColorAt(b.i, col.set(color)); bikeMesh.instanceColor.needsUpdate = true;
+    setBike(b.i); bikeGrid.add(b, x, z, x, z); return b;
+  };
+
+  // ---- street lamps along roads and wide paths, every ~30 m, on alternating sides
+  const lamps = [];
+  for (const p of data.paths) {
+    if (!(p.k === 'road' || (p.k === 'path' && p.w >= 2.4) || p.k === 'cycle')) continue;
+    const pts = toPts(p.p);
+    let carry = r() * 30;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (Math.hypot(a[0], a[1]) > 1100) { carry = 0; continue; }
+      const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+      for (let t = carry; t < L; t += 30) {
+        const side = p.w / 2 + 0.9, x = a[0] + dx * t + dz * side, z = a[1] + dz * t - dx * side;
+        if (freeAt(x, z)) lamps.push({ x, z, yaw: Math.atan2(dz, -dx) });
+      }
+      carry = (carry - L % 30 + 30) % 30;
+    }
+  }
+  // thin out lamps that ended up within 12 m of each other (parallel paths)
+  const lampGrid = new Grid(12), kept = [];
+  for (const l of lamps) { if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
+  place(lampGeo(), kept);
+
+  return { group, bikes, bikeGrid, bikeMesh, setBike, addBike, seats, lamps: kept, nearestPath,
+    stats: { benches: benches.length, picnics: picnics.length, racks: racks.length, bikes: bikes.length, lamps: kept.length } };
+}
