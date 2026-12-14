@@ -14,11 +14,14 @@ import { toPts } from './geom.js';
 import { AREA_STYLE } from './overrides.js';
 
 const KIND = { road: 0, cycle: 1, path: 2, steps: 3, paving: 4, brick: 5 };
-const LIFT = [0.05, 0.045, 0.035, 0.04, 0.02, 0.025]; // later kinds sit on top where they overlap
+const LIFT = 0.04;
+// Overlaps (junctions, a path crossing a cycle lane) are decided by draw order, never by depth, so they cannot flicker:
+// the mesh draws after everything opaque without writing depth, its triangles bucketed in this order (last on top).
+const ORDER = [4, 5, 2, 3, 1, 0]; // paving, brick, paths, steps, cycle lanes, roads
 
 export function buildSurfaces({ data, heightAt }) {
-  const P = [], UV = [], A = []; // position, (u, v), (kind, halfWidth, length, 0)
-  const push = (x, y, z, u, v, k, hw, L) => { P.push(x, y, z); UV.push(u, v); A.push(k, hw, L, 0); };
+  const B = Object.fromEntries(ORDER.map(k => [k, { P: [], UV: [], A: [] }])); // per kind: position, (u, v), (kind, halfWidth, length, 0)
+  const push = (x, y, z, u, v, k, hw, L) => { const b = B[k]; b.P.push(x, y, z); b.UV.push(u, v); b.A.push(k, hw, L, 0); };
 
   // ribbons, mitred at the bends
   for (const p of data.paths) {
@@ -41,7 +44,7 @@ export function buildSurfaces({ data, heightAt }) {
       const v = [[pts[i], off[i], len[i]], [pts[i + 1], off[i + 1], len[i + 1]]];
       const corner = ([q, o, u], side) => {
         const x = q[0] + o[0] * side, z = q[1] + o[1] * side;
-        return [x, heightAt(x, z) + LIFT[k], z, u, side * hw];
+        return [x, heightAt(x, z) + LIFT, z, u, side * hw];
       };
       const a0 = corner(v[0], -1), a1 = corner(v[0], 1), b0 = corner(v[1], -1), b1 = corner(v[1], 1);
       for (const c of [a0, b0, b1, a0, b1, a1]) push(c[0], c[1], c[2], c[3], c[4], k, hw, L);
@@ -54,11 +57,12 @@ export function buildSurfaces({ data, heightAt }) {
     const holes = rings.slice(1).map(r => r.map(([x, z]) => new THREE.Vector2(x, z)));
     let tri; try { tri = THREE.ShapeUtils.triangulateShape(outer, holes); } catch { return; }
     const all = [...outer, ...holes.flat()];
-    for (const t of tri) for (const j of t) { const q = all[j]; push(q.x, heightAt(q.x, q.y) + LIFT[k], q.y, q.x, q.y, k, 0, 0); }
+    for (const t of tri) for (const j of t) { const q = all[j]; push(q.x, heightAt(q.x, q.y) + LIFT, q.y, q.x, q.y, k, 0, 0); }
   };
   for (const a of data.areas) if (a.k === 'paving') polygon(a.rings.map(toPts), KIND[AREA_STYLE[a.id] || 'paving']);
   for (const b of data.bridges || []) polygon(b.map(toPts), KIND.paving);
 
+  const P = ORDER.flatMap(k => B[k].P), UV = ORDER.flatMap(k => B[k].UV), A = ORDER.flatMap(k => B[k].A);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('aUV', new THREE.Float32BufferAttribute(UV, 2));
@@ -128,10 +132,11 @@ export function buildSurfaces({ data, heightAt }) {
         gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
-    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.layers.set(1); // receives the sun shadow, never casts it
   mesh.frustumCulled = false;
+  mesh.renderOrder = 1; // after the terrain, water and everything standing on it
   return { mesh, stats: { triangles: P.length / 9 } };
 }

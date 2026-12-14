@@ -122,7 +122,7 @@ export function createEnv({ renderer, quality }) {
   const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });
   function setShadowSize(n) {
     if (n === shadowSize) return;
-    target?.dispose(); shadowSize = n;
+    target?.dispose(); shadowSize = n; frame = 0; // draw the new map on the very next frame
     if (!n) { target = null; U.uShadowOn.value = 0; U.uShadowMap.value = null; return; }
     target = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true });
     target.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType);

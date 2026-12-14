@@ -105,7 +105,7 @@ async function main() {
     const r = echoRec.rings[0]; let best = null;
     const dir = SIGN_SIDES.echo === 'east' ? 1 : -1;
     for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!best || dir * nx * L > best.s) best = { s: dir * nx * L, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz }; }
-    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 14, best.z + best.nz * 14, best.nx, best.nz) });
+    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 7, best.z + best.nz * 7, best.nx, best.nz) }); // on the grass between the glass and Van Mourik Broekmanweg
   }
   function signAt(x, z, nx, nz) {
     [x, z] = freeNear(x, z, 12);
@@ -130,7 +130,7 @@ async function main() {
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain);
-  const grass = buildGrass({ ground, heightAt, count: MOBILE ? 4000 : 9000, radius: MOBILE ? 30 : 42 });
+  const grass = buildGrass({ ground, count: MOBILE ? 12000 : 26000, radius: MOBILE ? 26 : 36 });
   scene.add(grass.mesh);
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
@@ -361,7 +361,7 @@ async function main() {
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
-  let placeAt = 0, discAt = 0, miniAt = 0, fpsAcc = 0, fpsN = 0;
+  let placeAt = 0, discAt = 0, miniAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
   const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
   // the place label: as specific as possible. A building you are in or right next to, a tram stop, the smallest
   // named area you are standing in, else the street you are on.
@@ -432,20 +432,28 @@ async function main() {
     const focus = state === 'play' ? player.pos : camera.position;
     trees.update(camera.position, quality().treeFar);
     grass.update(focus, quality().grass && state === 'play');
+    // auto quality: steer the render scale from real frame times. Decided before drawing (a resize clears the canvas,
+    // which showed as a blank flash when it came after the draw), and only after two windows in a row agree, with a
+    // pause after each change, so it settles instead of flipping back and forth.
+    if (settings.quality === 'auto') {
+      fpsAcc += dt; fpsN++; qCool = Math.max(0, qCool - dt);
+      if (fpsAcc > 2) {
+        const ms = fpsAcc / fpsN * 1000; fpsAcc = 0; fpsN = 0;
+        const want = ms > 24 ? -1 : ms < 13 ? 1 : 0;
+        qVotes = want && want === Math.sign(qVotes) ? qVotes + want : want;
+        if (Math.abs(qVotes) >= 2 && qCool === 0) {
+          if (qVotes < 0 && renderScale > 0.55) renderScale = Math.max(0.55, renderScale - 0.12);
+          else if (qVotes < 0 && preset === 'high') preset = 'medium';
+          else if (qVotes > 0 && renderScale < 1) renderScale = Math.min(1, renderScale + 0.08);
+          else { qVotes = 0; }
+          if (qVotes) { applyQuality(); qVotes = 0; qCool = 12; }
+        }
+      }
+    }
     env.renderShadow(scene, fc ? new THREE.Vector3(fc.at[0], 0, fc.at[2]) : state === 'play' ? player.pos : new THREE.Vector3(camera.position.x, 0, camera.position.z));
     renderer.render(scene, camera);
     if (photoReq) { photoReq = false; takePhoto(); }
     if (state === 'play') hud(t);
-    // auto quality: steer the render scale from real frame times
-    if (settings.quality === 'auto') {
-      fpsAcc += dt; fpsN++;
-      if (fpsAcc > 2) {
-        const ms = fpsAcc / fpsN * 1000; fpsAcc = 0; fpsN = 0;
-        if (ms > 24 && renderScale > 0.55) { renderScale = Math.max(0.55, renderScale - 0.12); applyQuality(); }
-        else if (ms > 24 && preset === 'high') { preset = 'medium'; applyQuality(); }
-        else if (ms < 13 && renderScale < 1) { renderScale = Math.min(1, renderScale + 0.08); applyQuality(); }
-      }
-    }
   }
   function takePhoto() {
     canvas.toBlob(blob => {

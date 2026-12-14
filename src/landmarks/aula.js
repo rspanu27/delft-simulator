@@ -21,6 +21,18 @@ function quad(a, b, c, d, hex, hint) {
   return tris(P, N, U, hex);
 }
 
+// the face toward Mekelweg: the footprint edge facing most to the west (long edges weigh more). The TU Delft letters
+// and the sprint time trial stand in front of it, where they always stood.
+function westFace() {
+  const A = ccw([R[6], R[7], R[8], R[9], R[10], R[11]]);
+  let best = null;
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+    if (!best || nx * Math.min(L, 30) < best.k) best = { k: nx * Math.min(L, 30), x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz };
+  }
+  return { x: best.x, z: best.z, nx: best.nx, nz: best.nz };
+}
+
 export default function aula({ building, solidMat }) {
   const y0 = building.base, P = i => R[i];
   const AUD0 = [P(6), P(7), P(8), P(9), P(10), P(11)];
@@ -43,7 +55,19 @@ export default function aula({ building, solidMat }) {
   const cF = sF - fs * IN[0], cB = sB + fs * IN[2];
   const core = [[cF, -hw + IN[3]], [cF, hw - IN[1]], [cB, hw - IN[1]], [cB, -hw + IN[3]]];
   const rimR = ccw(ring.map(([s, t]) => F.world(s, t))), coreR = ccw(core.map(([s, t]) => F.world(s, t)));
-  G.push(walls(coreR, y0, y0 + FOOT + 0.05, '#55595d', { gridY: y0 }));
+  // the ground floor is not one block: the service road mapped through it (OSM 345198954, a building passage) runs
+  // the length of the box between two enclosed parts, open at both ends (Street View from Mekelweg). Find its band
+  // in the box's frame from the passages that cross the auditorium, and leave it open under the box.
+  const t0 = Math.min(core[0][1], core[3][1]), t1 = Math.max(core[1][1], core[2][1]);
+  const long = (building.passages || []).filter(p => Math.max(p.ax, p.bx) < -38).map(p => ({ p, L: Math.hypot(p.bx - p.ax, p.bz - p.az) })).sort((a, b) => b.L - a.L)[0];
+  let blocks = [[t0, t1]];
+  if (long && long.L > 20) {
+    const ta = F.local(long.p.ax, long.p.az)[1], tb = F.local(long.p.bx, long.p.bz)[1], half = 4;
+    const lo = Math.min(ta, tb) - half, hi = Math.max(ta, tb) + half;
+    blocks = [[t0, Math.min(lo, t1)], [Math.max(hi, t0), t1]].filter(([a, b]) => b - a > 2);
+  }
+  const blockR = blocks.map(([a, b]) => ccw([[cF, a], [cF, b], [cB, b], [cB, a]].map(([s, t]) => F.world(s, t))));
+  for (const r of blockR) G.push(walls(r, y0, y0 + FOOT + 0.05, '#55595d', { gridY: y0 }));
   for (let i = 0; i < 4; i++) { // soffit faces: from each core edge up to the matching rim edge; the shared side is a wall
     const j = (i + 1) % 4, A = pt(...core[i], FOOT), B = pt(...core[j], FOOT), C = pt(...ring[j], RIM), D = pt(...ring[i], RIM);
     if (i !== att) { S.push(quad(A, B, C, D, CONC_D, down)); continue; }
@@ -106,13 +130,13 @@ export default function aula({ building, solidMat }) {
   const glassMat = gridMaterial({ cell: [2.0, 3.6], glass: [0.94, 0.5], frameHex: '#aaa59b', glassHex: '#3a434a', lit: 0.35 });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
-  const [fx, fz] = F.world(sF, 0), [ux, uz] = F.world(sF - fs * 5, att === 1 ? -(hw - 4) : hw - 4);
+  const [ux, uz] = F.world(sF - fs * 5, att === 1 ? -(hw - 4) : hw - 4);
   return {
     object: group,
     rings: [EAST],
-    spots: { front: { x: fx, z: fz, nx: F.ux * fs, nz: F.uz * fs }, under: [ux, uz] },
+    spots: { front: westFace(), under: [ux, uz] },
     solids: [
-      { id: 'aula-core', rings: [coreR], base: y0, top: y0 + 27, h: 27 },
+      ...blockR.map((r, i) => ({ id: `aula-core-${i}`, rings: [r], base: y0, top: y0 + 27, h: 27 })),
       { id: 'aula-box', rings: [rimR], base: y0 + RIM - 1, top: y0 + 27, h: 14 },
     ],
   };

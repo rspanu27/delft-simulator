@@ -79,6 +79,11 @@ export function buildTerrain(field, groundTex) {
         float n1 = texture2D(uNoise, vWorld.xz * 0.045).b, n2 = texture2D(uNoise, vWorld.xz * 0.35).a;
         float green = clamp((albedo.g - max(albedo.r, albedo.b)) * 6.0, 0.0, 1.0); // lawns take more brush
         albedo *= 1.0 + (n1 - 0.5) * 0.16 * (0.4 + green) + (n2 - 0.5) * 0.14 * green * (1.0 - smoothstep(20.0, 80.0, d));
+        // lawns: large patches of lusher and drier grass, and a fine speckle of clover and blades up close
+        float big = texture2D(uNoise, vWorld.xz * 0.011).g, fine = texture2D(uNoise, vWorld.xz * 2.3).r;
+        albedo = mix(albedo, albedo * vec3(1.12, 1.05, 0.78), green * smoothstep(0.55, 0.8, big) * 0.6);   // drier, yellower
+        albedo = mix(albedo, albedo * vec3(0.82, 0.92, 0.85), green * smoothstep(0.45, 0.2, big) * 0.6);   // lusher, darker
+        albedo *= 1.0 - green * 0.16 * (fine - 0.5) * (1.0 - smoothstep(8.0, 35.0, d));
         vec3 n = normalize(vN);
         gl_FragColor = vec4(fog(twoTone(albedo, n, sunShadow(vWorld, n)), vWorld), 1.0);
         #include <colorspace_fragment>

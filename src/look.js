@@ -16,7 +16,7 @@ export const palette = {
   roof: '#7d8186', roofPitched: '#5a4a44', roofTile: '#8b4e3c', trim: '#ece9e2', base: '#8f897f',
   glass: '#4f5f69', red: '#c8452f',
   // ground
-  ground: '#93ad6c', grass: '#7aa84f', park: '#76a64c', wood: '#5f8f42', pitch: '#6aaa45',
+  ground: '#8aa565', grass: '#6a9843', park: '#66943f', wood: '#5f8f42', pitch: '#6aaa45',
   water: '#3f7a7c', bank: '#6f6a5f', path: '#cdc6b8', road: '#62656a', cycle: '#b0574a', steps: '#bfb8aa',
   paving: '#c3bcae', sand: '#d8c9a3',
   // trees
