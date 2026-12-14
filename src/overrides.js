@@ -11,5 +11,14 @@ export const SIGN_SIDES = { echo: 'east' };
 // Path widths (OSM way ids) where the mapped width is far off, and stepped stone terraces down to the water at a
 // bridge's end ('a' = its first point, 'b' = its last). From photos of the walkway from Mekelweg to Industrial Design
 // (Wikimedia Commons "Landbergstraat 15, Delft"): a broad paved causeway across the pond, terraces either side.
-export const PATH_WIDTH = { 368935907: 7.5 };
-export const TERRACES = { 368935907: 'b' };
+export const PATH_WIDTH = { 368935907: 7.5, 868894157: 14, 724759524: 14 };
+export const TERRACES = { 368935907: 'a' };
+
+// How a bridge meets the water at its sides: 'rail' (steel railing, the default), 'kerb' (a low concrete edge, no
+// railing: the walkway to Industrial Design), 'parapet' (a low yellow-brick wall with a stone coping: the 3mE
+// causeway). From street-level photos of both, taken from Mekelweg.
+export const BRIDGE_EDGE = { 368935907: 'kerb', 368935905: 'kerb', 868894157: 'parapet' };
+
+// Paving style of paths and paved areas: the 3mE causeway and forecourt are purple-brown clay brick.
+export const PATH_STYLE = { 868894157: 'brick', 724759524: 'brick', 461183275: 'brick' };
+export const AREA_STYLE = { w346083932: 'brick', w200770524: 'brick' };

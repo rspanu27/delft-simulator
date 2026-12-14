@@ -273,6 +273,14 @@ function buildingMaterial() {
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(v)) + 1e-4;
           float detail = 1.0 - smoothstep(0.12, 0.5, fw);                 // fade fine lines out with distance
+          // the wall itself: grain, and brick courses on reddish walls, both only up close
+          float gr = texture2D(uNoise, vec2(u, v) * 0.7).a, gr2 = texture2D(uNoise, vec2(u * 3.1, v * 3.1)).r;
+          col *= 0.95 + 0.1 * gr * detail + 0.05 * (gr2 - 0.5) * detail;
+          float brick = smoothstep(0.08, 0.16, col.r - col.b);
+          vec2 bp = vec2(u + mod(floor(v / 0.075), 2.0) * 0.105, v);
+          vec2 bf = abs(fract(bp / vec2(0.21, 0.075)) - 0.5) * vec2(0.21, 0.075), bfw = fwidth(bp);
+          float mortar = 1.0 - (1.0 - smoothstep(0.1 - bfw.x, 0.1, bf.x)) * (1.0 - smoothstep(0.0325 - bfw.y, 0.0325, bf.y));
+          col = mix(col, col * 1.25 + 0.04, mortar * brick * (1.0 - smoothstep(0.02, 0.06, max(bfw.x, bfw.y))) * 0.6);
           col = mix(col, uBase, 1.0 - smoothstep(0.55 - fw, 0.55 + fw, v)); // base course
           if (kind < 1.5) {
             col = mix(col, uTrim, smoothstep(top - 0.5 - fw, top - 0.5 + fw, v)); // cornice band
@@ -283,8 +291,19 @@ function buildingMaterial() {
             vec2 q = abs(vec2(cx, fy - fh * 0.3 - wh * 0.5)) - vec2(ww, wh) * 0.5;
             float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, v) * step(v, top - 0.9);
             float glass = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.1)) * on - glass;
-            vec3 g = mix(uGlass, uSkyMid, 0.3 * pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0));
-            vec3 near = mix(mix(col, uTrim, frame), g, glass);
+            float cell0 = floor(u / bay) * 7.0 + fl * 13.0 + floor(vCol.r * 997.0 + vCol.g * 331.0);
+            float wr = fract(sin(cell0 * 78.233) * 43758.5453);                        // one random number per window
+            // glass: sky reflected more on upper floors and at grazing angles, a little room darkness behind
+            float fres = pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0);
+            vec3 g = mix(uGlass * (0.8 + 0.4 * wr), uSkyMid, clamp(0.18 + 0.45 * fres + 0.02 * fl, 0.0, 0.8));
+            g = mix(g, uTrim * 0.92, step(0.72, wr) * step(fh * 0.3 + wh * (0.55 + 0.3 * fract(wr * 7.0)), fy)); // blinds
+            float wx = cx + ww * 0.5, wy = fy - fh * 0.3;                                // window-local, from bottom left
+            float mull = (1.0 - smoothstep(0.03 - fw, 0.03 + fw, abs(cx))) * step(1.4, ww);
+            float reveal = (1.0 - smoothstep(0.0, 0.14, wh - wy)) + (1.0 - smoothstep(0.0, 0.1, wx)) * 0.6; // inset shadow
+            g = mix(g, uTrim, mull) * (1.0 - 0.35 * clamp(reveal, 0.0, 1.0));
+            vec2 sq = abs(vec2(cx, fy - fh * 0.3 + 0.05)) - vec2(ww * 0.5 + 0.08, 0.05);    // sill under each window
+            float sill = (1.0 - smoothstep(-fw, fw, max(sq.x, sq.y))) * on * (1.0 - glass);
+            vec3 near = mix(mix(mix(col, uTrim, frame), uTrim * 1.05, sill), g, glass);
             vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8);  // the average a distant facade reads as
             col = mix(far, near, detail);
             // at night some windows are lit: one random choice per window, keyed by bay, floor and building

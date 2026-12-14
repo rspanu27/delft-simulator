@@ -25,7 +25,8 @@ import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
 import { solidMaterial } from './look.js';
-import { REMOVE_AREAS, SIGN_SIDES, PATH_WIDTH } from './overrides.js';
+import { REMOVE_AREAS, SIGN_SIDES, PATH_WIDTH, PATH_STYLE } from './overrides.js';
+import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
@@ -67,7 +68,7 @@ async function main() {
   bar(0.02, 'Fetching the campus map');
   const data = await load(params.get('data') || 'tudelft');
   data.areas = data.areas.filter(a => !REMOVE_AREAS.has(a.id));
-  for (const p of data.paths) if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id];
+  for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -138,6 +139,8 @@ async function main() {
   scene.add(tram.group);
   const bridges = buildBridges({ data, ground });
   scene.add(bridges.group);
+  const surfaces = buildSurfaces({ data, heightAt });
+  scene.add(surfaces.mesh);
 
   // ---- the player
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring

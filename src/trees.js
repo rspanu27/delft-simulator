@@ -34,11 +34,29 @@ function part(geo, color, tint, smoothFrom = null) {
   return geo;
 }
 
-function prototypes() {
+function prototypes(D = 1) {
   const trunk = new THREE.Color(palette.trunk), white = new THREE.Color(1, 1, 1);
   const stem = (h, r = 0.2) => part(new THREE.CylinderGeometry(r * 0.65, r, h, 6).translate(0, h / 2, 0), trunk, 0);
   const limb = (x, y, z, len, tilt, yaw) => part(new THREE.CylinderGeometry(0.07, 0.12, len, 5).translate(0, len / 2, 0).rotateZ(tilt).rotateY(yaw).translate(x, y, z), trunk, 0);
-  const blob = (r, x, y, z, sy = 0.85, c = new THREE.Vector3(0, 4.2, 0)) => part(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), white, 1, c);
+  // a leaf mass: an icosphere pushed in and out by a seeded 3D hash of each vertex (the same for the copies of a vertex
+  // in the non-indexed mesh, so no cracks), so crowns read as clumps of foliage rather than smooth balls
+  const lumpy = (r, detail, sy) => {
+    const g = new THREE.IcosahedronGeometry(r, detail).toNonIndexed(), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const h = hashXZ(Math.round(v.x * 997) + Math.round(v.y * 31), Math.round(v.z * 613) - Math.round(v.y * 17));
+      v.multiplyScalar(0.82 + 0.3 * h); p.setXYZ(i, v.x, v.y * sy, v.z);
+    }
+    return g;
+  };
+  const blob = (r, x, y, z, sy = 0.85, c = new THREE.Vector3(0, 4.2, 0)) => {
+    const g = [part(lumpy(r, D, sy).translate(x, y, z), white, 1, c)];
+    for (let k = 0; k < 3; k++) { // small clusters poking out of the mass
+      const a = hashXZ(x * 7 + k, z * 3 - k) * Math.PI * 2, e = (hashXZ(y + k * 5, x - k) - 0.3) * 1.2;
+      g.push(part(lumpy(r * 0.45, D - 1, 1).translate(x + Math.cos(a) * Math.cos(e) * r * 0.85, y + Math.sin(e) * r * 0.8 * sy, z + Math.sin(a) * Math.cos(e) * r * 0.85), white, 1, c));
+    }
+    return mergeGeometries(g);
+  };
   // a round lime / oak: layered masses with a little gap so the light gets in
   const round = mergeGeometries([stem(3.4), limb(0, 2.4, 0, 2.2, 0.7, 0.3), limb(0, 2.6, 0, 2.0, -0.6, 2.2),
     blob(2.4, 0, 5.0, 0), blob(1.8, 1.5, 4.2, 0.7), blob(1.7, -1.3, 4.4, -0.8), blob(1.5, 0.3, 4.0, -1.6), blob(1.4, -0.4, 6.4, 0.6)]);
@@ -49,7 +67,7 @@ function prototypes() {
   const wide = mergeGeometries([stem(3.0, 0.26), limb(0, 2.6, 0, 3.0, 0.8, 0), limb(0, 2.6, 0, 3.0, 0.8, 2.1), limb(0, 2.6, 0, 2.8, 0.75, 4.2),
     blob(2.3, 1.8, 5.4, 0.3, 0.7, new THREE.Vector3(0, 4.6, 0)), blob(2.2, -1.6, 5.6, 1.0, 0.7, new THREE.Vector3(0, 4.6, 0)), blob(2.1, -0.4, 5.3, -1.9, 0.7, new THREE.Vector3(0, 4.6, 0)),
     blob(2.0, 0.2, 6.6, 0.1, 0.65, new THREE.Vector3(0, 4.6, 0))]);
-  const cone = (r, h, y) => part(new THREE.ConeGeometry(r, h, 7).translate(0, y, 0), white, 1);
+  const cone = (r, h, y) => part(new THREE.ConeGeometry(r, h, D > 1 ? 12 : 7, D > 1 ? 3 : 1).translate(0, y, 0), white, 1);
   const conifer = mergeGeometries([stem(2), cone(2.2, 3.6, 3.2), cone(1.7, 3.0, 5.0), cone(1.1, 2.4, 6.7)]);
   return [round, tall, wide, conifer];
 }
@@ -78,7 +96,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
   }
 
   // one InstancedMesh per prototype per cell
-  const protos = prototypes(), material = solidMaterial({ tintAttr: true, glow: false, wind: 1 }), cells = new Map();
+  const protos = prototypes(1), near = prototypes(2), material = solidMaterial({ tintAttr: true, glow: false, wind: 1 }), cells = new Map();
   const trunks = new Grid(8);
   for (const p of pts) {
     const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;
@@ -91,6 +109,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
   for (const lists of cells.values()) lists.forEach((list, kind) => {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(protos[kind], material, list.length);
+    mesh.userData.lods = [protos[kind], near[kind]]; // coarse far away, finer crowns close up
     list.forEach(([x, z], i) => {
       const s = 0.75 + r() * 0.55;
       trunks.add([x, z, 0.3 * s], x, z, x, z);
@@ -104,6 +123,12 @@ export function buildTrees(data, heightAt, buildings, ground) {
     triangles += list.length * protos[kind].attributes.position.count / 3;
     group.add(mesh);
   });
-  const update = (cam, far = FAR) => { for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius < far; };
+  const update = (cam, far = FAR) => {
+    for (const m of group.children) {
+      const d = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius;
+      m.visible = d < far;
+      m.geometry = m.userData.lods[d < 90 ? 1 : 0];
+    }
+  };
   return { group, update, trunks, points: pts, stats: { trees: pts.length, drawCalls: group.children.length, triangles } };
 }

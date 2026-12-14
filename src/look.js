@@ -126,9 +126,9 @@ export function solidMaterial(opts = {}) {
     uniforms: { ...U, uTintColor: { value: new THREE.Color(opts.tint ?? '#ffffff') }, uWind: { value: opts.wind ?? 0 } },
     vertexColors: true,
     side: opts.side ?? THREE.FrontSide,
-    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1 },
+    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0 },
     vertexShader: /* glsl */`
-      varying vec3 vCol, vN, vWorld; varying float vGlow;
+      varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
       uniform float uTime, uWind;
       #if HAS_TINT_ATTR
       attribute float aTint;
@@ -149,7 +149,10 @@ export function solidMaterial(opts = {}) {
         vCol *= instanceColor;
         #endif
         #endif
-        vGlow = 0.0;
+        vGlow = 0.0; vLeaf = 0.0;
+        #if HAS_TINT_ATTR
+        vLeaf = aTint;
+        #endif
         #if HAS_GLOW
         vGlow = aGlow;
         #endif
@@ -165,11 +168,22 @@ export function solidMaterial(opts = {}) {
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
       uniform vec3 uTintColor;
-      varying vec3 vCol, vN, vWorld; varying float vGlow;
+      varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
       void main() {
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
-        vec3 c = twoTone(vCol * uTintColor, n, sunShadow(vWorld, n));
+        vec3 alb = vCol * uTintColor;
+        #if LEAF
+        if (vLeaf > 0.5) { // foliage: leaf clusters in light and shadow, sampled on the two planes the normal faces most
+          vec3 a = abs(n);
+          float l = (texture2D(uNoise, vWorld.xz * 2.4).a * a.y + texture2D(uNoise, vWorld.xy * 2.4).a * a.z + texture2D(uNoise, vWorld.zy * 2.4).a * a.x) / (a.x + a.y + a.z);
+          l = smoothstep(0.25, 0.75, l);
+          float m = texture2D(uNoise, vWorld.xz * 0.35 + vWorld.y * 0.2).g;
+          alb *= 0.55 + 0.75 * l * (0.7 + 0.6 * m);
+          alb = mix(alb, alb * vec3(1.08, 1.05, 0.8), smoothstep(0.55, 0.8, l));
+        }
+        #endif
+        vec3 c = twoTone(alb, n, sunShadow(vWorld, n));
         c = fog(c, vWorld);
         c += vGlow * uNight * vec3(1.0, 0.78, 0.45) * 1.4;
         gl_FragColor = vec4(c, 1.0);

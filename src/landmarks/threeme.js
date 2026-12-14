@@ -35,21 +35,26 @@ export default function threeme({ building, solidMat }) {
     S.push(std(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 0.6, 20).translate(cx, y0 + H + 0.3, cz), WHITE));
     S.push(std(new THREE.CylinderGeometry(0.08, 0.12, 5, 6).translate(cx, y0 + H + 3.1, cz), '#d9d9d6'));
   }
-  // the main entrance: a curved concrete band on columns, statues on the roof edge above
+  // the main entrance (from a street-level photo across the brick causeway): a row of tall doors under a flat
+  // canopy in the middle of the low front block, four statues standing on its roof edge, and the slender white
+  // tower with a lantern rising behind
   {
-    const [ex, ez] = ENTRANCE, yaw = Math.atan2(0.918, -0.396); // facing the pond (east-north-east)
-    const arc = new THREE.CylinderGeometry(9, 9, 2.2, 16, 1, true, -0.7, 1.4).rotateY(Math.PI / 2 + yaw - Math.PI / 2);
-    S.push(std(arc.translate(ex - Math.sin(yaw) * -4, y0 + 5.2, ez - Math.cos(yaw) * -4), '#cfc8b8'));
-    for (const k of [-2, -1, 0, 1, 2]) {
-      const a = yaw + k * 0.3, x = ex + Math.sin(a) * 9 * 0 + Math.cos(yaw) * k * 2.6 + Math.sin(yaw) * 4.5, z = ez + Math.cos(yaw) * 4.5 - Math.sin(yaw) * k * 2.6;
-      S.push(std(new THREE.CylinderGeometry(0.35, 0.35, 4.2, 8).translate(x, y0 + 2.1, z), '#cfc8b8'));
+    const [ex, ez] = ENTRANCE, fx = 0.918, fz = -0.396, sx = -fz, sz = fx, yaw = Math.atan2(fx, fz); // front, along
+    const at = (g, f, s, y, c) => S.push(std(g.rotateY(yaw).translate(ex + fx * f + sx * s, y0 + y, ez + fz * f + sz * s), c));
+    at(new THREE.BoxGeometry(12, 0.35, 2.4), 1.2, 0, 3.6, WHITE);                                   // canopy
+    for (const k of [-2, -1, 0, 1, 2]) at(new THREE.BoxGeometry(1.8, 3.0, 0.12), 0.08, k * 2.2, 1.5, '#3a4148'); // doors
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {                                                   // statues
+      at(new THREE.BoxGeometry(0.8, 0.5, 0.8), -0.5, k * 5, 11.25, WHITE);
+      at(new THREE.CylinderGeometry(0.26, 0.36, 1.8, 8), -0.5, k * 5, 12.4, '#e4e0d5');
+      at(new THREE.SphereGeometry(0.22, 8, 6), -0.5, k * 5, 13.5, '#e4e0d5');
     }
-    for (const k of [-1, 0, 1]) { // statues: simple standing figures on plinths
-      const x = ex + Math.cos(yaw) * k * 5, z = ez - Math.sin(yaw) * k * 5;
-      S.push(std(new THREE.BoxGeometry(0.9, 0.6, 0.9).translate(x, y0 + 11.9, z), WHITE));
-      S.push(std(new THREE.CylinderGeometry(0.28, 0.38, 1.9, 8).translate(x, y0 + 13.1, z), '#e5e1d6'));
-      S.push(std(new THREE.SphereGeometry(0.24, 8, 6).translate(x, y0 + 14.25, z), '#e5e1d6'));
-    }
+    const tf = -16, ts = -6;                                                                     // the tower
+    at(new THREE.BoxGeometry(5, 24, 5), tf, ts, 12, '#ece8de');
+    for (const y of [6, 10, 14, 18]) at(new THREE.BoxGeometry(0.9, 1.6, 0.1), tf + 2.55, ts, y, '#3b464e');
+    at(new THREE.BoxGeometry(4.2, 3.2, 4.2), tf, ts, 25.6, '#d9d5cb');
+    for (const [a, b] of [[-1.7, -1.7], [-1.7, 1.7], [1.7, -1.7], [1.7, 1.7]]) at(new THREE.BoxGeometry(0.5, 3.2, 0.5), tf + a, ts + b, 25.6, WHITE);
+    at(new THREE.BoxGeometry(4.6, 0.4, 4.6), tf, ts, 27.4, WHITE);
+    at(new THREE.CylinderGeometry(0.06, 0.08, 6, 6), tf, ts, 30.6, '#d9d9d6');
   }
   const glassMat = gridMaterial({ cell: [1.9, 3.7], glass: [0.62, 0.56], frameHex: '#e4ddcd', glassHex: '#3b464e', lit: 0.4 });
   const group = new THREE.Group();

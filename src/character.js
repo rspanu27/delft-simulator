@@ -24,7 +24,8 @@ const caps = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 8);
 export function createCharacter(look = defaultLook()) {
   const M = {
     skin: solidMaterial({ glow: false }), hair: solidMaterial({ glow: false }), top: solidMaterial({ glow: false }), sleeve: solidMaterial({ glow: false }),
-    bottom: solidMaterial({ glow: false }), shoes: solidMaterial({ glow: false }), dark: solidMaterial({ tint: '#1d1a19', glow: false }),
+    bottom: solidMaterial({ glow: false }), shoes: solidMaterial({ glow: false }), dark: solidMaterial({ tint: '#2a1f1a', glow: false }),
+    white: solidMaterial({ tint: '#f2efe9', glow: false }), brow: solidMaterial({ glow: false }), lip: solidMaterial({ glow: false }), sole: solidMaterial({ tint: '#ecebe7', glow: false }),
   };
   const white = g => { const n = g.attributes.position.count, c = new Float32Array(n * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(white(geo), mat); m.position.set(x, y, z); m.castShadow = true; return m; };
@@ -34,12 +35,22 @@ export function createCharacter(look = defaultLook()) {
   body.add(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.21), M.bottom, 0, 0, 0));
   const chest = G(0, 0.06, 0); body.add(chest);                  // chest: lower spine pivot
   const torso = mesh(caps(0.17, 0.3).scale(1.12, 1, 0.75), M.top, 0, 0.27, 0); chest.add(torso);
-  const hood = mesh(new THREE.TorusGeometry(0.11, 0.05, 6, 12).rotateX(Math.PI / 2).scale(1.2, 1, 1), M.top, 0, 0.52, 0.03); chest.add(hood);
+  const hood = mesh(new THREE.TorusGeometry(0.095, 0.032, 6, 14).rotateX(Math.PI / 2).scale(1.15, 1, 1.05), M.top, 0, 0.51, 0.04); chest.add(hood);
   const neck = G(0, 0.56, 0); chest.add(neck);
   neck.add(mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 8), M.skin, 0, 0.03, 0));
-  const head = mesh(new THREE.SphereGeometry(0.135, 14, 10).scale(1, 1.08, 1), M.skin, 0, 0.16, 0); neck.add(head);
-  for (const s of [-1, 1]) neck.add(mesh(new THREE.SphereGeometry(0.019, 6, 4), M.dark, s * 0.048, 0.17, -0.122));
-  neck.add(mesh(new THREE.SphereGeometry(0.03, 6, 4).scale(1, 0.7, 0.8), M.skin, 0, 0.13, -0.135)); // nose
+  // head: slightly egg-shaped; the face (eyes with whites and irises, brows, nose, mouth, ears) sits on its surface
+  const HS = [0.92, 1.1, 1.0], HR = 0.12;
+  const head = mesh(new THREE.SphereGeometry(HR, 18, 14).scale(...HS), M.skin, 0, 0.16, 0); neck.add(head);
+  const face = G(0, 0.16, 0); neck.add(face);
+  const fz = (x, y) => -Math.sqrt(Math.max(0, 1 - (x / (HR * HS[0])) ** 2 - (y / (HR * HS[1])) ** 2)) * HR * HS[2]; // front surface
+  for (const s of [-1, 1]) {
+    face.add(mesh(new THREE.SphereGeometry(0.017, 10, 8).scale(1.25, 0.78, 0.45), M.white, s * 0.04, 0.012, fz(0.04, 0.012) + 0.004));
+    face.add(mesh(new THREE.SphereGeometry(0.0085, 8, 6).scale(1, 1, 0.5), M.dark, s * 0.04, 0.011, fz(0.04, 0.011) - 0.0015));
+    face.add(mesh(new THREE.BoxGeometry(0.036, 0.007, 0.008).rotateZ(-s * 0.12), M.brow, s * 0.041, 0.04, fz(0.041, 0.04) - 0.001));
+    face.add(mesh(new THREE.SphereGeometry(0.026, 8, 6).scale(0.42, 1, 0.7), M.skin, s * HR * HS[0] * 0.97, 0.0, 0.01)); // ear
+  }
+  face.add(mesh(new THREE.ConeGeometry(0.014, 0.04, 4).rotateX(-Math.PI / 2 - 0.35).rotateY(Math.PI / 4), M.skin, 0, -0.012, fz(0, -0.012) - 0.012)); // nose
+  face.add(mesh(new THREE.BoxGeometry(0.034, 0.006, 0.006), M.lip, 0, -0.05, fz(0, -0.05) + 0.001)); // mouth
   const hair = G(0, 0.16, 0); neck.add(hair);
 
   const arm = s => {
@@ -48,7 +59,7 @@ export function createCharacter(look = defaultLook()) {
     const elbow = G(0, -0.29, 0); sh.add(elbow);
     const fore = mesh(caps(0.05, 0.19), M.skin, 0, -0.13, 0); elbow.add(fore);
     const cuff = mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.12, 8), M.sleeve, 0, -0.05, 0); elbow.add(cuff);
-    elbow.add(mesh(new THREE.SphereGeometry(0.055, 8, 6), M.skin, 0, -0.28, 0));
+    elbow.add(mesh(new THREE.SphereGeometry(0.045, 10, 8).scale(0.75, 1.3, 0.55), M.skin, 0, -0.29, 0)); // hand
     return { sh, elbow, fore, cuff };
   };
   const leg = s => {
@@ -56,27 +67,31 @@ export function createCharacter(look = defaultLook()) {
     hip.add(mesh(caps(0.075, 0.3), M.bottom, 0, -0.21, 0));
     const knee = G(0, -0.43, 0); hip.add(knee);
     knee.add(mesh(caps(0.065, 0.3), M.bottom, 0, -0.2, 0));
-    knee.add(mesh(new THREE.BoxGeometry(0.11, 0.08, 0.25).translate(0, 0, -0.04), M.shoes, 0, -0.43, 0));
+    knee.add(mesh(new THREE.CapsuleGeometry(0.05, 0.15, 3, 8).rotateX(Math.PI / 2).scale(1.05, 0.85, 1).translate(0, 0.012, -0.045), M.shoes, 0, -0.42, 0));
+    knee.add(mesh(new THREE.BoxGeometry(0.105, 0.025, 0.26).translate(0, 0, -0.045), M.sole, 0, -0.455, 0));
     return { hip, knee };
   };
   const L = { arm: arm(-1), leg: leg(-1) }, R = { arm: arm(1), leg: leg(1) };
 
-  function buildHair(style, col) {
+  // hair hugs the head (same egg shape, a little larger) and leaves the face open: a crown, the back and sides down
+  // past the ears, and a fringe above the brows
+  function buildHair(style) {
     hair.clear();
-    const h = (geo, x, y, z) => hair.add(mesh(geo, M.hair, x, y, z));
-    if (style === 4) { h(new THREE.SphereGeometry(0.139, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), 0, 0.005, 0.004); return; }
-    if (style === 5) { // cap: hair below, a cap in the top colour on top
-      h(new THREE.SphereGeometry(0.142, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, -0.01, 0.01);
-      const cap = new THREE.Mesh(white(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)), M.top);
-      cap.position.y = 0.02; hair.add(cap);
-      const brim = new THREE.Mesh(white(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 12, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.2)), M.top);
-      brim.position.set(0, 0.06, -0.12); hair.add(brim); return;
+    const R = HR + 0.008, sh = (ps, pl, ts, tl, r = R) => new THREE.SphereGeometry(r, 18, 10, ps, pl, ts, tl).scale(...HS);
+    const h = (geo, x = 0, y = 0, z = 0) => hair.add(mesh(geo, M.hair, x, y, z));
+    if (style === 4) { h(sh(0, Math.PI * 2, 0, Math.PI * 0.3, HR + 0.003)); h(sh(-Math.PI * 0.12, Math.PI * 1.24, 0, Math.PI * 0.55, HR + 0.003)); return; } // buzz
+    if (style === 5) { // cap in the top colour, hair showing below at the back and sides
+      h(sh(-Math.PI * 0.1, Math.PI * 1.2, Math.PI * 0.25, Math.PI * 0.35));
+      const cap = new THREE.Mesh(white(sh(0, Math.PI * 2, 0, Math.PI * 0.36, R + 0.006)), M.top); hair.add(cap);
+      const brim = new THREE.Mesh(white(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 14, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.15)), M.top);
+      brim.position.set(0, 0.06, -0.105); brim.rotation.x = -0.12; hair.add(brim); return;
     }
-    h(new THREE.SphereGeometry(0.148, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1, 1.05, 1.05), 0, 0.0, 0.012);
-    h(new THREE.BoxGeometry(0.24, 0.07, 0.1), 0, 0.075, -0.1); // fringe
-    if (style === 1) h(new THREE.BoxGeometry(0.29, 0.34, 0.09).translate(0, -0.12, 0), 0, 0, 0.1);
-    if (style === 2) h(new THREE.SphereGeometry(0.075, 10, 8), 0, 0.12, 0.1);
-    if (style === 3) { h(new THREE.SphereGeometry(0.045, 8, 6), 0, 0.05, 0.15); h(caps(0.045, 0.18), 0, -0.1, 0.17); }
+    h(sh(0, Math.PI * 2, 0, Math.PI * 0.3));                                    // crown
+    h(sh(-Math.PI * 0.15, Math.PI * 1.3, 0, Math.PI * 0.6));                     // back and sides, past the ears
+    h(sh(Math.PI * 1.15, Math.PI * 0.7, Math.PI * 0.22, Math.PI * 0.1, R + 0.004)); // fringe
+    if (style === 1) h(new THREE.CylinderGeometry(R * 1.02, R * 0.98, 0.3, 16, 1, true, -Math.PI * 0.6, Math.PI * 1.2).scale(HS[0], 1, HS[2]), 0, -0.13, 0.004); // long
+    if (style === 2) h(new THREE.SphereGeometry(0.052, 10, 8), 0, 0.1, 0.105);  // bun
+    if (style === 3) { h(new THREE.SphereGeometry(0.036, 8, 6), 0, 0.03, 0.128); h(caps(0.034, 0.16), 0, -0.09, 0.14); } // ponytail
   }
 
   let cur = null;
@@ -84,6 +99,8 @@ export function createCharacter(look = defaultLook()) {
     cur = { ...l };
     M.skin.uniforms.uTintColor.value.set(SKINS[l.skin % SKINS.length]);
     M.hair.uniforms.uTintColor.value.set(HAIRS[l.hair % HAIRS.length]);
+    M.brow.uniforms.uTintColor.value.set(HAIRS[l.hair % HAIRS.length]).multiplyScalar(0.8);
+    M.lip.uniforms.uTintColor.value.set(SKINS[l.skin % SKINS.length]).multiply(new THREE.Color('#c48a80'));
     M.top.uniforms.uTintColor.value.set(CLOTHES[l.top % CLOTHES.length]);
     M.bottom.uniforms.uTintColor.value.set(CLOTHES[l.bottom % CLOTHES.length]);
     M.shoes.uniforms.uTintColor.value.set(CLOTHES[l.shoes % CLOTHES.length]);

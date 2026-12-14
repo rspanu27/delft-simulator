@@ -44,6 +44,11 @@ export default function aula({ building, solidMat }) {
     S.push(quad(pt(...a, FOOT), pt(...b, FOOT), pt(...B, RIM), pt(...A, RIM), CONC_D, down));
   }
   S.push(cap([coreR], y0 + FOOT, CONC_D, true));
+  { // the back (east) end comes straight down onto the core: close it between the core's top and the rim
+    const out = dirOf(sB, 0), ti = hw - IN;
+    S.push(quad(pt(sB, -ti, FOOT), pt(sB, ti, FOOT), pt(sB, ti, RIM), pt(sB, -ti, RIM), CONC, out));
+    for (const sd of [-1, 1]) for (const h of [out, out.clone().negate()]) S.push(quad(pt(sB, sd * ti, FOOT), pt(sB, sd * hw, RIM), pt(sB, sd * ti, RIM), pt(sB, sd * ti, RIM), CONC, h)); // seen from under the overhang too
+  }
   // rim: fascia, red-brown balcony band, railing
   S.push(walls(rimR, y0 + RIM, y0 + RIM + 1.5, CONC, { grid: false }));
   S.push(...band(rimR, y0 + RIM + 1.5, y0 + RIM + 2.6, 0.3, RUST));

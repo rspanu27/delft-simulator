@@ -77,3 +77,18 @@ UI; the physical letter signs are modelled as campus landmarks.
 - EEMCS windows spell a pi at night (user request).
 - Multiplayer needs a small relay server (Cloudflare Worker, free tier, in `server/`); until it is deployed the game
   runs single-player.
+
+## Revision: more realistic (user request after testing)
+
+The user asked to move away from plain low-poly toward a more realistic look, and to research photos for
+everything. Changes made from photos (Wikimedia Commons "Mekelweg, Delft", "Mekelpark", the faculty categories) and
+the user's own street-level photos of the 3mE and IDE approaches:
+
+- Roads, cycle paths, footpaths and paved squares are real surfaces (`src/surfaces.js`): asphalt with kerbs and lane
+  markings, dark-red cycle asphalt with dashed edge lines, 30 cm grey tiles with a darker guide strip, clay brick.
+- The 3mE causeway: purple-brown brick, low yellow-brick parapets with a stone coping, benches facing in; the
+  entrance with a canopy, four roof statues and the white tower behind. The IDE walkway: grey tiles, a low concrete
+  kerb and no railing, broad terraces down to the water at the IDE end (no boulders).
+- Characters: faces with eyes, brows, nose, mouth and ears; hair that frames the face instead of covering it.
+- Trees: lumpier crowns with leaf clusters, finer crowns close up. Buildings: window reveals, sills, mullions,
+  blinds, sky reflections, wall grain and brick coursing.

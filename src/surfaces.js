@@ -1,0 +1,137 @@
+// surfaces.js: crisp, close-up detail for everything you walk or ride on. The painted ground texture (ground.js) is
+// only a few pixels per metre, fine from afar but smeared underfoot; this lays real geometry over it:
+//   roads      grey asphalt with grain, light concrete kerbs, white dashed centre lines and edge lines on wide roads
+//   cycle      Dutch red asphalt with white dashed edge lines (and a centre dash on wide ones)
+//   paths      grey 30 cm concrete tiles with a darker guide strip along one edge (as along Mekelweg)
+//   steps      tiles with a tread line every 35 cm
+//   paving     squares and forecourts: 30 x 30 tiles in a world grid
+//   brick      purple-brown clay pavers in a running bond (the 3mE forecourt and causeway)
+// From photos of Mekelweg, Mekelpark and the cycle paths around the faculties (Wikimedia Commons "Mekelweg, Delft",
+// "Mekelpark"). One mesh, one shader; ribbons carry (u along, v across) in metres so the patterns follow the path.
+import * as THREE from 'three';
+import { U, LIGHT, FOG } from './look.js';
+import { toPts } from './geom.js';
+import { AREA_STYLE } from './overrides.js';
+
+const KIND = { road: 0, cycle: 1, path: 2, steps: 3, paving: 4, brick: 5 };
+const LIFT = [0.05, 0.045, 0.035, 0.04, 0.02, 0.025]; // later kinds sit on top where they overlap
+
+export function buildSurfaces({ data, heightAt }) {
+  const P = [], UV = [], A = []; // position, (u, v), (kind, halfWidth, length, 0)
+  const push = (x, y, z, u, v, k, hw, L) => { P.push(x, y, z); UV.push(u, v); A.push(k, hw, L, 0); };
+
+  // ribbons, mitred at the bends
+  for (const p of data.paths) {
+    const k = KIND[p.col === 'brick' ? 'brick' : p.k]; if (k === undefined) continue;
+    const pts = toPts(p.p).filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.05);
+    if (pts.length < 2) continue;
+    const hw = p.w / 2, n = pts.length, seg = [], len = [0];
+    for (let i = 0; i < n - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], l = Math.hypot(dx, dz);
+      seg.push([-dz / l, dx / l]); len.push(len[i] + l);
+    }
+    const L = len[n - 1], off = [];
+    for (let i = 0; i < n; i++) {
+      const a = seg[Math.max(0, i - 1)], b = seg[Math.min(n - 2, i)];
+      let mx = a[0] + b[0], mz = a[1] + b[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      const s = 1 / Math.max(0.35, mx * b[0] + mz * b[1]);
+      off.push([mx * hw * s, mz * hw * s]);
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const v = [[pts[i], off[i], len[i]], [pts[i + 1], off[i + 1], len[i + 1]]];
+      const corner = ([q, o, u], side) => {
+        const x = q[0] + o[0] * side, z = q[1] + o[1] * side;
+        return [x, heightAt(x, z) + LIFT[k], z, u, side * hw];
+      };
+      const a0 = corner(v[0], -1), a1 = corner(v[0], 1), b0 = corner(v[1], -1), b1 = corner(v[1], 1);
+      for (const c of [a0, b0, b1, a0, b1, a1]) push(c[0], c[1], c[2], c[3], c[4], k, hw, L);
+    }
+  }
+
+  // paved areas and bridge decks: triangulated polygons, patterned in world coordinates
+  const polygon = (rings, k) => {
+    const outer = rings[0].map(([x, z]) => new THREE.Vector2(x, z));
+    const holes = rings.slice(1).map(r => r.map(([x, z]) => new THREE.Vector2(x, z)));
+    let tri; try { tri = THREE.ShapeUtils.triangulateShape(outer, holes); } catch { return; }
+    const all = [...outer, ...holes.flat()];
+    for (const t of tri) for (const j of t) { const q = all[j]; push(q.x, heightAt(q.x, q.y) + LIFT[k], q.y, q.x, q.y, k, 0, 0); }
+  };
+  for (const a of data.areas) if (a.k === 'paving') polygon(a.rings.map(toPts), KIND[AREA_STYLE[a.id] || 'paving']);
+  for (const b of data.bridges || []) polygon(b.map(toPts), KIND.paving);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('aUV', new THREE.Float32BufferAttribute(UV, 2));
+  geo.setAttribute('aInfo', new THREE.Float32BufferAttribute(A, 4));
+  geo.computeBoundingSphere();
+  const C = hex => new THREE.Color(hex);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...U,
+      uAsphalt: { value: C('#4d5054') }, uRed: { value: C('#8a3a30') }, uTile: { value: C('#a4a19b') }, uStrip: { value: C('#6f6e6c') },
+      uPave: { value: C('#aaa59c') }, uBrick: { value: C('#7a6264') }, uKerb: { value: C('#bdbab2') }, uLine: { value: C('#e9e8e2') } },
+    vertexShader: /* glsl */`
+      attribute vec2 aUV; attribute vec4 aInfo;
+      varying vec2 vUV; varying vec4 vInfo; varying vec3 vWorld;
+      void main() { vUV = aUV; vInfo = aInfo; vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`${LIGHT}${FOG}
+      uniform vec3 uAsphalt, uRed, uTile, uStrip, uPave, uBrick, uKerb, uLine;
+      varying vec2 vUV; varying vec4 vInfo; varying vec3 vWorld;
+      // 1 inside a band of half-width w around 0, anti-aliased
+      float band(float d, float w) { float f = fwidth(d) + 1e-4; return 1.0 - smoothstep(w - f, w + f, abs(d)); }
+      // grid joints of a tile pattern; fades out when the tiles get smaller than a pixel
+      float joints(vec2 p, vec2 size, float w) {
+        vec2 g = p / size, f = abs(fract(g) - 0.5), fw = fwidth(g);
+        vec2 j = 1.0 - smoothstep(0.5 - w / size - fw, 0.5 - w / size + fw, f);
+        float fade = 1.0 - smoothstep(0.15, 0.5, max(fw.x, fw.y));
+        return (1.0 - j.x * j.y) * fade;
+      }
+      float cellRand(vec2 id) { return texture2D(uNoise, (mod(id, 256.0) + 0.5) / 256.0).a; }
+      void main() {
+        int k = int(vInfo.x + 0.5); float hw = vInfo.y, L = vInfo.z, u = vUV.x, v = vUV.y;
+        float d = length(vWorld - cameraPosition), near = 1.0 - smoothstep(60.0, 160.0, d);
+        float g1 = texture2D(uNoise, vWorld.xz * 0.09).r, g2 = texture2D(uNoise, vWorld.xz * 1.3).a;
+        float ends = smoothstep(4.0, 7.0, u) * smoothstep(4.0, 7.0, L - u); // keep markings out of junctions
+        vec3 c;
+        if (k == 0) {                                     // road
+          c = uAsphalt * (0.9 + 0.22 * g1) * (0.94 + 0.12 * g2 * near);
+          c *= 1.0 - 0.06 * band(abs(v) - hw * 0.45, hw * 0.12); // darker wheel tracks
+          float m = 0.0;
+          if (hw >= 3.2) m += band(v, 0.06) * step(fract(u / 9.0), 0.34) * ends;
+          if (hw >= 4.0) m += band(abs(v) - (hw - 0.55), 0.05) * ends;
+          c = mix(c, uLine * (0.88 + 0.1 * g2), clamp(m, 0.0, 1.0) * 0.92);
+          c = mix(c, uKerb * (0.92 + 0.1 * g2), step(hw - 0.16, abs(v)));
+        } else if (k == 1) {                              // cycle path: red asphalt
+          c = uRed * (0.88 + 0.24 * g1) * (0.93 + 0.14 * g2 * near);
+          float m = band(abs(v) - (hw - 0.22), 0.04) * step(fract(u / 1.2), 0.55) * ends;
+          if (hw >= 1.7) m += band(v, 0.05) * step(fract(u / 4.0), 0.5) * ends;
+          c = mix(c, uLine * 0.9, clamp(m, 0.0, 1.0) * 0.85);
+          c = mix(c, uKerb * 0.95, step(hw - 0.07, abs(v)));
+        } else if (k == 2 || k == 3) {                    // tiles along the path
+          vec2 p = vec2(u, v + hw), id = floor(p / 0.3);
+          c = uTile * (0.93 + 0.12 * cellRand(id)) * (0.94 + 0.1 * g1);
+          if (hw >= 1.1) c = mix(c, uStrip * (0.93 + 0.12 * cellRand(id + 37.0)), step(abs(v + hw - 0.45), 0.15));
+          c *= 1.0 - 0.28 * joints(p, vec2(0.3), 0.006) * near;
+          if (k == 3) c *= 1.0 - 0.35 * band(fract(u / 0.35) - 0.5, 0.06) ;
+        } else if (k == 4) {                              // square tiles in a world grid
+          vec2 p = vUV, id = floor(p / 0.3);
+          c = uPave * (0.93 + 0.12 * cellRand(id)) * (0.93 + 0.12 * g1);
+          c *= 1.0 - 0.26 * joints(p, vec2(0.3), 0.006) * near;
+        } else {                                          // clay brick pavers in a running bond
+          vec2 p = vec2(u, v);
+          float row = floor(p.y / 0.1); p.x += mod(row, 2.0) * 0.1;
+          vec2 id = floor(p / vec2(0.2, 0.1));
+          c = uBrick * (0.85 + 0.3 * cellRand(id)) * (0.95 + 0.08 * g1);
+          c *= 1.0 - 0.3 * joints(p, vec2(0.2, 0.1), 0.006) * near;
+        }
+        c *= 1.0 - 0.22 * uWet * (1.0 - g1 * 0.5);        // rain darkens, unevenly
+        vec3 n = vec3(0.0, 1.0, 0.0);
+        gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.layers.set(1); // receives the sun shadow, never casts it
+  mesh.frustumCulled = false;
+  return { mesh, stats: { triangles: P.length / 9 } };
+}
