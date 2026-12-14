@@ -170,6 +170,24 @@ export function createPlayer({ camera, dom, world, look }) {
       else { st.mode = 'sign'; st.seat = c.seat; st.photo = c.photo; pos.set(c.seat.x, c.seat.y, c.seat.z); st.yaw = c.seat.yaw; }
     }
     st.speed = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
+    // safety net: pressing to move but boxed in for a second (dropped into a gap between surfaces you cannot step
+    // up from)? Lift onto the lowest ledge within 2 m above, nearby, so nobody is ever stuck in the ground.
+    const pushing = (st.mode === 'walk' || st.mode === 'bike') && amount > 0.05;
+    st.stuck = pushing && Math.hypot(pos.x - x0, pos.z - z0) < 0.004 ? (st.stuck || 0) + dt : 0;
+    const pit = () => { // walled in on (nearly) every side, not just pushing against one wall
+      let n = 0; for (let a = 0; a < 16; a++) if (blockedSurface(pos.x + Math.cos(a / 16 * Math.PI * 2) * 0.7, pos.z + Math.sin(a / 16 * Math.PI * 2) * 0.7, pos.y)) n++;
+      return n >= 13;
+    };
+    if (st.stuck > 0.9 && pit()) {
+      let best = null;
+      for (let a = 0; a < 16; a++) for (const r of [0.7, 1.4]) {
+        const x = pos.x + Math.cos(a / 16 * Math.PI * 2) * r, z = pos.z + Math.sin(a / 16 * Math.PI * 2) * r;
+        const g = groundAt(x, z, pos.y + 2);
+        if (g > pos.y + STEP && g < pos.y + 2 && !world.water(x, z) && (!best || g < best.g)) best = { x, z, g };
+      }
+      if (best) { pos.set(best.x, best.g, best.z); st.vy = 0; st.ground = true; }
+      st.stuck = 0;
+    }
 
     // ---- pose
     const moved = Math.hypot(pos.x - x0, pos.z - z0);

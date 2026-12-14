@@ -202,7 +202,7 @@ export default function library({ building, solidMat }) {
         while (lo > -60 && cutAt(ox + vx * (lo - 0.25), oz + vz * (lo - 0.25))) lo -= 0.25;
         while (hi < 60 && cutAt(ox + vx * (hi + 0.25), oz + vz * (hi + 0.25))) hi += 0.25;
         const shift = (cx - ox) * vx + (cz - oz) * vz;
-        return hi - lo > 1.5 ? [lo + shift - 0.4, hi + shift + 0.4] : null;    // a little into the walls: no gaps
+        return hi - lo > 0.25 ? [lo + shift - 0.4, hi + shift + 0.4] : null;   // a little into the walls: no gaps
       };
       const dFront = dShort + 1.6, dLand = dFront - NS * TREAD, yaw = Math.atan2(ux, uz);
       const slab = (d0, d1, y, hex) => {
@@ -216,13 +216,16 @@ export default function library({ building, solidMat }) {
         const e = extent(d0 - 0.03);
         if (e) { const mw = (e[0] + e[1]) / 2, x = A[0] - ux * (d0 - 0.03) + vx * mw, z = A[1] - uz * (d0 - 0.03) + vz * mw; S.push(std(new THREE.BoxGeometry(e[1] - e[0] - 0.8, 0.02, 0.06).rotateY(yaw).translate(x, y0 + y + 0.005, z), '#c9c6bf')); }
       }
-      for (let d = dLand; d > 0.3; d -= 0.5) slab(d, Math.max(0.3, d - 0.5), NS * RISE, '#9a9790'); // the landing, to the doors
+      for (let d = dLand; d > -0.5; d -= 0.5) slab(d, d - 0.5, NS * RISE, '#9a9790'); // the landing, right into the corner
       const top = NS * RISE;
+      // the walkable surface matches what is drawn, right up to the walls (inside the outline the roof takes over, so
+      // a wall stays a wall) and into the corner by the doors: no slot or pit to drop into
       stepH = (x, z) => {
-        const d = dOf(x, z); if (d > dFront || d < 0.3) return null;
+        const d = dOf(x, z); if (d > dFront || d < -1 || inside([ring], x, z)) return null;
+        if (d <= dLand) return cutAt(x, z) || d < 0.5 ? y0 + top : null;       // the whole landing, wall to wall
         const e = extent(d); if (!e) return null;
-        const w = (x - (A[0] - ux * d)) * vx + (z - (A[1] - uz * d)) * vz; if (w < e[0] + 0.4 || w > e[1] - 0.4) return null;
-        return y0 + (d <= dLand ? top : Math.min(NS, Math.floor((dFront - d) / TREAD) + 1) * RISE);
+        const w = (x - (A[0] - ux * d)) * vx + (z - (A[1] - uz * d)) * vz; if (w < e[0] || w > e[1]) return null;
+        return y0 + Math.min(NS, Math.floor((dFront - d) / TREAD) + 1) * RISE;
       };
       const mid = d => { const e = extent(d); const w = e ? (e[0] + e[1]) / 2 : 0; return [A[0] - ux * d + vx * w, A[1] - uz * d + vz * w]; };
       stepInfo = { steps: NS, height: top, from: mid(dFront + 3), to: mid(Math.max(1, dLand - 2)) };
