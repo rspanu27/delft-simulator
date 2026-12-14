@@ -43,7 +43,7 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
   function placeGate() {
     const t = run.trial, i = run.next, [x, z] = t.points[i], [px, pz] = t.points[i - 1];
     gate.position.set(x, groundAt(x, z, 1) + 3.4, z);
-    gate.rotation.set(0, Math.atan2(x - px, z - pz), 0);
+    const d = t.dirs?.[i]; gate.rotation.set(0, d ? Math.atan2(d[0], d[1]) : Math.atan2(x - px, z - pz), 0); // face along the route
     gate.visible = true;
   }
   const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;

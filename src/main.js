@@ -10,6 +10,7 @@ import { buildProps } from './props.js';
 import { buildSign } from './sign.js';
 import { buildTram } from './tram.js';
 import { buildBridges } from './bridges.js';
+import { buildRouter } from './route.js';
 import { buildGrass } from './grass.js';
 import { buildAnimals } from './animals.js';
 import { createEnv, WEATHER } from './env.js';
@@ -188,11 +189,31 @@ async function main() {
   const pt = (k, d = 0) => { const p = placeOf(k); return p ? freeNear(p.cx + d, p.cz, 70) : null; };
   const sA = signs[0] && freeNear(signs[0].photo.cx + Math.sin(signs[0].yaw) * -6, signs[0].photo.cz + Math.cos(signs[0].yaw) * -6, 15);
   const sE = signs[1] && freeNear(signs[1].photo.cx + Math.sin(signs[1].yaw) * -6, signs[1].photo.cz + Math.cos(signs[1].yaw) * -6, 15);
+  // each trial is a list of stops; the route between stops follows the real roads and paths (route.js), with gates
+  // about every 170 m on the way and at each stop, every gate standing clear of buildings and facing along the route
+  const router = buildRouter(data);
+  const ringClear = (x, z, dx, dz) => [-3.2, -1.6, 0, 1.6, 3.2].every(o => isFree(x - dz * o, z + dx * o));
+  const trialOf = (id, name, stops) => {
+    if (!stops.every(Boolean)) return null;
+    const points = [stops[0]], dirs = [[0, 1]];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const line = router.route(stops[i], stops[i + 1]);
+      for (const g of router.gates(line, 170, ringClear)) { points.push(g.p); dirs.push(g.dir); }
+      // the stop itself: the last clear spot on the route at or just before it
+      let k = line.length - 1, p = line[k], d = [0, 1];
+      for (; k > 0; k--) {
+        const a = line[k - 1], b = line[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+        if (ringClear(...b, ...d)) { p = b; break; }
+      }
+      points.push(p); dirs.push(d);
+    }
+    return { id, name, points, dirs };
+  };
   const trials = [
-    { id: 'sprint', name: 'Mekelpark sprint', points: [sA, freeNear(-40, -200, 30), freeNear(-20, -90, 30), freeNear(4, -14, 20)] },
-    { id: 'echo', name: 'Library to Echo', points: [pt('library', -40), freeNear(150, -250, 40), sE] },
-    { id: 'tour', name: 'Grand tour', points: [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)] },
-  ].filter(t => t.points.every(Boolean));
+    trialOf('sprint', 'Mekelpark sprint', [sA, freeNear(4, -14, 20)]),
+    trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
+    trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
+  ].filter(Boolean);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
@@ -473,7 +494,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, net, props, animals, ground, tram, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
