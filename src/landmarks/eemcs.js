@@ -17,7 +17,7 @@ const RED = '#c8452f', DARK = '#2a3036', LOWWALL = '#dddbd4', ROOF = '#8a8d90';
 
 export default function eemcs({ building, solidMat }) {
   const y0 = building.base, S = [], G1 = [], G2 = [];
-  const towerMat = gridMaterial({ cell: [1.8, 3.65], glass: [0.9, 0.82], frameHex: '#c9ced3', glassHex: '#3d5263', variety: 0.1, varietyHex: '#6a5a86', lit: 0.4 });
+  const towerMat = gridMaterial({ cell: [1.8, 3.65], glass: [0.9, 0.82], frameHex: '#c9ced3', glassHex: '#3d5263', variety: 0.1, varietyHex: '#6a5a86', lit: 0.4, pi: true }); // at night the lit windows spell a pi
   const lowMat = gridMaterial({ cell: [1.7, 3.6], glass: [0.88, 0.5], frameHex: '#e6e4de', glassHex: '#3b4852', lit: 0.3 });
 
   // ---- the slab: a clean 17 m deep rectangle on the axis of the OSM outline

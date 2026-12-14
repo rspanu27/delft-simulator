@@ -5,7 +5,7 @@
 // comb of tall folded concrete fins; lower concrete wings with ribbon windows run east toward the Library.
 // Footprint: OSM w44383989. The player can walk under the overhang (collision uses the recessed ground floor).
 import * as THREE from 'three';
-import { tris, NOGRID, std, walls, cap, band, merge, ccw, offset, gridMaterial, capRing } from './kit.js';
+import { tris, NOGRID, std, walls, cap, band, merge, ccw, offset, gridMaterial, capRing, passageParts } from './kit.js';
 
 const CONC = '#b9b3a7', CONC_D = '#a39d91', RUST = '#99583a', SLATE = '#464c54';
 
@@ -107,10 +107,12 @@ export default function aula({ building, solidMat }) {
   }
 
   // ---- the east wing: concrete with ribbon windows, a cantilevered first floor along its north side
-  G.push(walls(EAST, y0, y0 + 11, '#c2bcb0', { gridY: y0 + 0.4 }));
+  const eastPass = (building.passages || []).filter(p => !(Math.min(p.ax, p.bx) < -38 && Math.max(p.ax, p.bx) < -38)); // the ones under the auditorium are open anyway
+  G.push(walls(EAST, y0, y0 + 11, '#c2bcb0', { gridY: y0 + 0.4, passages: { list: eastPass, base: y0 } }));
+  S.push(...passageParts([EAST], eastPass, y0 - 0.3, y0, '#9d978b'));
   S.push(cap([EAST], y0 + 11, '#8f8c86'));
   S.push(...band(EAST, y0 + 11, y0 + 12.2, 0.25, CONC));
-  S.push(...band(EAST, y0 + 3.6, y0 + 4.3, 0.3, CONC_D));
+  S.push(...band(EAST, y0 + 4.4, y0 + 5.0, 0.3, CONC_D));
 
   const glassMat = gridMaterial({ cell: [2.0, 3.6], glass: [0.94, 0.5], frameHex: '#aaa59b', glassHex: '#3a434a', lit: 0.35 });
   const group = new THREE.Group();

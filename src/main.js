@@ -8,6 +8,7 @@ import { buildBuildings } from './buildings.js';
 import { buildTrees } from './trees.js';
 import { buildProps } from './props.js';
 import { buildSign } from './sign.js';
+import { buildTram } from './tram.js';
 import { buildGrass } from './grass.js';
 import { buildAnimals } from './animals.js';
 import { createEnv, WEATHER } from './env.js';
@@ -21,8 +22,9 @@ import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
-import { toPts, inside, area, closest } from './geom.js';
+import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
 import { solidMaterial } from './look.js';
+import { REMOVE_AREAS, SIGN_SIDES } from './overrides.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
@@ -63,6 +65,7 @@ async function main() {
   if (!canvas.getContext('webgl2')) fail('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.');
   bar(0.02, 'Fetching the campus map');
   const data = await load(params.get('data') || 'tudelft');
+  data.areas = data.areas.filter(a => !REMOVE_AREAS.has(a.id));
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -87,7 +90,7 @@ async function main() {
     buildings.grid.add(s, x0, z0, x1, z1);
   };
   landmarks.solids.forEach(addSolid);
-  const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && inside(b.rings, x, z));
+  const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz)) return [px, pz]; } return [x, z]; };
 
   // the TU Delft letters: in front of the Aula, and behind Echo
@@ -97,8 +100,9 @@ async function main() {
   const echoRec = landmarks.byKey.echo?.rec;
   if (echoRec) {
     const r = echoRec.rings[0]; let best = null;
-    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!best || nx * L < best.s) best = { s: nx * L, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz }; }
-    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 13, best.z + best.nz * 13, best.nx, best.nz) });
+    const dir = SIGN_SIDES.echo === 'east' ? 1 : -1;
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!best || dir * nx * L > best.s) best = { s: dir * nx * L, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz }; }
+    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 14, best.z + best.nz * 14, best.nx, best.nz) });
   }
   function signAt(x, z, nx, nz) {
     [x, z] = freeNear(x, z, 12);
@@ -114,7 +118,7 @@ async function main() {
   const props = buildProps({ data, heightAt, buildings, ground });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
-  for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw + Math.PI / 2, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
+  for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
 
   bar(0.8, 'Painting the sky; waking the ducks'); await tick();
   const env = createEnv({ renderer, quality });
@@ -128,6 +132,8 @@ async function main() {
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
   scene.add(animals.group);
+  const tram = buildTram({ data, heightAt, ground, audio });
+  scene.add(tram.group);
 
   // ---- the player
   const look = store(LOOK_KEY, defaultLook());
@@ -169,7 +175,7 @@ async function main() {
   addDuck('park', freeNear(-120, -160, 50), 'Hiding out by the long pond.');
   const rugby = data.areas.find(a => a.name === 'Rugbyveld TU');
   if (rugby) { const r = toPts(rugby.rings[0]); addDuck('rugby', freeNear(r[0][0], r[0][1], 20), 'Out on the rugby pitch.'); }
-  if (signs[1]) addDuck('sign', freeNear(signs[1].photo.cx + 8, signs[1].photo.cz + 6, 20), 'Posing behind the letters by Echo.');
+  if (signs[1]) addDuck('sign', freeNear(signs[1].photo.cx + 6, signs[1].photo.cz - 8, 20), 'Posing behind the letters by Echo.');
   const pt = (k, d = 0) => { const p = placeOf(k); return p ? freeNear(p.cx + d, p.cz, 70) : null; };
   const sA = signs[0] && freeNear(signs[0].photo.cx + Math.sin(signs[0].yaw) * -6, signs[0].photo.cz + Math.cos(signs[0].yaw) * -6, 15);
   const sE = signs[1] && freeNear(signs[1].photo.cx + Math.sin(signs[1].yaw) * -6, signs[1].photo.cz + Math.cos(signs[1].yaw) * -6, 15);
@@ -201,8 +207,8 @@ async function main() {
   let bannerT = 0;
   function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
   const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info'];
-  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); };
-  const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); };
+  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); };
+  const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); $('title').classList.remove('dim'); };
   const anyPanel = () => panels.some(p => !$(p).classList.contains('hidden'));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
   document.querySelectorAll('.panel').forEach(p => p.addEventListener('pointerdown', e => { if (e.target === p) closePanels(); }));
@@ -346,19 +352,38 @@ async function main() {
   addEventListener('resize', resize); resize();
   let placeAt = 0, discAt = 0, miniAt = 0, fpsAcc = 0, fpsN = 0;
   const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
+  // the place label: as specific as possible. A building you are in or right next to, a tram stop, the smallest
+  // named area you are standing in, else the street you are on.
+  const streets = new Grid(30);
+  for (const pth of data.paths) if (pth.name) { const q = toPts(pth.p); for (let i = 0; i < q.length - 1; i++) { const s0 = [...q[i], ...q[i + 1], pth.name]; streets.add(s0, Math.min(q[i][0], q[i + 1][0]), Math.min(q[i][1], q[i + 1][1]), Math.max(q[i][0], q[i + 1][0]), Math.max(q[i][1], q[i + 1][1])); } }
+  function placeName(x, z) {
+    for (const pl of places) if (!pl.area && distTo(pl, x, z) < 6) return pl.info.name;
+    let best = null;
+    for (let dx = -8; dx <= 8; dx += 8) for (let dz = -8; dz <= 8; dz += 8) for (const b of buildings.grid.at(x + dx, z + dz)) {
+      if (!b.name || b.walkable) continue;
+      let d = inside(b.rings, x, z) ? 0 : Infinity;
+      if (d) for (const r of b.rings) for (let i = 0; i < r.length; i++) d = Math.min(d, Math.sqrt(closest(x, z, ...r[i], ...r[(i + 1) % r.length])[2]));
+      if (d < 5 && (!best || d < best.d)) best = { d, name: b.name };
+    }
+    if (best) return best.name;
+    for (const st of data.stops || []) if (Math.hypot(st[1] - x, st[2] - z) < 22) return `Tram stop ${st[0]}`;
+    const area = named.find(a => a.size < 90000 && inside(a.rings, x, z));
+    if (area) return area.name;
+    let road = null;
+    for (let dx = -30; dx <= 30; dx += 30) for (let dz = -30; dz <= 30; dz += 30) for (const sg of streets.at(x + dx, z + dz)) { const d = closest(x, z, sg[0], sg[1], sg[2], sg[3])[2]; if (d < 144 && (!road || d < road.d)) road = { d, name: sg[4] }; }
+    return road ? road.name : '';
+  }
   function hud(t) {
     const p = player.pos;
     if (t - placeAt > 250) {
       placeAt = t;
-      let name = '';
-      for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 22) name = pl.info.name;
-      if (!name) name = buildings.grid.at(p.x, p.z).find(b => b.name && inside(b.rings, p.x, p.z))?.name || named.find(a => inside(a.rings, p.x, p.z))?.name || '';
-      $('place').textContent = name;
+      $('place').textContent = placeName(p.x, p.z);
       inter = findInteraction();
       $('prompt').innerHTML = inter && player.mode !== 'sign' ? `<span class="key">E</span>${inter.label}` : '';
       $('time').textContent = clock(env.state.hour);
       $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
+      if (player.mode === 'sign' && document.pointerLockElement) document.exitPointerLock?.(); // posing: no need to look around
     }
     if (t - discAt > 400) {
       discAt = t;
@@ -376,15 +401,18 @@ async function main() {
     audio.weather(env.state.w.rain);
     hissT -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
+    tram.update(dt, player);
     if (state === 'play' && !anyPanel()) player.update(dt);
     else if (state === 'play') player.update(0.0001);
+    tram.push(player.pos);
     animals.update(dt, player);
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
     if (trial) $('timer').innerHTML = `${trial.time}<small>${trial.name} &middot; gate ${trial.gate} &middot; ${Math.round(trial.dist)} m</small>`;
     net.update(dt, settings.names);
-    if (state === 'title') flyover(dt);
-    if (state === 'play' && !$('panel-custom').classList.contains('hidden')) { // customise: the camera turns to face you
+    const customising = !$('panel-custom').classList.contains('hidden');
+    if (state === 'title' && !customising) flyover(dt);
+    if (customising) { // customise: the camera turns to face you
       const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), sx = innerWidth > 700 ? 0.9 : 0, rx = -Math.cos(player.yaw) * sx, rz = Math.sin(player.yaw) * sx;
       camera.position.set(player.pos.x + fx * 3.4 + rx, player.pos.y + 1.35, player.pos.z + fz * 3.4 + rz); camera.lookAt(player.pos.x + rx, player.pos.y + 1.0, player.pos.z + rz);
     }
@@ -419,12 +447,13 @@ async function main() {
       el.innerHTML = `<img src="${url}" alt="Your photo"><a href="${url}" download="${name}">Save photo</a> &middot; <a href="#" data-x>Close</a>`;
       el.querySelector('[data-x]').addEventListener('click', e => { e.preventDefault(); el.remove(); });
       document.body.appendChild(el);
-      setTimeout(() => el.remove(), 15000);
+      document.exitPointerLock?.(); // show the cursor so the photo can be saved
+      setTimeout(() => el.remove(), 20000);
     }, 'image/png');
   }
 
-  installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, net, props, animals, ground, setState: s => { state = s; } });
+  installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

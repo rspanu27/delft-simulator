@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint, prep } from './look.js';
 import { WATER_Y } from './water.js';
-import { inside, rng } from './geom.js';
+import { inside, rng, passageAt } from './geom.js';
 
 const P = (g, hex) => paint(prep(g), hex);
 const sph = (r, sx, sy, sz, x, y, z) => new THREE.SphereGeometry(r, 9, 6).scale(sx, sy, sz).translate(x, y, z);
@@ -55,7 +55,7 @@ const SPECIES = {
 export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
   const r = rng(99), group = new THREE.Group(), mat = solidMaterial({ glow: false });
   const A = [], meshes = {};
-  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && inside(b.rings, x, z));
+  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const isWater = (x, z) => ground.water(x, z);
   const isLand = (x, z) => !ground.water(x, z) && !inBuilding(x, z);
   // sample spawn points around Mekelpark and the ponds near the core of campus
@@ -71,13 +71,13 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
     A.push(a); return a;
   };
   // duck groups
-  for (let g = 0; g < 16; g++) {
+  for (let g = 0; g < 42; g++) {
     const p = sample(isWater) || sample(isLand); if (!p) continue;
     const n = 2 + Math.floor(r() * 4), lead = add(r() < 0.5 ? 'drake' : 'hen', ...p);
     for (let i = 1; i < n; i++) add(r() < 0.55 ? 'drake' : 'hen', p[0] + r() * 2, p[1] + r() * 2, { leader: lead });
   }
   // families: a hen and a line of ducklings
-  for (let f = 0; f < 7; f++) {
+  for (let f = 0; f < 16; f++) {
     const p = sample(isWater); if (!p) continue;
     const mom = add('hen', ...p, { mom: true });
     let prev = mom;
@@ -85,8 +85,8 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
   }
   // geese: Egyptian pairs and greylag groups, mostly on the lawns
   const lawn = (x, z) => isLand(x, z) && ground.grass(x, z);
-  for (let g = 0; g < 10; g++) { const p = sample(lawn); if (p) { const a = add('egyptian', ...p); add('egyptian', p[0] + 1, p[1] + 0.5, { leader: a }); } }
-  for (let g = 0; g < 3; g++) { const p = sample(lawn); if (p) { const a = add('greylag', ...p); for (let i = 0; i < 3; i++) add('greylag', p[0] + r() * 3, p[1] + r() * 3, { leader: a }); } }
+  for (let g = 0; g < 28; g++) { const p = sample(lawn); if (p) { const a = add('egyptian', ...p); add('egyptian', p[0] + 1, p[1] + 0.5, { leader: a }); } }
+  for (let g = 0; g < 9; g++) { const p = sample(lawn); if (p) { const a = add('greylag', ...p); for (let i = 0; i < 3; i++) add('greylag', p[0] + r() * 3, p[1] + r() * 3, { leader: a }); } }
 
   for (const [k, s] of Object.entries(SPECIES)) {
     const list = A.filter(a => a.sp === k);

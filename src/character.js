@@ -118,7 +118,6 @@ export function createCharacter(look = defaultLook()) {
       set(L.leg.hip, 1.05 + 0.42 * Math.sin(c)); set(L.leg.knee, -1.05 - 0.45 * Math.cos(c));
       set(R.leg.hip, 1.05 - 0.42 * Math.sin(c)); set(R.leg.knee, -1.05 + 0.45 * Math.cos(c));
       la = [0.95, 0, 0.12]; ra = [0.95, 0, -0.12]; le = re = 0.35;
-      body.rotation.z = lean;
     } else if (mode === 'sit') {
       body.position.set(0, 0.5, 0.05);
       set(L.leg.hip, 1.55, 0, 0.06); set(R.leg.hip, 1.55, 0, -0.06); set(L.leg.knee, -1.5); set(R.leg.knee, -1.5);
@@ -130,11 +129,11 @@ export function createCharacter(look = defaultLook()) {
       set(L.leg.knee, -1.2 - Math.max(0, Math.sin(t * 1.3)) * 0.4); set(R.leg.knee, -1.2 - Math.max(0, Math.sin(t * 1.3 + 2)) * 0.4);
       la = [0.2, 0, 0.35]; ra = [0.2, 0, -0.35]; le = re = 0.3;
     } else if (mode === 'sitGround') {
-      body.position.set(0, 0.13, 0); chest.rotation.x = 0.25;
-      set(L.leg.hip, 1.35, 0, 0.12); set(R.leg.hip, 1.1, 0, -0.08); set(L.leg.knee, -0.25); set(R.leg.knee, -1.6);
-      la = [-0.55, 0, 0.3]; ra = [-0.55, 0, -0.3]; le = re = -0.1;
+      body.position.set(0, 0.17, 0.02); chest.rotation.x = 0.22;   // one leg out flat, the other knee up
+      set(L.leg.hip, 1.57, 0, 0.08); set(R.leg.hip, 2.25, 0, -0.05); set(L.leg.knee, -0.04); set(R.leg.knee, -2.15);
+      la = [-0.6, 0, 0.32]; ra = [-0.6, 0, -0.32]; le = re = 0.05;
     } else if (mode === 'lie') {
-      body.position.set(0, 0.14, 0.2); body.rotation.x = 1.5;
+      body.position.set(0, 0.16, 0.2); body.rotation.x = 1.5;
       set(L.leg.hip, 0.05, 0, 0.12); set(R.leg.hip, 0.35, 0, -0.05); set(L.leg.knee, 0); set(R.leg.knee, -0.7);
       la = [-2.7, 0, 0.5]; ra = [-2.7, 0, -0.5]; le = re = 2.2;
       neck.rotation.x = 0.2;
@@ -146,12 +145,14 @@ export function createCharacter(look = defaultLook()) {
     }
     if (wave > 0) { // right hand up, forearm waving
       const w = Math.min(1, wave);
-      ra = [ra[0] * (1 - w) - 0.2 * w, 0, ra[2] * (1 - w) - 2.6 * w];
+      ra = [ra[0] * (1 - w) - 0.25 * w, 0, ra[2] * (1 - w) - 2.5 * w];
       re = re * (1 - w) + w * 0.3;
       set(R.arm.sh, ...ra);
       R.arm.elbow.rotation.set(0, 0, Math.sin(t * 11) * 0.45 * w);
     } else { set(R.arm.sh, ...ra); R.arm.elbow.rotation.set(re, 0, 0); }
     set(L.arm.sh, ...la); L.arm.elbow.rotation.set(le, 0, 0);
+    // the poses above were written with z mirrored; flip it so "+z" always means away from the body
+    for (const g of [L.arm.sh, R.arm.sh, L.leg.hip, R.leg.hip]) g.rotation.z *= -1;
   }
   pose({});
 

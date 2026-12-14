@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { palette, solidMaterial } from './look.js';
-import { toPts, inside, rng, Grid } from './geom.js';
+import { toPts, inside, rng, Grid, passageAt } from './geom.js';
 
 const CELL = 250, FAR = 1600;
 const hashXZ = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -56,7 +56,7 @@ function prototypes() {
 
 export function buildTrees(data, heightAt, buildings, ground) {
   const r = rng(42), pts = [];
-  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => inside(b.rings, x, z));
+  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
   for (let i = 0; i < data.trees.length; i += 2) if (!inBuilding(data.trees[i], data.trees[i + 1]) && !ground.water(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], r() < 0.15 ? 1 : 0]);
 

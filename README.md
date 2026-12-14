@@ -30,7 +30,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Landmarks** (`src/landmarks/`): EEMCS, Library, Aula, Echo, X, Industrial Design, Civil Engineering &
   Geosciences, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
-- **Life:** ~130 ducks and geese (`src/animals.js`), 800+ parked and rideable bikes, street lamps, benches.
+- **Life:** ~320 ducks and geese (`src/animals.js`), ~800 parked and rideable bikes, street lamps, benches.
+- **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop and ring.
+- **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
+  and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
+  look blocked in `CHECKLIST.md`, for someone who knows campus to check.
+- **Corrections** from people on campus live in `src/overrides.js`.
 - **Sky:** sun path for Delft, time of day, weather (clear, cloudy, rain, mist), sun shadows (`src/env.js`).
 - **Things to do:** discover landmarks (journal), ten golden ducks, three bike time trials (`src/challenges.js`).
 - **Multiplayer:** `src/net.js` + `server/` (see `server/README.md`). Off until a relay URL is set in

@@ -27,6 +27,8 @@
   #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 calc(56px + var(--safe-b)) calc(64px + var(--safe-l)); background: linear-gradient(90deg, rgb(12 35 64 / .86) 0%, rgb(12 35 64 / .45) 38%, transparent 62%); transition: opacity .7s; z-index: 20; }
   #title.loading { background: var(--navy); }
   #title.gone { opacity: 0; pointer-events: none; }
+  #title.dim > *:not(.fine) { visibility: hidden; }
+  #title.dim { background: none; }
   #title h1 { margin: 0; font-size: clamp(44px, 7vw, 92px); line-height: .92; font-weight: 700; letter-spacing: -.02em; }
   #title h1 span { color: var(--cyan); }
   #title .tag { margin: 14px 0 28px; max-width: 30em; font-size: 16px; opacity: .78; }
@@ -82,12 +84,12 @@
   #photo .hint { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); white-space: nowrap; }
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; transition: opacity .5s; }
   #flash.on { opacity: .9; transition: none; }
-  #polaroid { position: fixed; right: calc(24px + var(--safe-r)); top: calc(70px + var(--safe-t)); width: 220px; padding: 10px 10px 34px; background: #fbfaf7; color: var(--navy); border-radius: 3px; transform: rotate(2.5deg); box-shadow: 0 12px 40px rgb(0 0 0 / .35); z-index: 25; pointer-events: auto; font-size: 12px; text-align: center; }
+  #polaroid { z-index: 45; position: fixed; right: calc(24px + var(--safe-r)); top: calc(70px + var(--safe-t)); width: 220px; padding: 10px 10px 34px; background: #fbfaf7; color: var(--navy); border-radius: 3px; transform: rotate(2.5deg); box-shadow: 0 12px 40px rgb(0 0 0 / .35); z-index: 25; pointer-events: auto; font-size: 12px; text-align: center; }
   #polaroid img { width: 100%; display: block; margin-bottom: 8px; }
   #polaroid a { color: var(--navy); font-weight: 600; }
 
   /* ---- panels */
-  .panel { position: fixed; inset: 0; display: grid; place-items: center; z-index: 15; background: rgb(6 18 36 / .45); }
+  .panel { position: fixed; inset: 0; display: grid; place-items: center; z-index: 40; background: rgb(6 18 36 / .45); }
   .panel > .box { width: min(560px, 92vw); max-height: 86vh; overflow: auto; background: var(--panel); border-radius: 16px; padding: 26px 28px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
   .panel h2 { margin: 0 0 4px; font-size: 24px; }
   .panel h3 { margin: 20px 0 8px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }

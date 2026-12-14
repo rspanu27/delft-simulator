@@ -72,6 +72,8 @@ UI; the physical letter signs are modelled as campus landmarks.
 
 ## Assumptions to confirm with the user
 
-- The second sign "behind Echo" is placed on the west side of Echo (facing D:DREAM); move it if that is wrong.
+- The second sign "behind Echo" stands on the east side of Echo (corrected by the user after testing). The two
+  ponds OSM maps beside Echo are removed (the user says there is no water there).
+- EEMCS windows spell a pi at night (user request).
 - Multiplayer needs a small relay server (Cloudflare Worker, free tier, in `server/`); until it is deployed the game
   runs single-player.

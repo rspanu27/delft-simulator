@@ -53,3 +53,123 @@ export function closest(px, pz, ax, az, bx, bz) {
   const x = ax + dx * t, z = az + dz * t;
   return [x, z, (px - x) ** 2 + (pz - z) ** 2];
 }
+
+// ---- building passages: roads and paths that run through a building (OSM tunnel=building_passage / covered=yes).
+// A passage is a straight corridor { ax, az, bx, bz, hw (half width), clear (headroom above the pad) }.
+
+// Clip segment a->b to a convex polygon (counter-clockwise or clockwise); returns [t0, t1] or null.
+export function clipConvex(ax, az, bx, bz, poly) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  let s = 0; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; s += p[0] * q[1] - q[0] * p[1]; }
+  const sign = s > 0 ? 1 : -1;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const nx = -(q[1] - p[1]) * sign, nz = (q[0] - p[0]) * sign; // inward normal
+    const num = nx * (ax - p[0]) + nz * (az - p[1]), den = nx * dx + nz * dz;
+    if (Math.abs(den) < 1e-9) { if (num < 0) return null; continue; }
+    const t = -num / den;
+    if (den > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+
+// The parts of segment a->b inside the polygon (even-odd over all rings): a list of [t0, t1].
+export function clipToPolygon(rings, ax, az, bx, bz) {
+  const ts = [0, 1], dx = bx - ax, dz = bz - az;
+  for (const r of rings) for (let i = 0; i < r.length; i++) {
+    const p = r[i], q = r[(i + 1) % r.length], ex = q[0] - p[0], ez = q[1] - p[1];
+    const den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((p[0] - ax) * ez - (p[1] - az) * ex) / den, u = ((p[0] - ax) * dz - (p[1] - az) * dx) / den;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) ts.push(t);
+  }
+  ts.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < ts.length - 1; i++) {
+    const m = (ts[i] + ts[i + 1]) / 2;
+    if (ts[i + 1] - ts[i] > 1e-4 && inside(rings, ax + dx * m, az + dz * m)) {
+      if (out.length && Math.abs(out[out.length - 1][1] - ts[i]) < 1e-6) out[out.length - 1][1] = ts[i + 1]; else out.push([ts[i], ts[i + 1]]);
+    }
+  }
+  return out;
+}
+
+export function corridorQuad(p, ext = 0.4) {
+  const L = Math.hypot(p.bx - p.ax, p.bz - p.az) || 1, ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L, nx = -uz * p.hw, nz = ux * p.hw;
+  const ax = p.ax - ux * ext, az = p.az - uz * ext, bx = p.bx + ux * ext, bz = p.bz + uz * ext;
+  return [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
+}
+
+// Is (x, z) inside one of a building's passages? Returns the headroom there, or 0.
+export function passageAt(rec, x, z) {
+  if (!rec.passages) return 0;
+  for (const p of rec.passages) {
+    const c = closest(x, z, p.ax, p.az, p.bx, p.bz);
+    if (c[2] < p.hw * p.hw) return p.clear;
+  }
+  return 0;
+}
+
+// Split each wall of a ring into pieces: { a, b, clear } where clear > 0 means "the wall starts this high up here".
+export function wallPieces(ring, passages) {
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const cuts = [];
+    for (const p of passages || []) { const c = clipConvex(a[0], a[1], b[0], b[1], corridorQuad(p)); if (c && c[1] - c[0] > 1e-4) cuts.push([...c, p.clear]); }
+    cuts.sort((x, y) => x[0] - y[0]);
+    let t = 0;
+    const at = s => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+    for (const [c0, c1, clear] of cuts) {
+      if (c0 > t) out.push({ a: at(t), b: at(c0), clear: 0 });
+      out.push({ a: at(Math.max(t, c0)), b: at(c1), clear });
+      t = Math.max(t, c1);
+    }
+    if (t < 1) out.push({ a: at(t), b: b, clear: 0 });
+  }
+  return out;
+}
+
+// Inside a building: the two side walls and the ceiling of each passage, clipped to the footprint.
+// sides: { a, b } wound so that walls() style "outward" (dz, -dx) faces into the corridor.
+export function passageInteriors(rings, passages) {
+  const out = [];
+  for (const p of passages || []) {
+    const q = corridorQuad(p, 0.4), parts = { clear: p.clear, sides: [], ceil: [] };
+    // side lines: q0->q1 (left of the path) and q2->q3 (right)
+    for (const [s, e] of [[q[0], q[1]], [q[2], q[3]]]) for (const [t0, t1] of clipToPolygon(rings, s[0], s[1], e[0], e[1])) {
+      const A = [s[0] + (e[0] - s[0]) * t0, s[1] + (e[1] - s[1]) * t0], B = [s[0] + (e[0] - s[0]) * t1, s[1] + (e[1] - s[1]) * t1];
+      parts.sides.push({ a: A, b: B });
+    }
+    // ceiling: the corridor's centre line clipped to the footprint, widened back to the corridor
+    const L = Math.hypot(p.bx - p.ax, p.bz - p.az) || 1, ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L;
+    const ax = p.ax - ux * 0.4, az = p.az - uz * 0.4, bx = p.bx + ux * 0.4, bz = p.bz + uz * 0.4, nx = -uz * p.hw, nz = ux * p.hw;
+    for (const [t0, t1] of clipToPolygon(rings, ax, az, bx, bz)) {
+      const s0 = Math.max(0, t0 - 0.05), s1 = Math.min(1, t1 + 0.05);
+      const A = [ax + (bx - ax) * s0, az + (bz - az) * s0], B = [ax + (bx - ax) * s1, az + (bz - az) * s1];
+      parts.ceil.push([[A[0] + nx, A[1] + nz], [B[0] + nx, B[1] + nz], [B[0] - nx, B[1] - nz], [A[0] - nx, A[1] - nz]]);
+    }
+    if (parts.sides.length || parts.ceil.length) out.push(parts);
+  }
+  return out;
+}
+
+// Find the passages through each building from the baked paths (flag `pass`), and set rec.passages.
+export function findPassages(buildings, paths, clearFor) {
+  const grid = new Grid(32);
+  for (const b of buildings) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of b.rings[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } grid.add(b, x0, z0, x1, z1); }
+  for (const p of paths) {
+    if (!p.pass) continue;
+    const pts = toPts(p.p), hw = Math.max(2.2, p.w / 2 + 1.2);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], seen = new Set();
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 16));
+      for (let k = 0; k <= n; k++) for (const b of grid.at(ax + (bx - ax) * k / n, az + (bz - az) * k / n)) {
+        if (seen.has(b) || b.mh) continue; seen.add(b);
+        if (!clipToPolygon(b.rings, ax, az, bx, bz).length) continue;
+        (b.passages ||= []).push({ ax, az, bx, bz, hw, clear: clearFor(b) });
+      }
+    }
+  }
+}

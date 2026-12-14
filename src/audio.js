@@ -41,6 +41,7 @@ export function createAudio() {
     hiss: k => noise(0.6, 0.25 * k, 2500),
     bell: () => { voice('sine', 2200, 2180, 0.6, 0.2, 2200, 1); voice('sine', 2950, 2930, 0.5, 0.1, 2950, 1, 0.01); },
     shutter: () => { noise(0.05, 0.5, 1500); noise(0.07, 0.4, 1200, 0.09); },
+    tram: k => { voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1); voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1, 0.3); },
     ding: () => { voice('sine', 880, 880, 0.25, 0.15, 880, 1); voice('sine', 1320, 1320, 0.35, 0.12, 1320, 1, 0.12); },
   };
   return {

@@ -33,8 +33,10 @@ function paintAll(ctx, data, field, s, mode) {
     ctx.fillStyle = mode === 'color' ? palette[k] : mode === 'mask' ? '#f00' : '#fff';
     for (const a of data.areas) if (a.k === k) { ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd'); }
   }
-  if (mode === 'grass') { // paths and water are not lawn
+  const tram = (data.tram || []).map(t => toPts(t.p));
+  if (mode === 'grass') { // paths, tram tracks and water are not lawn
     ctx.fillStyle = ctx.strokeStyle = '#000';
+    for (const t of tram) { ctx.lineWidth = 4 * s; ctx.beginPath(); line(t); ctx.stroke(); }
     for (const a of water) { ctx.beginPath(); a.forEach(ring); ctx.fill('evenodd'); }
     for (const w of ways) { ctx.lineWidth = (w.w + 1) * s; ctx.beginPath(); line(toPts(w.p)); ctx.stroke(); }
     for (const p of data.paths) { ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(toPts(p.p)); ctx.stroke(); }
@@ -68,6 +70,8 @@ function paintAll(ctx, data, field, s, mode) {
       ctx.beginPath(); line(pts); ctx.stroke();
     }
   }
+  ctx.strokeStyle = mode === 'color' ? '#b3aea4' : '#f00'; // tram track beds
+  for (const t of tram) { ctx.lineWidth = (mode === 'mask' ? 5 : 3.6) * s; ctx.beginPath(); line(t); ctx.stroke(); }
 }
 
 export function paintGround(data, field, renderer) {

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { createCharacter } from './character.js';
 import { rideBike } from './bike.js';
-import { inside, closest } from './geom.js';
+import { inside, closest, passageAt } from './geom.js';
 
 const R = 0.35, WALK = 2.9, RUN = 6.2, BIKE = 7.2, BIKE_FAST = 10.8, STRIDE = 1.35, EYE = 1.5, STEP = 0.65;
 
@@ -23,7 +23,7 @@ export function createPlayer({ camera, dom, world, look }) {
   const keys = new Set();
   const input = { mx: 0, mz: 0, run: false, touch: false };
   const char = createCharacter(look);
-  const rig = new THREE.Group(); rig.add(char.root);
+  const rig = new THREE.Group(), tilt = new THREE.Group(); rig.add(tilt); tilt.add(char.root); // tilt: rider and bike lean together about the tyres
   let bike = null, bikeColor = '#1f1f22';
 
   // ---- input
@@ -59,13 +59,15 @@ export function createPlayer({ camera, dom, world, look }) {
   const near = (x, z, r) => { const s = new Set(); for (const [a, b] of [[r, r], [-r, r], [r, -r], [-r, -r]]) for (const rec of world.grid.at(x + a, z + b)) s.add(rec); return s; };
   function collide(r) {
     for (const b of near(pos.x, pos.z, r)) {
-      if (b.walkable || pos.y > b.top - 0.2 || pos.y + 1.8 < b.base) continue;
+      if (b.walkable || pos.y > b.top - 0.2 || pos.y + 1.8 < (b.minY ?? b.base)) continue;
+      const head = pos.y + 1.9 - b.base;
       let best = null;
       for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
         const c = closest(pos.x, pos.z, ...ring[i], ...ring[(i + 1) % ring.length]);
         if (!best || c[2] < best[2]) best = c;
       }
       if (!best) continue;
+      if (b.passages && (passageAt(b, pos.x, pos.z) > head || passageAt(b, best[0], best[1]) > head)) continue; // walking through a passage
       const d = Math.sqrt(best[2]), into = inside(b.rings, pos.x, pos.z);
       if (!into && d >= r) continue;
       const nx = (pos.x - best[0]) / (d || 1), nz = (pos.z - best[1]) / (d || 1), s = into ? -1 : 1;
@@ -77,19 +79,20 @@ export function createPlayer({ camera, dom, world, look }) {
       if (d < m && d > 1e-4) { pos.x = t[0] + dx / d * m; pos.z = t[1] + dz / d * m; }
     }
   }
-  const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > b.base - 1 && inside(b.rings, x, z))
+  const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > (b.minY ?? b.base) - (b.minY ? 0.3 : 1) && !(passageAt(b, x, z) > y - b.base + 0.4) && inside(b.rings, x, z))
     || world.surfaces.some(f => { const h = f(x, z); return h !== null && y < h + 0.3; });
 
   // ---- actions (main.js decides when they apply)
   function mount(color) {
     bikeColor = color || bikeColor;
-    if (bike) rig.remove(bike.group);
-    bike = rideBike(bikeColor); rig.add(bike.group);
+    if (bike) tilt.remove(bike.group);
+    bike = rideBike(bikeColor); tilt.add(bike.group);
     st.mode = 'bike'; st.bikeV = 0; st.zoom = Math.max(st.zoom, 6.5);
   }
   function dismount() {
     const out = { x: pos.x, z: pos.z, yaw: st.yaw, color: bikeColor };
-    if (bike) { rig.remove(bike.group); bike = null; }
+    if (bike) { tilt.remove(bike.group); bike = null; }
+    tilt.rotation.z = 0; st.lean = 0;
     // step off to the side
     pos.x += Math.cos(st.yaw) * 0.8; pos.z -= Math.sin(st.yaw) * 0.8;
     st.mode = 'walk'; st.bikeV = 0; st.zoom = Math.min(st.zoom, 5.5);
@@ -146,11 +149,11 @@ export function createPlayer({ camera, dom, world, look }) {
         else {
           const rate = Math.min(2.4, 0.9 + st.bikeV * 0.25);
           const turn = THREE.MathUtils.clamp(diff, -rate * dt, rate * dt);
-          st.yaw += turn; st.lean += ((-turn / dt) * st.bikeV * 0.035 - st.lean) * Math.min(1, dt * 6);
+          st.yaw += turn; st.lean += ((turn / dt) * st.bikeV * 0.03 - st.lean) * Math.min(1, dt * 6);
           target = (st.sprint ? BIKE_FAST : BIKE) * amount * Math.max(0.2, Math.cos(diff));
         }
       } else st.lean *= Math.max(0, 1 - dt * 4);
-      st.lean = THREE.MathUtils.clamp(st.lean, -0.35, 0.35);
+      st.lean = THREE.MathUtils.clamp(st.lean, -0.3, 0.3);
       st.bikeV += (target - st.bikeV) * Math.min(1, dt * (target > st.bikeV ? 1.2 : 2.5));
       const s = st.bikeV * dt;
       tryMove(-Math.sin(st.yaw) * s, -Math.cos(st.yaw) * s, 0.45);
@@ -176,7 +179,7 @@ export function createPlayer({ camera, dom, world, look }) {
     char.pose({ mode: poseMode, phase: st.phase, k, run, t: st.t, wave: st.wave, crank: -st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), lean: st.lean });
     rig.position.copy(pos);
     rig.rotation.set(0, st.yaw, 0);
-    if (bike) { bike.group.rotation.z = st.lean; char.root.rotation.z = 0; }
+    tilt.rotation.z = st.mode === 'bike' ? st.lean : 0;
 
     updateCamera(dt);
   }

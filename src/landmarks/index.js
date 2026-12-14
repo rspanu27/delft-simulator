@@ -12,6 +12,7 @@ import echo from './echo.js';
 import x, { makeX } from './x.js';
 import ide from './ide.js';
 import citg from './citg.js';
+import skybridge from './skybridge.js';
 
 export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
@@ -22,6 +23,8 @@ export const LANDMARKS = {
   w44385979: { key: 'x', build: makeX(14), part: true },
   w775124204: { key: 'ide', build: ide },
   w253721837: { key: 'citg', build: citg },
+  w968533578: { key: 'citg', build: skybridge, part: true },
+  w968533580: { key: 'citg', build: skybridge, part: true },
 };
 
 export function buildLandmarks(records, heightAt) {

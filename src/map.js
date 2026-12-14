@@ -24,6 +24,8 @@ export function createMap({ data, field, mini, big }) {
     c.strokeStyle = { road: '#f4f1ea', cycle: '#d98b7d', path: '#e9e4d8', steps: '#e9e4d8' }[k];
     for (const p of data.paths) if (p.k === k) { c.lineWidth = Math.max(1, p.w * ppm * (k === 'road' ? 1.1 : 1)); c.beginPath(); line(toPts(p.p)); c.stroke(); }
   }
+  c.strokeStyle = '#6d6f73'; c.lineWidth = Math.max(1.5, 2.5 * ppm);
+  for (const t of data.tram || []) { c.beginPath(); line(toPts(t.p)); c.stroke(); }
   c.fillStyle = '#b9b2a6'; c.strokeStyle = '#8f887c'; c.lineWidth = 1;
   for (const b of data.buildings) { c.beginPath(); b.rings.map(toPts).forEach(ring); c.fill('evenodd'); c.stroke(); }
   void palette;

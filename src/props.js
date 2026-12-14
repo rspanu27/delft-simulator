@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint, prep } from './look.js';
 import { parkedGeometry, bikeMaterial } from './bike.js';
-import { toPts, inside, rng, Grid, closest } from './geom.js';
+import { toPts, inside, rng, Grid, closest, passageAt } from './geom.js';
 
 const BIKE_COLOURS = ['#1f1f22', '#1f1f22', '#1f1f22', '#2a2f3a', '#3b4a5c', '#6b6f73', '#7b2a26', '#2d4a35', '#d8d4cc', '#1c3d6e', '#5b3b2a', '#9a9da0'];
 
@@ -46,7 +46,7 @@ function lampGeo() {
 
 export function buildProps({ data, heightAt, buildings, ground }) {
   const r = rng(7), group = new THREE.Group(), mat = solidMaterial();
-  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => inside(b.rings, x, z));
+  const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const freeAt = (x, z) => !inBuilding(x, z) && !ground.water(x, z);
 
   // nearest path direction: a grid of path segments
@@ -93,8 +93,23 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   place(benchGeo(), benches);
   place(picnicGeo(), picnics);
 
-  // ---- bike racks with parked bikes
-  const bikes = [], racks = [];
+  // ---- bike racks with parked bikes. No two parked bikes may overlap: each is a 1.7 m segment, kept 0.45 m apart.
+  const bikes = [], racks = [], spacing = new Grid(4);
+  const seg = b => { const fx = -Math.sin(b.yaw) * 0.85, fz = -Math.cos(b.yaw) * 0.85; return [b.x - fx, b.z - fz, b.x + fx, b.z + fz]; };
+  const cross = (a, b) => { // do two segments intersect?
+    const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]];
+    return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0;
+  };
+  const segDist = (a, b) => cross(a, b) ? 0 : Math.sqrt(Math.min(closest(a[0], a[1], b[0], b[1], b[2], b[3])[2], closest(a[2], a[3], b[0], b[1], b[2], b[3])[2],
+    closest(b[0], b[1], a[0], a[1], a[2], a[3])[2], closest(b[2], b[3], a[0], a[1], a[2], a[3])[2]));
+  const fits = b => {
+    const sb = seg(b);
+    if (!freeAt(sb[0], sb[1]) || !freeAt(sb[2], sb[3])) return false;
+    for (let dx = -4; dx <= 4; dx += 4) for (let dz = -4; dz <= 4; dz += 4) for (const o of spacing.at(b.x + dx, b.z + dz)) if (segDist(sb, seg(o)) < 0.45) return false;
+    return true;
+  };
+  const park = b => { if (!fits(b)) return false; bikes.push(b); spacing.add(b, b.x, b.z, b.x, b.z); return true; };
   for (const [k, x, z, cap] of data.props) {
     if (k !== 'rack' || !freeAt(x, z)) continue;
     const n = nearestPath(x, z), along = n ? n.dir : r() * 6.28; // the row runs along the path; bikes stand across it
@@ -104,13 +119,13 @@ export function buildProps({ data, heightAt, buildings, ground }) {
       const o = (i - (count - 1) / 2) * 0.7, bx = x + ax * o, bz = z + az * o;
       if (!freeAt(bx, bz) || (n && n.d < 0.6)) continue;
       racks.push({ x: bx, z: bz, yaw: along });
-      if (r() < 0.82) bikes.push({ x: bx, z: bz, yaw: along + Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.25, color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
+      if (r() < 0.82) park({ x: bx, z: bz, yaw: along + Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.12, color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
     }
   }
   // a few bikes left leaning wherever people stopped: near the landmark entrances (main.js adds those) and benches
   for (const b of benches) if (r() < 0.12) {
     const bx = b.x + Math.cos(b.yaw) * 1.6, bz = b.z - Math.sin(b.yaw) * 1.6;
-    if (freeAt(bx, bz)) bikes.push({ x: bx, z: bz, yaw: b.yaw + (r() - 0.5), color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
+    park({ x: bx, z: bz, yaw: b.yaw + (r() - 0.5), color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
   }
   place(rackGeo(), racks);
 
@@ -129,7 +144,8 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   group.add(bikeMesh);
   const addBike = (x, z, yaw, color) => {
     const b = { x, z, yaw, color, parked: true, i: bikes.length };
-    bikes.push(b); bikeMesh.count = bikes.length; bikeMesh.setColorAt(b.i, col.set(color)); bikeMesh.instanceColor.needsUpdate = true;
+    if (!fits(b)) return null;
+    bikes.push(b); spacing.add(b, x, z, x, z); bikeMesh.count = bikes.length; bikeMesh.setColorAt(b.i, col.set(color)); bikeMesh.instanceColor.needsUpdate = true;
     setBike(b.i); bikeGrid.add(b, x, z, x, z); return b;
   };
 
