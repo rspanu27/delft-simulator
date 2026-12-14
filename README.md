@@ -28,13 +28,15 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Map data:** every building, path, cycle path, canal, lawn, bench and bike rack from OpenStreetMap, baked into
   `data/tudelft.json` (origin: 51.999149, 4.374017, in front of EEMCS; +x east, +z south, metres).
 - **Landmarks** (`src/landmarks/`): EEMCS, Library, Aula, Echo, X, Industrial Design, Civil Engineering &
-  Geosciences, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
+  Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
 - **Life:** ~320 ducks and geese (`src/animals.js`), ~800 parked and rideable bikes, street lamps, benches.
 - **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop and ring.
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.
+- **Building parts:** where OSM maps a building in parts (`building:part`), each part gets its own height.
+- **Bridges** (`src/bridges.js`): railings, deck edges and fascias wherever a mapped bridge crosses water.
 - **Corrections** from people on campus live in `src/overrides.js`.
 - **Sky:** sun path for Delft, time of day, weather (clear, cloudy, rain, mist), sun shadows (`src/env.js`).
 - **Things to do:** discover landmarks (journal), ten golden ducks, three bike time trials (`src/challenges.js`).

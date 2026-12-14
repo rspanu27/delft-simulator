@@ -10,7 +10,7 @@
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
 import * as THREE from 'three';
 import { U, LIGHT, FOG, palette } from './look.js';
-import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages } from './geom.js';
+import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, inside as insideRings } from './geom.js';
 
 const CHUNK = 250;
 const SMALL = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'shed', 'garage', 'hut', 'cabin']);
@@ -148,6 +148,31 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base) {
   }
 }
 
+// One prism: walls with the facade grammar, then a pitched roof, a flat roof with a parapet, or a plain flat top.
+function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, id) {
+  const outer = rings[0];
+  const box = roof && ROOF_OK.has(roof) ? obb(outer) : null;
+  const pitched = box && rings.length === 1 && area(outer) / box[6] > 0.72;
+  if (pitched) {
+    const shape = roof === 'gabled' || roof === 'hipped' || roof === 'pyramidal' ? roof : 'hipped';
+    const rise = Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), h * 0.45), eave = top - rise;
+    for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style, P);
+    pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(id + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + j * 0.2), base);
+  } else if (Math.abs(area(outer)) > 80) { // flat roof with a 0.7 m parapet
+    const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
+    for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style, P);
+    for (const r of ins) walls(B, [...r].reverse(), top, par, base, 0, trim, 2, NO_STYLE);
+    rings.forEach((r, k) => { const s = ins[k];
+      for (let i = 0; i < r.length; i++) { const n = (i + 1) % r.length;
+        B.quad([[r[i][0], par, r[i][1]]], [[r[n][0], par, r[n][1]]], [[s[n][0], par, s[n][1]]], [[s[i][0], par, s[i][1]]], [0, 1, 0], trim); } });
+    cap(B, ins, top, rgb(palette.roof, 0.94 + j * 0.12));
+  } else {
+    for (const r of rings) walls(B, r, foot, top, base, top - base, wall, 1, style, P);
+    cap(B, rings, top, rgb(palette.roof));
+  }
+}
+const ROOF_OK = new Set(['gabled', 'hipped', 'pyramidal', 'half-hipped', 'mansard', 'gambrel', 'saltbox', 'skillion', 'side_hipped']);
+
 export function buildBuildings(data, heightAt, skip = new Set()) {
   const chunks = new Map(), grid = new Grid(16), records = [];
   let extruded = 0;
@@ -170,10 +195,20 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
   }
   findPassages(records, data.paths, r => Math.min(5.2, Math.max(3.3, r.h * 0.3)));
 
+  // building parts (OSM building:part): attach each to the building it stands in. When the parts cover most of the
+  // footprint they replace it (each at its own height, raised ones lifted off the ground); otherwise the building is
+  // drawn as usual and only parts taller than it (towers) or raised (walkways) are added.
+  for (const pt of data.parts || []) {
+    const rings = pt.rings.map(toPts), r0 = rings[0];
+    let cx = 0, cz = 0; for (const [x, z] of r0) { cx += x; cz += z; } cx /= r0.length; cz /= r0.length;
+    const host = grid.at(cx, cz).find(r => !r.mh && insideRings(r.rings, cx, cz));
+    if (!host) continue;
+    (host.parts ||= []).push({ ...pt, rings, area: Math.abs(area(r0)) });
+  }
+
   // pass 2: geometry
   for (const rec of records) {
-    const b = rec.src, rings = rec.rings, outer = rings[0], base = rec.base, top = rec.top, P = rec.passages;
-    const foot = rec.mh ? base + rec.mh : rec.foot;
+    const b = rec.src, base = rec.base, P = rec.passages;
     if (skip.has(b.id)) continue;
     extruded++;
     const [x0, z0, x1, z1] = rec.box;
@@ -185,30 +220,28 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     wc.getHSL(hsl);
     const wall = new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + (j - 0.5) * 2 * palette.wallJitter).toArray();
     if (!b.roof && HOUSE.has(b.kind)) b.roof = 'gabled';
-    // facade grammar: floor height from levels, window size and rhythm varied per building
-    const small = SMALL.has(b.kind), fh = b.lv ? Math.min(5, Math.max(2.8, (b.h - (rec.mh || 0) - 1.5) / b.lv)) : small ? 2.9 : 3.6;
-    const ww = small ? 1.0 : 1.2 + hash(b.id + 'w') * 0.8, style = [fh, ww, ww + (small ? 1.8 : 1.1 + hash(b.id + 'b') * 1.4), 0];
-
-    const box = b.roof ? obb(outer) : null;
-    const pitched = box && rings.length === 1 && area(outer) / box[6] > 0.72;
-    if (pitched) {
-      const rise = Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), b.h * 0.45), eave = top - rise;
-      for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style, P);
-      pitchedRoof(B, box, b.roof, eave, rise, wall, rgb(hash(b.id + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + j * 0.2), base);
-    } else if (area(outer) > 80) { // flat roof with a 0.7 m parapet
-      const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
-      for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style, P);
-      for (const r of ins) walls(B, [...r].reverse(), top, par, base, 0, trim, 2, NO_STYLE); // inner face, facing the roof
-      rings.forEach((r, k) => { const s = ins[k]; // parapet top
-        for (let i = 0; i < r.length; i++) { const n = (i + 1) % r.length;
-          B.quad([[r[i][0], par, r[i][1]]], [[r[n][0], par, r[n][1]]], [[s[n][0], par, s[n][1]]], [[s[i][0], par, s[i][1]]], [0, 1, 0], trim); } });
-      cap(B, ins, top, rgb(palette.roof, 0.94 + j * 0.12));
-    } else {
-      for (const r of rings) walls(B, r, foot, top, base, top - base, wall, 1, style, P);
-      cap(B, rings, top, rgb(palette.roof));
+    const small = SMALL.has(b.kind);
+    const styleFor = (h, lv, id) => {
+      const fh = lv ? Math.min(5, Math.max(2.8, (h - 1.5) / lv)) : small ? 2.9 : 3.6;
+      const ww = small ? 1.0 : 1.2 + hash(id + 'w') * 0.8;
+      return [fh, ww, ww + (small ? 1.8 : 1.1 + hash(id + 'b') * 1.4), 0];
+    };
+    const parts = rec.parts || [];
+    const cover = parts.reduce((s, p) => s + p.area, 0) / Math.max(1, Math.abs(area(rec.rings[0])));
+    const replace = parts.length && cover > 0.85;
+    if (!replace) {
+      const foot = rec.mh ? base + rec.mh : rec.foot;
+      extrude(B, rec.rings, base, foot, rec.top, b.h, wall, styleFor(b.h - (rec.mh || 0), b.lv, b.id), b.roof, small, P, j, b.id);
+      if (rec.mh) cap(B, rec.rings, foot, wall.map(c => c * 0.7));
     }
-    if (rec.mh) cap(B, rings, foot, wall.map(c => c * 0.7)); // the underside of a raised part
-    if (P) passages(B, rings, P, rec.foot, base, wall);
+    for (const pt of parts) {
+      const h = pt.h ?? b.h;
+      if (!replace && !(h > b.h + 1 || pt.mh)) continue;
+      const foot = pt.mh ? base + pt.mh : rec.foot, pw = pt.col ? new THREE.Color(pt.col).toArray() : wall;
+      extrude(B, pt.rings, base, foot, base + h, h, pw, styleFor(h - (pt.mh || 0), null, pt.id), pt.roof, small, P, hash(pt.id), pt.id);
+      if (pt.mh) cap(B, pt.rings, foot, pw.map(c => c * 0.7));
+    }
+    if (P) passages(B, rec.rings, P, rec.foot, base, wall);
   }
 
   const material = buildingMaterial(), group = new THREE.Group();

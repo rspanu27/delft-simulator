@@ -13,6 +13,9 @@ import x, { makeX } from './x.js';
 import ide from './ide.js';
 import citg from './citg.js';
 import skybridge from './skybridge.js';
+import threeme from './threeme.js';
+import bkcity from './bkcity.js';
+import pulse from './pulse.js';
 
 export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
@@ -25,6 +28,9 @@ export const LANDMARKS = {
   w253721837: { key: 'citg', build: citg },
   w968533578: { key: 'citg', build: skybridge, part: true },
   w968533580: { key: 'citg', build: skybridge, part: true },
+  r3400150: { key: 'threeme', build: threeme },
+  w44383236: { key: 'bk', build: bkcity },
+  w385279659: { key: 'pulse', build: pulse },
 };
 
 export function buildLandmarks(records, heightAt) {

@@ -44,6 +44,26 @@ export const PLACES = {
       'The blue volume by the pond marks the entrance.',
     ],
   },
+  threeme: {
+    name: 'Mechanical Engineering', full: 'Faculty of Mechanical Engineering (3mE), Mekelweg 2',
+    lines: [
+      'Built in 1957 and now a national monument: pale blocks reaching out over the pond, each with a glass stair tower.',
+      'Statues stand on the roof above the main entrance.',
+    ],
+  },
+  bk: {
+    name: 'BK City', full: 'Faculty of Architecture and the Built Environment, Julianalaan 134',
+    lines: [
+      'The old chemistry building of the 1920s. Architecture moved in after its own building burned down in 2008.',
+      'Look up for the colourful window frames under the slate roofs, and the tall chimney of the boiler house.',
+    ],
+  },
+  pulse: {
+    name: 'Pulse', full: 'Pulse, education building',
+    lines: [
+      'Opened in 2018 as an energy-neutral teaching building, wrapped in timber slats.',
+    ],
+  },
   citg: {
     name: 'Civil Engineering & Geosciences', full: 'Faculty of Civil Engineering and Geosciences, Stevinweg 1',
     lines: [

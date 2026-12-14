@@ -151,6 +151,7 @@ def overpass(s, w, n, e):
     q = f"""[out:json][timeout:90];
 (
   way["building"]({b}); relation["building"]["type"="multipolygon"]({b});
+  way["building:part"]({b});
   way["highway"]({b});
   way["landuse"~"^(grass|meadow|village_green|recreation_ground|forest|reservoir|basin|cemetery)$"]({b});
   relation["landuse"~"^(grass|meadow|forest|reservoir)$"]({b});
@@ -256,8 +257,22 @@ def bake(osm, proj, bbox, name, grid, heights_fn=elevation_grid):
             out.append(r)
         return out
 
-    buildings, paths, areas, trees, waterways, props, bridges, tram, platforms, stops = [], [], [], [], [], [], [], [], [], []
+    buildings, paths, areas, trees, waterways, props, bridges, tram, platforms, stops, parts = [], [], [], [], [], [], [], [], [], [], []
     def add_feature(fid, tags, rings):
+        if 'building:part' in tags and 'building' not in tags:
+            if tags['building:part'] in ('room', 'no', 'roof') or tags.get('indoor') == 'yes' or tags.get('layer', '0').startswith('-'): return
+            rs = clean(rings, 0.4, 6)
+            if not rs or not inside(rs[0][0]): return
+            h = num(tags.get('height')) or ((num(tags.get('building:levels')) or 0) * 3.6 + 1.5 if tags.get('building:levels') else None)
+            mh = num(tags.get('min_height')) or ((num(tags.get('building:min_level')) or 0) * 3.6)
+            part = {'id': fid, 'rings': [flat(r) for r in rs]}
+            if h: part['h'] = round(h, 1)
+            if mh and mh > 0.5: part['mh'] = round(mh, 1)
+            if tags.get('roof:shape'): part['roof'] = tags['roof:shape']
+            if tags.get('building:colour'): part['col'] = tags['building:colour']
+            if tags.get('name'): part['name'] = tags['name']
+            parts.append(part)
+            return
         if 'building' in tags and tags['building'] not in SKIP_BUILDING:
             rs = clean(rings, 0.5, 12)
             if not rs or not inside(rs[0][0]): return
@@ -301,6 +316,7 @@ def bake(osm, proj, bbox, name, grid, heights_fn=elevation_grid):
             if t.get('tunnel') in ('yes', 'culvert') or t.get('indoor') == 'yes' or t.get('level', '0') not in ('0', '', '0;1'): continue
             rec = {'k': k, 'w': round(num(t.get('width')) or ROAD_W[hw], 1), 'p': flat(p), 'id': wid}
             if t.get('tunnel') == 'building_passage' or t.get('covered') in ('yes', 'arcade'): rec['pass'] = 1
+            if t.get('bridge') and t.get('bridge') != 'no': rec['br'] = 1
             if t.get('name') and k == 'road': rec['name'] = t['name']
             paths.append(rec)
         elif t.get('railway') == 'tram':
@@ -352,7 +368,7 @@ def bake(osm, proj, bbox, name, grid, heights_fn=elevation_grid):
     return {'v': 1, 'name': name, 'center': [round(proj.lat0, 6), round(proj.lon0, 6)], 'bbox': bbox, 'credits': CREDITS,
             'terrain': terrain, 'buildings': buildings, 'paths': paths, 'areas': areas,
             'trees': [round(v, 1) for p in trees for v in p], 'waterways': waterways, 'props': props, 'bridges': bridges,
-            'tram': tram, 'platforms': platforms, 'stops': stops}
+            'tram': tram, 'platforms': platforms, 'stops': stops, 'parts': parts}
 
 
 # ---- the offline sample -------------------------------------------------------------------------------------------

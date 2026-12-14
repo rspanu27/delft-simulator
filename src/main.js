@@ -9,6 +9,7 @@ import { buildTrees } from './trees.js';
 import { buildProps } from './props.js';
 import { buildSign } from './sign.js';
 import { buildTram } from './tram.js';
+import { buildBridges } from './bridges.js';
 import { buildGrass } from './grass.js';
 import { buildAnimals } from './animals.js';
 import { createEnv, WEATHER } from './env.js';
@@ -24,7 +25,7 @@ import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
 import { solidMaterial } from './look.js';
-import { REMOVE_AREAS, SIGN_SIDES } from './overrides.js';
+import { REMOVE_AREAS, SIGN_SIDES, PATH_WIDTH } from './overrides.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
@@ -66,6 +67,7 @@ async function main() {
   bar(0.02, 'Fetching the campus map');
   const data = await load(params.get('data') || 'tudelft');
   data.areas = data.areas.filter(a => !REMOVE_AREAS.has(a.id));
+  for (const p of data.paths) if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id];
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -134,8 +136,11 @@ async function main() {
   scene.add(animals.group);
   const tram = buildTram({ data, heightAt, ground, audio });
   scene.add(tram.group);
+  const bridges = buildBridges({ data, ground });
+  scene.add(bridges.group);
 
   // ---- the player
+  const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
   const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings };
   const player = createPlayer({ camera, dom: canvas, world, look });
@@ -323,8 +328,11 @@ async function main() {
     if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => toast(`<b>Welcome to campus.</b><br>${MOBILE ? 'Stick to walk, drag to look, E to interact.' : 'Click to look around. WASD to walk, E to interact, H for help.'}`), 600); }
   }
   function pause() { state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
-  $('m-play').addEventListener('click', play);
-  $('m-custom').addEventListener('click', () => { fillCustom(); openPanel('panel-custom'); });
+  let created = !firstVisit;
+  const customise = () => { fillCustom(); $('c-go').classList.toggle('hidden', state === 'play'); openPanel('panel-custom'); };
+  $('m-play').addEventListener('click', () => { if (created) play(); else { created = true; customise(); } });
+  $('m-custom').addEventListener('click', customise);
+  $('c-go').addEventListener('click', () => { created = true; play(); });
   $('m-settings').addEventListener('click', () => openPanel('panel-settings'));
   $('m-help').addEventListener('click', () => openPanel('panel-help'));
 
@@ -452,7 +460,7 @@ async function main() {
     }, 'image/png');
   }
 
-  installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
+  installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
   Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
