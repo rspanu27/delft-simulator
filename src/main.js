@@ -25,7 +25,7 @@ import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
 import { solidMaterial } from './look.js';
-import { REMOVE_AREAS, SIGN_SIDES, PATH_WIDTH, PATH_STYLE } from './overrides.js';
+import { REMOVE_AREAS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -105,7 +105,8 @@ async function main() {
     const r = echoRec.rings[0]; let best = null;
     const dir = SIGN_SIDES.echo === 'east' ? 1 : -1;
     for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (!best || dir * nx * L > best.s) best = { s: dir * nx * L, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx, nz }; }
-    signs.push({ where: 'Echo', ...signAt(best.x + best.nx * 7, best.z + best.nz * 7, best.nx, best.nz) }); // on the grass between the glass and Van Mourik Broekmanweg
+    const [ex, ez] = SIGN_SPOTS.echo || [best.x + best.nx * 7, best.z + best.nz * 7];
+    signs.push({ where: 'Echo', ...signAt(ex, ez, best.nx, best.nz) }); // facing out from the east facade
   }
   function signAt(x, z, nx, nz) {
     [x, z] = freeNear(x, z, 12);

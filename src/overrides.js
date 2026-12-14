@@ -7,6 +7,9 @@ export const REMOVE_AREAS = new Set([
 
 // Which side of a landmark its TU Delft letters stand on (the side whose wall faces most toward this direction).
 export const SIGN_SIDES = { echo: 'east' };
+// Exact spots where the user placed the letters (map metres). Echo: on the lawn near the north corner of the east
+// facade, between the service road along the glass and Van Mourik Broekmanweg (from the user's screenshot).
+export const SIGN_SPOTS = { echo: [263.4, -82.6] };
 
 // Path widths (OSM way ids) where the mapped width is far off, and stepped stone terraces down to the water at a
 // bridge's end ('a' = its first point, 'b' = its last). From photos of the walkway from Mekelweg to Industrial Design

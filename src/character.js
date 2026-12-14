@@ -122,7 +122,8 @@ export function createCharacter(look = defaultLook()) {
     if (mode === 'walk' || mode === 'idle' || mode === 'air') {
       const a = (0.5 + 0.25 * run) * k, breathe = Math.sin(t * 2) * 0.015 * (1 - k);
       set(L.leg.hip, sw * a); set(R.leg.hip, -sw * a);
-      set(L.leg.knee, -Math.max(0, -cw) * (0.9 + run * 0.5) * k - 0.05); set(R.leg.knee, -Math.max(0, cw) * (0.9 + run * 0.5) * k - 0.05);
+      // the knee folds while its leg swings forward (hip angle rising, cos > 0 for the left leg), and straightens to land
+      set(L.leg.knee, -Math.max(0, cw) * (0.9 + run * 0.5) * k - 0.05); set(R.leg.knee, -Math.max(0, -cw) * (0.9 + run * 0.5) * k - 0.05);
       la = [-sw * a * 0.9, 0, 0.08 + breathe]; ra = [sw * a * 0.9, 0, -0.08 - breathe];
       le = re = 0.25 + run * 0.9 * k;
       body.position.y = 0.95 + Math.abs(sw) * 0.04 * k - 0.03 * run * k;

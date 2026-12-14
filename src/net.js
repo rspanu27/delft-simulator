@@ -74,7 +74,7 @@ export function createNet({ url, scene, camera, labels, getSelf, onStatus, onEve
       if (p.bike) p.bike.spin(p.dist);
       p.wave = Math.max(0, p.wave - dt);
       const mode = c.mode === 'sign' ? 'sitHigh' : c.mode === 'walk' ? 'walk' : c.mode;
-      p.char.pose({ mode, phase: p.phase, k: Math.min(1, moved / dt / 2.9), run: THREE.MathUtils.clamp((moved / dt - 2.9) / 3.3, 0, 1), t: p.t, wave: c.w || p.wave > 0 ? 1 : 0, crank: -p.dist / 0.34 / 2.4 / (Math.PI * 2) });
+      p.char.pose({ mode, phase: p.phase, k: Math.min(1, moved / dt / 2.9), run: THREE.MathUtils.clamp((moved / dt - 2.9) / 3.3, 0, 1), t: p.t, wave: c.w || p.wave > 0 ? 1 : 0, crank: p.dist / 0.34 / 2.4 / (Math.PI * 2) });
       // name tag
       v.set(x, y + 2.15, z).project(camera);
       const vis = showNames && v.z < 1 && camera.position.distanceTo(p.rig.position) < 70;

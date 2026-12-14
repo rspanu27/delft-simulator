@@ -176,7 +176,7 @@ export function createPlayer({ camera, dom, world, look }) {
     st.phase = (st.phase + moved / (STRIDE * (st.sprint ? 1.5 : 1) * 2)) % 1;
     const k = Math.min(1, moved / dt / WALK), run = THREE.MathUtils.clamp((moved / dt - WALK) / (RUN - WALK), 0, 1);
     const poseMode = st.mode === 'walk' ? (st.ground ? 'walk' : 'air') : st.mode === 'sign' ? 'sitHigh' : st.mode;
-    char.pose({ mode: poseMode, phase: st.phase, k, run, t: st.t, wave: st.wave, crank: -st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), lean: st.lean });
+    char.pose({ mode: poseMode, phase: st.phase, k, run, t: st.t, wave: st.wave, crank: st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), lean: st.lean });
     rig.position.copy(pos);
     rig.rotation.set(0, st.yaw, 0);
     tilt.rotation.z = st.mode === 'bike' ? st.lean : 0;

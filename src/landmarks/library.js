@@ -3,9 +3,36 @@
 // grass roof, edged by crisp white walls; the street side is a tall, leaning glass facade; a white cone pierces the
 // roof, its lower part solid white, the top an open steel spire. People walk up the roof: so can the player.
 // Footprint: OSM w60302729 (the slot in the outline is the entrance cut into the slope).
+// Front (toward the Aula), from more photos (Wikimedia Commons "TU Delft Library building", 39 files): a broad flight
+// of grey concrete steps spans most of the low front edge, people sitting on it; the dark glass entrance sits at the
+// back of the cut, between white concrete wedge walls with steel railings; grass ramps rise on either side.
 import * as THREE from 'three';
 import { tris, NOGRID, std, merge, ccw, gridMaterial, cap } from './kit.js';
 import { inside } from '../geom.js';
+import { U, LIGHT, FOG } from '../look.js';
+
+// the lawn on the roof: mottled like the campus lawns, with mowing stripes running up the slope
+function lawnMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...U, uGrass: { value: new THREE.Color('#5f8f3c') } },
+    vertexShader: /* glsl */`
+      varying vec3 vWorld, vN;
+      void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: /* glsl */`${LIGHT}${FOG}
+      uniform vec3 uGrass; varying vec3 vWorld, vN;
+      void main() {
+        float d = length(vWorld - cameraPosition);
+        float big = texture2D(uNoise, vWorld.xz * 0.02).g, mid = texture2D(uNoise, vWorld.xz * 0.18).b, fine = texture2D(uNoise, vWorld.xz * 2.6).r;
+        vec3 c = uGrass * (0.86 + 0.28 * big) * (0.93 + 0.14 * mid);
+        c = mix(c, c * vec3(1.12, 1.06, 0.8), smoothstep(0.6, 0.85, big) * 0.5);       // drier patches
+        c *= 1.0 + 0.06 * sign(sin(vWorld.x * 0.42 + vWorld.z * 0.18));                 // mowing stripes
+        c *= 1.0 - 0.18 * (fine - 0.5) * (1.0 - smoothstep(6.0, 30.0, d));
+        vec3 n = normalize(vN);
+        gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
 
 const WHITE = '#ecebe6', GRASS = '#7aab4e', GLASS = '#4b6577';
 
@@ -26,11 +53,21 @@ export default function library({ building, solidMat }) {
 
   const S = [], G = [];
   // the grass roof: the footprint triangulated, lifted onto the slope (finely enough to follow the slight curve)
-  const roof = cap([ring], 0, GRASS);
-  const p = roof.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, h(p.getX(i), p.getZ(i)) + 0.02);
+  // split every triangle along its longest edge until no edge is longer than 2 m (the outline stays exact), then lift
+  // each vertex onto the profile, so the kink between the steep front and the long lawn is followed
+  const flatRoof = cap([ring], 0, GRASS).toNonIndexed(), fp = flatRoof.attributes.position, outT = [];
+  const split = (A, B, C, depth) => {
+    const e = [[A, B, C], [B, C, A], [C, A, B]].map(([u, v, w]) => [Math.hypot(u[0] - v[0], u[2] - v[2]), u, v, w]).sort((a, b) => b[0] - a[0])[0];
+    if (e[0] <= 2 || depth > 14) { outT.push(A, B, C); return; }
+    const [, u, v, w] = e, m = [(u[0] + v[0]) / 2, 0, (u[2] + v[2]) / 2];
+    split(u, m, w, depth + 1); split(m, v, w, depth + 1);
+  };
+  for (let i = 0; i < fp.count; i += 3) split([fp.getX(i), 0, fp.getZ(i)], [fp.getX(i + 1), 0, fp.getZ(i + 1)], [fp.getX(i + 2), 0, fp.getZ(i + 2)], 0);
+  const roof = new THREE.BufferGeometry();
+  roof.setAttribute('position', new THREE.Float32BufferAttribute(outT.flatMap(v => [v[0], h(v[0], v[2]) + 0.02, v[2]]), 3));
   roof.computeVertexNormals();
-  S.push(roof);
+  if (roof.attributes.normal.getY(0) < 0) { const q = roof.attributes.position; for (let i = 0; i < q.count; i += 3) { const x = q.getX(i + 1), y = q.getY(i + 1), z = q.getZ(i + 1); q.setXYZ(i + 1, q.getX(i + 2), q.getY(i + 2), q.getZ(i + 2)); q.setXYZ(i + 2, x, y, z); } roof.computeVertexNormals(); }
+  const lawn = [roof];
   // light paths running up the roof
   const strip = (from, to, w, hex) => {
     const dx = to[0] - from[0], dz = to[1] - from[1], l = Math.hypot(dx, dz), ox = -dz / l * w / 2, oz = dx / l * w / 2, P = [], N = [], UV = [];
@@ -47,6 +84,7 @@ export default function library({ building, solidMat }) {
   const coneX = cx * 0.35 + (a[0] + b[0]) / 2 * 0.65 - n[0] * 22, coneZ = cz * 0.35 + (a[1] + b[1]) / 2 * 0.65 - n[1] * 22;
   const lowTip = ring.reduce((m, q) => (sOf(q) < sOf(m) ? q : m), ring[0]);
   S.push(strip(lowTip, [coneX, coneZ], 2.2, '#c9c6b8'));
+  S.push(strip([cx - n[0] * 10 + n[1] * 25, cz - n[1] * 10 - n[0] * 25], [coneX - n[1] * 6, coneZ + n[0] * 6], 1.8, '#c9c6b8'));
 
   // walls: white wedges rising with the slope, a white parapet; the east side is the leaning glass facade
   for (let i = 0; i < ring.length; i++) {
@@ -81,15 +119,83 @@ export default function library({ building, solidMat }) {
     S.push(tris(P, N, UV, WHITE));
   }
 
+  // the steps (photo "TU-Delft-Bibl-2" and the views from the Aula): the V-shaped cut in the outline is the entrance
+  // court. A walkway runs at ground level up its middle to the glass doors at the apex; on its north side a broad
+  // grandstand of grey steps climbs sideways from the walkway up to the lawn; the south side is the plain white wall.
+  const tx = -n[1], tz = n[0], tOf = q => q[0] * tx + q[1] * tz, at = (sv, tv) => [n[0] * sv + tx * tv, n[1] * sv + tz * tv];
+  const hull = (() => { // convex hull of the outline (monotone chain), to tell the cut from the open ground
+    const P = [...ring].sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], hi = [];
+    for (const q of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (const q of [...P].reverse()) { while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+    return [...lo.slice(0, -1), ...hi.slice(0, -1)];
+  })();
+  const cut = new Map(); let inner = null; // the cell of the cut deepest into the building: the doors
+  const tMin = Math.floor(Math.min(...ring.map(tOf))), tMax = Math.ceil(Math.max(...ring.map(tOf)));
+  for (let sv = Math.floor(s0); sv < s1; sv += 1) for (let tv = tMin; tv < tMax; tv += 1) {
+    const [x, z] = at(sv + 0.5, tv + 0.5);
+    if (inside([ring], x, z) || !inside([hull], x, z)) continue;
+    cut.set(`${sv},${tv}`, { sv, tv, x, z });
+    if (!inner || sv > inner.sv) inner = { sv, tv };
+  }
+  const steps = new Map(); // cell -> height
+  if (inner && cut.size > 30) {
+    const WALK = 3.5, RISE = 0.3, TREAD = 0.9, tAx = inner.tv + 0.5;
+    for (const c of cut.values()) {
+      const d = (tAx - WALK) - (c.tv + 0.5); if (d <= 0) continue;             // north of the walkway only
+      let tw = c.tv; while (cut.has(`${c.sv},${tw - 1}`)) tw--;                  // the north wall of the cut at this row
+      const lawn = h(...at(c.sv + 0.5, tw - 0.5)) - y0;
+      const top = Math.min(lawn, Math.ceil(d / TREAD) * RISE); if (top < 0.1) continue;
+      steps.set(`${c.sv},${c.tv}`, top);
+    }
+    // merge each row's cells of equal height into one block
+    const rows = new Map();
+    for (const [k, top] of steps) { const [sv, tv] = k.split(',').map(Number); (rows.get(sv) || rows.set(sv, []).get(sv)).push([tv, top]); }
+    const yaw = Math.atan2(n[0], n[1]);
+    for (const [sv, cells] of rows) {
+      cells.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < cells.length;) {
+        let j = i; while (j + 1 < cells.length && cells[j + 1][1] === cells[i][1] && cells[j + 1][0] === cells[j][0] + 1) j++;
+        const t0 = cells[i][0], t1 = cells[j][0] + 1, top = cells[i][1], [bx, bz] = at(sv + 0.5, (t0 + t1) / 2);
+        const shade = Math.round(top / RISE) % 2 ? '#9d9a94' : '#aaa69f';
+        S.push(std(new THREE.BoxGeometry(t1 - t0, top + 0.2, 1.01).translate(0, top / 2 - 0.1, 0).rotateY(yaw).translate(bx, y0, bz), shade));
+        i = j + 1;
+      }
+    }
+  }
+  const stepH = (x, z) => { const q = [x, z], k = `${Math.floor(sOf(q))},${Math.floor(tOf(q))}`; return steps.has(k) ? y0 + steps.get(k) : null; };
+  // the entrance: the edges at the back of the cut (facing the front, well inside the slope) are dark glass with doors
+  for (let i = 0; i < ring.length; i++) {
+    const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const nx = (p1[1] - p0[1]) / ln, nz = -(p1[0] - p0[0]) / ln;
+    if (nx * n[0] + nz * n[1] > -0.7 || sOf(p0) < s0 + 4 || ln < 2) continue;
+    const hh = Math.min(h(...p0), h(...p1)) - y0;
+    const P = [], N = [], UV = [];
+    const q = [[p0[0], y0, p0[1], 0, 0], [p1[0], y0, p1[1], ln, 0], [p1[0], y0 + hh, p1[1], ln, hh], [p0[0], y0 + hh, p0[1], 0, hh]];
+    for (const j of [0, 1, 2, 0, 2, 3]) { P.push(q[j][0] + nx * 0.05, q[j][1], q[j][2] + nz * 0.05); N.push(nx, 0, nz); UV.push(q[j][3], q[j][4]); }
+    G.push(tris(P, N, UV, '#dfe2e4'));
+  }
+  // steel railings along the top of the white walls and the glass edge
+  for (let i = 0; i < ring.length; i++) {
+    const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ha = h(...p0), hb = h(...p1);
+    if (Math.max(ha, hb) - y0 < 1.2) continue;
+    const ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), nx = (p1[1] - p0[1]) / ln, nz = -(p1[0] - p0[0]) / ln, off = i === east ? 2.3 : -0.15;
+    const A = new THREE.Vector3(p0[0] + nx * off, ha + 1.05 + (i === east ? 0 : 0.55), p0[1] + nz * off), B = new THREE.Vector3(p1[0] + nx * off, hb + 1.05 + (i === east ? 0 : 0.55), p1[1] + nz * off);
+    const rail = new THREE.CylinderGeometry(0.035, 0.035, A.distanceTo(B), 5);
+    rail.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
+    S.push(std(rail.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#8e9497'));
+    for (let t = 0; t <= ln; t += 2) { const f = t / ln, y = ha + (hb - ha) * f + (i === east ? 0 : 0.55); S.push(std(new THREE.BoxGeometry(0.04, 1.05, 0.04).translate(p0[0] + (p1[0] - p0[0]) * f + nx * off, y + 0.52, p0[1] + (p1[1] - p0[1]) * f + nz * off), '#8e9497')); }
+  }
+
   // the cone: a white frustum through the roof, then an open steel spire
   const cy = h(coneX, coneZ), R0 = 8.2, R1 = 5.0, HW = 10, apex = cy + 30;
-  S.push(std(new THREE.CylinderGeometry(R1, R0, HW + 4, 28, 1, true).translate(coneX, cy - 2 + (HW + 4) / 2, coneZ), '#f1f0ec'));
+  S.push(std(new THREE.CylinderGeometry(R1, R0, HW + 4, 56, 1, true).translate(coneX, cy - 2 + (HW + 4) / 2, coneZ), '#f1f0ec'));
   S.push(std(new THREE.CylinderGeometry(R1, R1, 0.3, 28).translate(coneX, cy + HW + 2 - 0.15, coneZ), '#5f6b73'));
   const topY = cy + HW + 2, spireN = 14;
   for (let k = 0; k < spireN; k++) {
     const ang = k / spireN * Math.PI * 2, x0 = coneX + Math.cos(ang) * R1, z0 = coneZ + Math.sin(ang) * R1;
     const A = new THREE.Vector3(x0, topY, z0), B = new THREE.Vector3(coneX, apex, coneZ), len = A.distanceTo(B);
-    const g = new THREE.CylinderGeometry(0.07, 0.09, len, 4);
+    const g = new THREE.CylinderGeometry(0.1, 0.13, len, 6);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
     S.push(std(g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#d9dcde'));
   }
@@ -100,12 +206,12 @@ export default function library({ building, solidMat }) {
 
   const glassMat = gridMaterial({ cell: [1.5, 3.3], glass: [0.92, 0.88], frameHex: '#d6dadc', glassHex: GLASS, lit: 0.6, side: THREE.DoubleSide });
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
+  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial()));
 
   const coneRing = Array.from({ length: 16 }, (_, k) => [coneX + Math.cos(k / 16 * Math.PI * 2) * (R0 - 0.3), coneZ + Math.sin(k / 16 * Math.PI * 2) * (R0 - 0.3)]);
   return {
     object: group,
-    surface: (x, z) => (inside([ring], x, z) ? h(x, z) : null),
+    surface: (x, z) => { const st = stepH(x, z); if (st !== null) return st; return inside([ring], x, z) ? h(x, z) : null; },
     solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }],
     spots: { cone: [coneX, coneZ, cy] },
   };

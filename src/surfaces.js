@@ -14,7 +14,7 @@ import { toPts } from './geom.js';
 import { AREA_STYLE } from './overrides.js';
 
 const KIND = { road: 0, cycle: 1, path: 2, steps: 3, paving: 4, brick: 5 };
-const LIFT = 0.04;
+const LIFT = 0.012; // just above the terrain: wheels and feet standing on the ground must not sink into it
 // Overlaps (junctions, a path crossing a cycle lane) are decided by draw order, never by depth, so they cannot flicker:
 // the mesh draws after everything opaque without writing depth, its triangles bucketed in this order (last on top).
 const ORDER = [4, 5, 2, 3, 1, 0]; // paving, brick, paths, steps, cycle lanes, roads
@@ -132,7 +132,7 @@ export function buildSurfaces({ data, heightAt }) {
         gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
-    side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, // a constant nudge only: a slope-scaled one swells at grazing angles and paints over wheels
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.layers.set(1); // receives the sun shadow, never casts it
