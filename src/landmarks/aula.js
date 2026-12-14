@@ -32,23 +32,25 @@ export default function aula({ building, solidMat }) {
   const dirOf = (s, t) => { const [x, z] = F.world(s, t), [cx, cz] = F.world(0, 0); return new THREE.Vector3(x - cx, 0, z - cz); };
   const up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
 
-  // ---- the box: rim at 13 m, underside sloping down to a glazed ground floor inset 8 m (none at the back)
-  const RIM = 13, FOOT = 4.6, IN = 8;
-  const sF = fs * hl, sB = -fs * hl, cF = sF - fs * IN, cB = sB;
-  const ring = [[sF, -hw], [sF, hw], [sB, hw], [sB, -hw]], core = [[cF, -hw + IN], [cF, hw - IN], [cB, hw - IN], [cB, -hw + IN]];
+  // ---- the box: rim at 13 m, underside sloping down to a glazed ground floor inset 8 m, except on the side where
+  // the box meets the east wing (the footprint edge P6-P11 it shares with the wing): that side comes straight down
+  const RIM = 13, FOOT = 4.6;
+  const sF = fs * hl, sB = -fs * hl;
+  const ring = [[sF, -hw], [sF, hw], [sB, hw], [sB, -hw]];           // edges: 0 front, 1 side +t, 2 back, 3 side -t
+  const shared = [(P(6)[0] + P(11)[0]) / 2, (P(6)[1] + P(11)[1]) / 2];
+  const mids = ring.map((c, i) => { const d = ring[(i + 1) % 4], [x, z] = F.world((c[0] + d[0]) / 2, (c[1] + d[1]) / 2); return Math.hypot(x - shared[0], z - shared[1]); });
+  const att = mids.indexOf(Math.min(...mids)), IN = [8, 8, 8, 8]; IN[att] = 0;
+  const cF = sF - fs * IN[0], cB = sB + fs * IN[2];
+  const core = [[cF, -hw + IN[3]], [cF, hw - IN[1]], [cB, hw - IN[1]], [cB, -hw + IN[3]]];
   const rimR = ccw(ring.map(([s, t]) => F.world(s, t))), coreR = ccw(core.map(([s, t]) => F.world(s, t)));
   G.push(walls(coreR, y0, y0 + FOOT + 0.05, '#55595d', { gridY: y0 }));
-  for (let i = 0; i < 4; i++) { // soffit faces: from each core edge up to the matching rim edge
-    const j = (i + 1) % 4, a = core[i], b = core[j], A = ring[i], B = ring[j];
-    if (Math.abs(a[0] - sB) < 1e-6 && Math.abs(b[0] - sB) < 1e-6) continue; // the back has no overhang
-    S.push(quad(pt(...a, FOOT), pt(...b, FOOT), pt(...B, RIM), pt(...A, RIM), CONC_D, down));
+  for (let i = 0; i < 4; i++) { // soffit faces: from each core edge up to the matching rim edge; the shared side is a wall
+    const j = (i + 1) % 4, A = pt(...core[i], FOOT), B = pt(...core[j], FOOT), C = pt(...ring[j], RIM), D = pt(...ring[i], RIM);
+    if (i !== att) { S.push(quad(A, B, C, D, CONC_D, down)); continue; }
+    const out = dirOf((ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2);
+    for (const h of [out, out.clone().negate()]) S.push(quad(A, B, C, D, CONC, h)); // seen from under the overhang too
   }
   S.push(cap([coreR], y0 + FOOT, CONC_D, true));
-  { // the back (east) end comes straight down onto the core: close it between the core's top and the rim
-    const out = dirOf(sB, 0), ti = hw - IN;
-    S.push(quad(pt(sB, -ti, FOOT), pt(sB, ti, FOOT), pt(sB, ti, RIM), pt(sB, -ti, RIM), CONC, out));
-    for (const sd of [-1, 1]) for (const h of [out, out.clone().negate()]) S.push(quad(pt(sB, sd * ti, FOOT), pt(sB, sd * hw, RIM), pt(sB, sd * ti, RIM), pt(sB, sd * ti, RIM), CONC, h)); // seen from under the overhang too
-  }
   // rim: fascia, red-brown balcony band, railing
   S.push(walls(rimR, y0 + RIM, y0 + RIM + 1.5, CONC, { grid: false }));
   S.push(...band(rimR, y0 + RIM + 1.5, y0 + RIM + 2.6, 0.3, RUST));
@@ -77,14 +79,15 @@ export default function aula({ building, solidMat }) {
     S.push(std(g, k % 2 ? CONC : '#c3bdb1'));
   }
   // the front V pier and inclined struts under the side overhangs
-  const soffitY = inset => FOOT + (RIM - FOOT) * (1 - inset / IN);
+  const soffitY = inset => FOOT + (RIM - FOOT) * (1 - inset / 8);
   {
     const [mx, mz] = F.world(sF - fs * 3.5, 0), yaw = Math.atan2(F.vx, F.vz), top = soffitY(3.5), len = top / Math.cos(0.4) + 0.4;
     for (const s of [-1, 1]) S.push(std(new THREE.BoxGeometry(1.2, len, 1.0).translate(0, len / 2, 0).rotateZ(-s * 0.4).rotateY(yaw - Math.PI / 2).translate(mx, y0, mz), CONC));
     S.push(std(new THREE.BoxGeometry(1.4, 1.6, 1.2).rotateY(yaw).translate(mx, y0 + 0.8, mz), CONC));
   }
   for (const t of [-hw, hw]) for (let k = 0; ; k++) {
-    const s = cF - fs * (4 + k * 9); if (fs * (s - sB) < 3) break;
+    if ((t > 0 && att === 1) || (t < 0 && att === 3)) break;            // no struts on the side against the wing
+    const s = cF - fs * (4 + k * 9); if (fs * (s - cB) < 3) break;
     const side = t > 0 ? 1 : -1, a = new THREE.Vector3(...pt(s, t - side * 7.4, 0)), b = new THREE.Vector3(...pt(s, t - side * 2.2, soffitY(2.2)));
     const g = new THREE.BoxGeometry(0.8, a.distanceTo(b), 0.8);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
@@ -103,7 +106,7 @@ export default function aula({ building, solidMat }) {
   const glassMat = gridMaterial({ cell: [2.0, 3.6], glass: [0.94, 0.5], frameHex: '#aaa59b', glassHex: '#3a434a', lit: 0.35 });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
-  const [fx, fz] = F.world(sF, 0), [ux, uz] = F.world(sF - fs * 5, hw - 4);
+  const [fx, fz] = F.world(sF, 0), [ux, uz] = F.world(sF - fs * 5, att === 1 ? -(hw - 4) : hw - 4);
   return {
     object: group,
     rings: [EAST],
