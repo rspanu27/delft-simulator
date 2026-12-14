@@ -43,6 +43,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Multiplayer:** `src/net.js` + `server/` (see `server/README.md`). Off until a relay URL is set in
   `index.html` (`window.CAMPUS_CONFIG.multiplayer`).
 
+## Before each deploy
+
+```sh
+python tools/stamp.py   # stamps every module with a content hash, so browsers never mix old and new files
+```
+
 ## Re-bake the map
 
 ```sh
