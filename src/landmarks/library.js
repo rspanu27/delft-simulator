@@ -143,7 +143,7 @@ export default function library({ building, solidMat }) {
     for (const q of [...P].reverse()) { while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
     return [...lo.slice(0, -1), ...hi.slice(0, -1)];
   })();
-  const cut = new Map(); let inner = null; // the cell of the cut deepest into the building: the doors
+  const cut = new Map(); let inner = null, cutFront = s0; // the cell of the cut deepest into the building: the doors
   const tMin = Math.floor(Math.min(...ring.map(tOf))), tMax = Math.ceil(Math.max(...ring.map(tOf)));
   for (let sv = Math.floor(s0); sv < s1; sv += 1) for (let tv = tMin; tv < tMax; tv += 1) {
     const [x, z] = at(sv + 0.5, tv + 0.5);
@@ -162,69 +162,84 @@ export default function library({ building, solidMat }) {
       if (comp.length > 30) comps.push({ comp, front: Math.min(...comp.map(k => cut.get(k).sv)) });
     }
     comps.sort((a, b) => a.front - b.front);
+    cutFront = comps[0]?.front ?? s0;
     const keep = new Set(comps[0]?.comp || []);
     for (const k of [...cut.keys()]) if (!keep.has(k)) cut.delete(k);
     for (const c of cut.values()) if (!inner || c.sv > inner.sv) inner = { sv: c.sv, tv: c.tv };
   }
-  // A real flight of steps (0.18 m rise, 0.45 m tread) in the north half of the cut, climbing toward the building and
-  // ending level with the lawn on the north wall, so you walk off the top onto the roof. Each tread runs from the cut's
-  // north wall (found exactly per tread) to the walkway; a white wedge wall with a railing closes the walkway side.
-  let stepH = () => null, stepInfo = null;
+  // The front steps (user's photo from the square): eight broad, low steps across the whole width of the cut, up to a
+  // landing that runs on to the glass doors in its inner corner. The cut runs at an angle to the roof slope, so the
+  // steps follow the cut's own axis: from the middle of its mouth (the hull edge bridging the two prongs) to the corner.
+  let stepH = () => null, stepInfo = null, doorA = null;
   if (inner && cut.size > 30) {
-    const WALK = 3.5, RISE = 0.18, TREAD = 0.45, tAx = inner.tv + 0.5, tW = tAx - WALK, yaw = Math.atan2(n[0], n[1]);
-    const wallT = sv => { // the cut's north wall at this row: the nearest outline crossing north of the walkway
-      let best = -Infinity;
-      for (let i = 0; i < ring.length; i++) {
-        const A = ring[i], B = ring[(i + 1) % ring.length], sa = sOf(A), sb = sOf(B);
-        if ((sa - sv) * (sb - sv) > 0 || sa === sb) continue;
-        const t = tOf(A) + (tOf(B) - tOf(A)) * (sv - sa) / (sb - sa);
-        if (t < tW && t > best) best = t;
-      }
-      return best;
-    };
-    const sEnd = inner.sv - 2, top = sEnd - s0 > 4 ? h(...at(sEnd, wallT(sEnd) - 0.3)) - y0 : 0;
-    const nSt = Math.max(0, Math.round(top / RISE)), sStart = sEnd - nSt * TREAD;
-    stepInfo = { steps: nSt, height: top };
-    for (let k = 0; k < nSt; k++) {
-      const sa = sStart + k * TREAD, sm = sa + TREAD / 2, tn = wallT(sm), y = (k + 1) * RISE;
-      if (!isFinite(tn) || tW - tn < 1) continue;
-      const [bx, bz] = at(sm + (sEnd - sm) / 2, (tn + tW) / 2), depth = sEnd - sa;
-      S.push(std(new THREE.BoxGeometry(tW - tn, y, depth).translate(0, y / 2, 0).rotateY(yaw).translate(bx, y0, bz), k % 2 ? '#a19e97' : '#aba8a1'));
-      S.push(std(new THREE.BoxGeometry(tW - tn, 0.03, 0.06).translate(0, y + 0.005, -depth / 2 + 0.03).rotateY(yaw).translate(bx, y0, bz), '#8d8a84')); // nosing line
+    const NS = 8, RISE = 0.17, TREAD = 0.42;
+    const cutAt = (x, z) => !inside([ring], x, z) && inside([hull], x, z);
+    // the inner corner (the doors): the outline vertex nearest the deepest cell of the cut
+    const [ix, iz] = at(inner.sv + 0.5, inner.tv + 0.5);
+    const A = ring.reduce((m, q) => (Math.hypot(q[0] - ix, q[1] - iz) < Math.hypot(m[0] - ix, m[1] - iz) ? q : m), ring[0]);
+    doorA = A;
+    // the mouth: the hull edge whose midpoint lies in the cut's direction from the corner and which is not an outline edge
+    let mouth = null;
+    for (let i = 0; i < hull.length; i++) {
+      const p = hull[i], q = hull[(i + 1) % hull.length], j = ring.indexOf(p);
+      if (j >= 0 && ring[(j + 1) % ring.length] === q) continue;              // an outline edge: not the mouth
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const dA = Math.hypot(m[0] - A[0], m[1] - A[1]);
+      // it must border the entrance cut: a point just inside it belongs to the cut kept above
+      const hx = hull.reduce((t, v) => t + v[0], 0) / hull.length, hz = hull.reduce((t, v) => t + v[1], 0) / hull.length, hl = Math.hypot(hx - m[0], hz - m[1]);
+      const ins = [m[0] + (hx - m[0]) / hl * 1.5, m[1] + (hz - m[1]) / hl * 1.5];
+      if (!cut.has(`${Math.floor(sOf(ins))},${Math.floor(tOf(ins))}`)) continue;
+      if (L > 4 && (!mouth || dA < mouth.dA)) mouth = { p, q, m, dA };
     }
-    // the white wedge wall along the walkway side, rising with the steps, and its railing
-    if (nSt) {
-      const P = [], N = [], UV = [], tw = tW + 0.15, ny = [-tx, -tz].map(v => -v); // faces the walkway (+t)
-      const A0 = at(sStart, tw), A1 = at(sEnd, tw);
-      const quadW = (q, nn) => { for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(nn[0], 0, nn[1]); UV.push(NOGRID, NOGRID); } };
-      const q = [[A0[0], y0 - 0.1, A0[1]], [A1[0], y0 - 0.1, A1[1]], [A1[0], y0 + top + 0.15, A1[1]], [A0[0], y0 + 0.15, A0[1]]];
-      quadW(q, ny); quadW(q, [-ny[0], -ny[1]]);
-      const E0 = at(sEnd, wallT(sEnd)), Eq = [[E0[0], y0 - 0.1, E0[1]], [A1[0], y0 - 0.1, A1[1]], [A1[0], y0 + top + 0.15, A1[1]], [E0[0], y0 + top + 0.15, E0[1]]];
-      quadW(Eq, [n[0], n[1]]); quadW(Eq, [-n[0], -n[1]]);                              // the end face toward the doors
-      S.push(tris(P, N, UV, WHITE));
-      const R0 = new THREE.Vector3(A0[0], y0 + 1.05, A0[1]), R1 = new THREE.Vector3(A1[0], y0 + top + 1.05, A1[1]);
-      const rail = new THREE.CylinderGeometry(0.03, 0.03, R0.distanceTo(R1), 5);
-      rail.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), R1.clone().sub(R0).normalize()));
-      S.push(std(rail.translate((R0.x + R1.x) / 2, (R0.y + R1.y) / 2, (R0.z + R1.z) / 2), '#8e9497'));
-      for (let f = 0; f <= 1.001; f += 1 / Math.max(1, Math.round((sEnd - sStart) / 1.5))) {
-        const [px, pz] = at(sStart + (sEnd - sStart) * f, tw);
-        S.push(std(new THREE.BoxGeometry(0.04, 0.9, 0.04).translate(px, y0 + top * f + 0.6, pz), '#8e9497'));
+    if (mouth) {
+      const ux = (A[0] - mouth.m[0]) / mouth.dA, uz = (A[1] - mouth.m[1]) / mouth.dA, vx = -uz, vz = ux; // u: toward the doors
+      const dOf = (x, z) => (A[0] - x) * ux + (A[1] - z) * uz;                 // distance before the corner
+      const dShort = Math.min(dOf(...mouth.p), dOf(...mouth.q));              // the shorter prong's tip
+      const extent = d => { // the cut's width across the axis at this distance from the corner, wall to wall
+        const cx = A[0] - ux * d, cz = A[1] - uz * d;
+        const dd = Math.min(d, dShort - 0.3), ox = A[0] - ux * dd, oz = A[1] - uz * dd; // past the short tip keep the mouth's width
+        let lo = 0, hi = 0;
+        while (lo > -60 && cutAt(ox + vx * (lo - 0.25), oz + vz * (lo - 0.25))) lo -= 0.25;
+        while (hi < 60 && cutAt(ox + vx * (hi + 0.25), oz + vz * (hi + 0.25))) hi += 0.25;
+        const shift = (cx - ox) * vx + (cz - oz) * vz;
+        return hi - lo > 1.5 ? [lo + shift - 0.4, hi + shift + 0.4] : null;    // a little into the walls: no gaps
+      };
+      const dFront = dShort + 1.6, dLand = dFront - NS * TREAD, yaw = Math.atan2(ux, uz);
+      const slab = (d0, d1, y, hex) => {
+        const e = extent((d0 + d1) / 2); if (!e) return;
+        const md = (d0 + d1) / 2, mw = (e[0] + e[1]) / 2, x = A[0] - ux * md + vx * mw, z = A[1] - uz * md + vz * mw;
+        S.push(std(new THREE.BoxGeometry(e[1] - e[0], y + 0.1, Math.abs(d1 - d0) + 0.01).translate(0, y / 2 - 0.05, 0).rotateY(yaw).translate(x, y0, z), hex));
+      };
+      for (let k = 0; k < NS; k++) {
+        const d0 = dFront - k * TREAD, y = (k + 1) * RISE;
+        slab(d0, d0 - TREAD, y, k % 2 ? '#8f8c86' : '#9a9790');
+        const e = extent(d0 - 0.03);
+        if (e) { const mw = (e[0] + e[1]) / 2, x = A[0] - ux * (d0 - 0.03) + vx * mw, z = A[1] - uz * (d0 - 0.03) + vz * mw; S.push(std(new THREE.BoxGeometry(e[1] - e[0] - 0.8, 0.02, 0.06).rotateY(yaw).translate(x, y0 + y + 0.005, z), '#c9c6bf')); }
       }
+      for (let d = dLand; d > 0.3; d -= 0.5) slab(d, Math.max(0.3, d - 0.5), NS * RISE, '#9a9790'); // the landing, to the doors
+      const top = NS * RISE;
+      stepH = (x, z) => {
+        const d = dOf(x, z); if (d > dFront || d < 0.3) return null;
+        const e = extent(d); if (!e) return null;
+        const w = (x - (A[0] - ux * d)) * vx + (z - (A[1] - uz * d)) * vz; if (w < e[0] + 0.4 || w > e[1] - 0.4) return null;
+        return y0 + (d <= dLand ? top : Math.min(NS, Math.floor((dFront - d) / TREAD) + 1) * RISE);
+      };
+      const mid = d => { const e = extent(d); const w = e ? (e[0] + e[1]) / 2 : 0; return [A[0] - ux * d + vx * w, A[1] - uz * d + vz * w]; };
+      stepInfo = { steps: NS, height: top, from: mid(dFront + 3), to: mid(Math.max(1, dLand - 2)) };
     }
-    stepH = (x, z) => {
-      const q = [x, z], sv = sOf(q), tv = tOf(q);
-      if (sv < sStart || sv > sEnd || tv > tW || tv < wallT(sv)) return null;
-      return y0 + Math.min(nSt, Math.floor((sv - sStart) / TREAD) + 1) * RISE;
-    };
   }
   // the entrance: the edges at the back of the cut (facing the front, well inside the slope) are dark glass with doors
   for (let i = 0; i < ring.length; i++) {
     const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
     const nx = (p1[1] - p0[1]) / ln, nz = -(p1[0] - p0[0]) / ln;
-    if (nx * n[0] + nz * n[1] > -0.7 || sOf(p0) < s0 + 4 || ln < 2) continue;
-    const hh = Math.min(h(...p0), h(...p1)) - y0;
+    const mxe = (p0[0] + p1[0]) / 2, mze = (p0[1] + p1[1]) / 2;
+    if (!doorA || Math.hypot(mxe - doorA[0], mze - doorA[1]) > ln / 2 + 1 || ln < 2) continue; // the walls meeting at the cut's inner corner
+    // only the 8 m of each wall nearest the corner is the glass entrance; the rest stays white wall
+    const atA0 = Math.hypot(p0[0] - doorA[0], p0[1] - doorA[1]) < 0.01, L8 = Math.min(8, ln), f = L8 / ln;
+    const g0 = atA0 ? p0 : [p1[0] + (p0[0] - p1[0]) * f, p1[1] + (p0[1] - p1[1]) * f], g1 = atA0 ? [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f] : p1;
+    const hh = Math.min(3.4, Math.min(h(...g0), h(...g1)) - y0);
     const P = [], N = [], UV = [];
-    const q = [[p0[0], y0, p0[1], 0, 0], [p1[0], y0, p1[1], ln, 0], [p1[0], y0 + hh, p1[1], ln, hh], [p0[0], y0 + hh, p0[1], 0, hh]];
+    const q = [[g0[0], y0, g0[1], 0, 0], [g1[0], y0, g1[1], L8, 0], [g1[0], y0 + hh, g1[1], L8, hh], [g0[0], y0 + hh, g0[1], 0, hh]];
     for (const j of [0, 1, 2, 0, 2, 3]) { P.push(q[j][0] + nx * 0.05, q[j][1], q[j][2] + nz * 0.05); N.push(nx, 0, nz); UV.push(q[j][3], q[j][4]); }
     G.push(tris(P, N, UV, '#dfe2e4'));
   }
@@ -261,11 +276,33 @@ export default function library({ building, solidMat }) {
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial()));
 
+  // edge collision: short blocks along the parapets (and along the railing at the outer edge of the overhang), only
+  // where the roof is more than a metre up, so you can still walk onto the lawn at the low front but not off its sides
+  const edgeSolids = [];
+  for (let i = 0; i < ring.length; i++) {
+    const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const nx = (p1[1] - p0[1]) / ln, nz = -(p1[0] - p0[0]) / ln, off = i === east ? 2.35 : -0.15, th = 0.3, up = i === east ? 1.05 : 0.6;
+    const pieces = Math.max(1, Math.ceil(ln / 2));
+    for (let k = 0; k < pieces; k++) {
+      const f0 = k / pieces, f1 = (k + 1) / pieces, q0 = [p0[0] + (p1[0] - p0[0]) * f0, p0[1] + (p1[1] - p0[1]) * f0], q1 = [p0[0] + (p1[0] - p0[0]) * f1, p0[1] + (p1[1] - p0[1]) * f1];
+      const hm = h((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2) - y0; if (hm < 1) continue;
+      const o0 = off - th / 2, o1 = off + th / 2;
+      const r = ccw([[q0[0] + nx * o0, q0[1] + nz * o0], [q1[0] + nx * o0, q1[1] + nz * o0], [q1[0] + nx * o1, q1[1] + nz * o1], [q0[0] + nx * o1, q0[1] + nz * o1]]);
+      edgeSolids.push({ id: `library-edge-${i}-${k}`, rings: [r], base: y0 + hm - 0.6, top: y0 + hm + up, h: 0.6 + up });
+    }
+  }
+
   const coneRing = Array.from({ length: 16 }, (_, k) => [coneX + Math.cos(k / 16 * Math.PI * 2) * (R0 - 0.3), coneZ + Math.sin(k / 16 * Math.PI * 2) * (R0 - 0.3)]);
   return {
     object: group,
-    surface: (x, z) => { const st = stepH(x, z); if (st !== null) return st; return inside([ring], x, z) ? h(x, z) : null; },
-    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }],
+    surface: (x, z) => {
+      const st = stepH(x, z); if (st !== null) return st;
+      if (inside([ring], x, z)) return h(x, z);
+      const sv = sOf([x, z]), ta = tOf(a), tb = tOf(b), tv = tOf([x, z]);       // the lawn overhanging the leaning glass
+      if (sv >= s1 - 0.1 && sv <= s1 + 2.4 && tv >= Math.min(ta, tb) && tv <= Math.max(ta, tb)) return h(...a);
+      return null;
+    },
+    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }, ...edgeSolids],
     spots: { cone: [coneX, coneZ, cy], steps: stepInfo },
   };
 }
