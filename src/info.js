@@ -64,6 +64,18 @@ export const PLACES = {
       'Opened in 2018 as an energy-neutral teaching building, wrapped in timber slats.',
     ],
   },
+  appsci: {
+    name: 'Applied Sciences', full: 'Faculty of Applied Sciences, Lorentzweg 1',
+    lines: [
+      'Building 22: long concrete wings of labs in a comb, home to physics, chemistry and life sciences.',
+    ],
+  },
+  aerospace: {
+    name: 'Aerospace Engineering', full: 'Faculty of Aerospace Engineering, Kluyverweg 1',
+    lines: [
+      'A white slab of about 53 m on Kluyverweg, standing over low lab wings and a glazed entrance hall.',
+    ],
+  },
   citg: {
     name: 'Civil Engineering & Geosciences', full: 'Faculty of Civil Engineering and Geosciences, Stevinweg 1',
     lines: [

@@ -28,7 +28,7 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Map data:** every building, path, cycle path, canal, lawn, bench and bike rack from OpenStreetMap, baked into
   `data/tudelft.json` (origin: 51.999149, 4.374017, in front of EEMCS; +x east, +z south, metres).
 - **Landmarks** (`src/landmarks/`): EEMCS, Library, Aula, Echo, X, Industrial Design, Civil Engineering &
-  Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
+  Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, Applied Sciences, Aerospace, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
 - **Life:** ~320 ducks and geese (`src/animals.js`), ~800 parked and rideable bikes, street lamps, benches.
 - **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop and ring.

@@ -16,6 +16,8 @@ import skybridge from './skybridge.js';
 import threeme from './threeme.js';
 import bkcity from './bkcity.js';
 import pulse from './pulse.js';
+import appsci from './appsci.js';
+import aerospace from './aerospace.js';
 
 export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
@@ -31,6 +33,8 @@ export const LANDMARKS = {
   r3400150: { key: 'threeme', build: threeme },
   w44383236: { key: 'bk', build: bkcity },
   w385279659: { key: 'pulse', build: pulse },
+  w720565367: { key: 'appsci', build: appsci },
+  w531561222: { key: 'aerospace', build: aerospace },
 };
 
 export function buildLandmarks(records, heightAt) {
