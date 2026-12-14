@@ -71,10 +71,12 @@ export default function library({ building, solidMat }) {
   // light paths running up the roof
   const strip = (from, to, w, hex) => {
     const dx = to[0] - from[0], dz = to[1] - from[1], l = Math.hypot(dx, dz), ox = -dz / l * w / 2, oz = dx / l * w / 2, P = [], N = [], UV = [];
-    const steps = 12;
+    const steps = Math.max(12, Math.ceil(l / 1.5));
     for (let k = 0; k < steps; k++) {
       const t0 = k / steps, t1 = (k + 1) / steps;
       const q = [[from[0] + dx * t0 - ox, from[1] + dz * t0 - oz], [from[0] + dx * t0 + ox, from[1] + dz * t0 + oz], [from[0] + dx * t1 + ox, from[1] + dz * t1 + oz], [from[0] + dx * t1 - ox, from[1] + dz * t1 - oz]];
+      const qc = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+      if (!q.every(([x, z]) => inside([ring], x, z)) || !inside([ring], ...qc)) continue; // only on the roof, never past its edge
       for (const j of [0, 1, 2, 0, 2, 3]) { const [x, z] = q[j]; P.push(x, h(x, z) + 0.06, z); N.push(0, 1, 0); UV.push(NOGRID, NOGRID); }
     }
     return tris(P, N, UV, hex);
@@ -106,6 +108,17 @@ export default function library({ building, solidMat }) {
       const P3 = [], N3 = [], U3 = [];
       for (const j of [0, 1, 2, 0, 2, 3]) { const v = [r2[3], r2[2], r[2], r[3]][j]; P3.push(...v); N3.push(nx, 0, nz); U3.push(NOGRID, NOGRID); }
       S.push(tris(P3, N3, U3, WHITE));
+      // the glass leans out past the ends of the white side walls: close the triangle at each end with white wall,
+      // seen from both sides
+      for (const [pc, hc] of [[p0, ha], [p1, hb]]) {
+        const tri = [[pc[0], y0, pc[1]], [pc[0], hc + 0.55, pc[1]], [pc[0] + nx * lean, hc + 0.02, pc[1] + nz * lean], [pc[0] + nx * lean, hc - 0.6, pc[1] + nz * lean]];
+        const ex = p1[0] - p0[0], ez = p1[1] - p0[1], el = Math.hypot(ex, ez), side = pc === p0 ? -1 : 1;
+        for (const sgn of [side, -side]) {
+          const P4 = [], N4 = [], U4 = [];
+          for (const j of [0, 1, 2, 0, 2, 3]) { P4.push(...tri[j]); N4.push(sgn * ex / el, 0, sgn * ez / el); U4.push(NOGRID, NOGRID); }
+          S.push(tris(P4, N4, U4, WHITE));
+        }
+      }
       continue;
     }
     const P = [], N = [], UV = [], par = 0.55;
@@ -121,7 +134,7 @@ export default function library({ building, solidMat }) {
 
   // the steps (photo "TU-Delft-Bibl-2" and the views from the Aula): the V-shaped cut in the outline is the entrance
   // court. A walkway runs at ground level up its middle to the glass doors at the apex; on its north side a broad
-  // grandstand of grey steps climbs sideways from the walkway up to the lawn; the south side is the plain white wall.
+  // flight of grey steps climbs toward the building up to the lawn; the south side is the plain white wall.
   const tx = -n[1], tz = n[0], tOf = q => q[0] * tx + q[1] * tz, at = (sv, tv) => [n[0] * sv + tx * tv, n[1] * sv + tz * tv];
   const hull = (() => { // convex hull of the outline (monotone chain), to tell the cut from the open ground
     const P = [...ring].sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -136,34 +149,74 @@ export default function library({ building, solidMat }) {
     const [x, z] = at(sv + 0.5, tv + 0.5);
     if (inside([ring], x, z) || !inside([hull], x, z)) continue;
     cut.set(`${sv},${tv}`, { sv, tv, x, z });
-    if (!inner || sv > inner.sv) inner = { sv, tv };
   }
-  const steps = new Map(); // cell -> height
-  if (inner && cut.size > 30) {
-    const WALK = 3.5, RISE = 0.3, TREAD = 0.9, tAx = inner.tv + 0.5;
-    for (const c of cut.values()) {
-      const d = (tAx - WALK) - (c.tv + 0.5); if (d <= 0) continue;             // north of the walkway only
-      let tw = c.tv; while (cut.has(`${c.sv},${tw - 1}`)) tw--;                  // the north wall of the cut at this row
-      const lawn = h(...at(c.sv + 0.5, tw - 0.5)) - y0;
-      const top = Math.min(lawn, Math.ceil(d / TREAD) * RISE); if (top < 0.1) continue;
-      steps.set(`${c.sv},${c.tv}`, top);
+  { // the outline has more than one notch: keep the one nearest the front (connected cells), the entrance cut
+    const seen = new Set(), comps = [];
+    for (const k0 of cut.keys()) {
+      if (seen.has(k0)) continue;
+      const comp = [], stack = [k0];
+      while (stack.length) {
+        const k = stack.pop(); if (seen.has(k) || !cut.has(k)) continue; seen.add(k); comp.push(k);
+        const c = cut.get(k); for (const [ds, dt] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) stack.push(`${c.sv + ds},${c.tv + dt}`);
+      }
+      if (comp.length > 30) comps.push({ comp, front: Math.min(...comp.map(k => cut.get(k).sv)) });
     }
-    // merge each row's cells of equal height into one block
-    const rows = new Map();
-    for (const [k, top] of steps) { const [sv, tv] = k.split(',').map(Number); (rows.get(sv) || rows.set(sv, []).get(sv)).push([tv, top]); }
-    const yaw = Math.atan2(n[0], n[1]);
-    for (const [sv, cells] of rows) {
-      cells.sort((a, b) => a[0] - b[0]);
-      for (let i = 0; i < cells.length;) {
-        let j = i; while (j + 1 < cells.length && cells[j + 1][1] === cells[i][1] && cells[j + 1][0] === cells[j][0] + 1) j++;
-        const t0 = cells[i][0], t1 = cells[j][0] + 1, top = cells[i][1], [bx, bz] = at(sv + 0.5, (t0 + t1) / 2);
-        const shade = Math.round(top / RISE) % 2 ? '#9d9a94' : '#aaa69f';
-        S.push(std(new THREE.BoxGeometry(t1 - t0, top + 0.2, 1.01).translate(0, top / 2 - 0.1, 0).rotateY(yaw).translate(bx, y0, bz), shade));
-        i = j + 1;
+    comps.sort((a, b) => a.front - b.front);
+    const keep = new Set(comps[0]?.comp || []);
+    for (const k of [...cut.keys()]) if (!keep.has(k)) cut.delete(k);
+    for (const c of cut.values()) if (!inner || c.sv > inner.sv) inner = { sv: c.sv, tv: c.tv };
+  }
+  // A real flight of steps (0.18 m rise, 0.45 m tread) in the north half of the cut, climbing toward the building and
+  // ending level with the lawn on the north wall, so you walk off the top onto the roof. Each tread runs from the cut's
+  // north wall (found exactly per tread) to the walkway; a white wedge wall with a railing closes the walkway side.
+  let stepH = () => null, stepInfo = null;
+  if (inner && cut.size > 30) {
+    const WALK = 3.5, RISE = 0.18, TREAD = 0.45, tAx = inner.tv + 0.5, tW = tAx - WALK, yaw = Math.atan2(n[0], n[1]);
+    const wallT = sv => { // the cut's north wall at this row: the nearest outline crossing north of the walkway
+      let best = -Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const A = ring[i], B = ring[(i + 1) % ring.length], sa = sOf(A), sb = sOf(B);
+        if ((sa - sv) * (sb - sv) > 0 || sa === sb) continue;
+        const t = tOf(A) + (tOf(B) - tOf(A)) * (sv - sa) / (sb - sa);
+        if (t < tW && t > best) best = t;
+      }
+      return best;
+    };
+    const sEnd = inner.sv - 2, top = sEnd - s0 > 4 ? h(...at(sEnd, wallT(sEnd) - 0.3)) - y0 : 0;
+    const nSt = Math.max(0, Math.round(top / RISE)), sStart = sEnd - nSt * TREAD;
+    stepInfo = { steps: nSt, height: top };
+    for (let k = 0; k < nSt; k++) {
+      const sa = sStart + k * TREAD, sm = sa + TREAD / 2, tn = wallT(sm), y = (k + 1) * RISE;
+      if (!isFinite(tn) || tW - tn < 1) continue;
+      const [bx, bz] = at(sm + (sEnd - sm) / 2, (tn + tW) / 2), depth = sEnd - sa;
+      S.push(std(new THREE.BoxGeometry(tW - tn, y, depth).translate(0, y / 2, 0).rotateY(yaw).translate(bx, y0, bz), k % 2 ? '#a19e97' : '#aba8a1'));
+      S.push(std(new THREE.BoxGeometry(tW - tn, 0.03, 0.06).translate(0, y + 0.005, -depth / 2 + 0.03).rotateY(yaw).translate(bx, y0, bz), '#8d8a84')); // nosing line
+    }
+    // the white wedge wall along the walkway side, rising with the steps, and its railing
+    if (nSt) {
+      const P = [], N = [], UV = [], tw = tW + 0.15, ny = [-tx, -tz].map(v => -v); // faces the walkway (+t)
+      const A0 = at(sStart, tw), A1 = at(sEnd, tw);
+      const quadW = (q, nn) => { for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(nn[0], 0, nn[1]); UV.push(NOGRID, NOGRID); } };
+      const q = [[A0[0], y0 - 0.1, A0[1]], [A1[0], y0 - 0.1, A1[1]], [A1[0], y0 + top + 0.15, A1[1]], [A0[0], y0 + 0.15, A0[1]]];
+      quadW(q, ny); quadW(q, [-ny[0], -ny[1]]);
+      const E0 = at(sEnd, wallT(sEnd)), Eq = [[E0[0], y0 - 0.1, E0[1]], [A1[0], y0 - 0.1, A1[1]], [A1[0], y0 + top + 0.15, A1[1]], [E0[0], y0 + top + 0.15, E0[1]]];
+      quadW(Eq, [n[0], n[1]]); quadW(Eq, [-n[0], -n[1]]);                              // the end face toward the doors
+      S.push(tris(P, N, UV, WHITE));
+      const R0 = new THREE.Vector3(A0[0], y0 + 1.05, A0[1]), R1 = new THREE.Vector3(A1[0], y0 + top + 1.05, A1[1]);
+      const rail = new THREE.CylinderGeometry(0.03, 0.03, R0.distanceTo(R1), 5);
+      rail.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), R1.clone().sub(R0).normalize()));
+      S.push(std(rail.translate((R0.x + R1.x) / 2, (R0.y + R1.y) / 2, (R0.z + R1.z) / 2), '#8e9497'));
+      for (let f = 0; f <= 1.001; f += 1 / Math.max(1, Math.round((sEnd - sStart) / 1.5))) {
+        const [px, pz] = at(sStart + (sEnd - sStart) * f, tw);
+        S.push(std(new THREE.BoxGeometry(0.04, 0.9, 0.04).translate(px, y0 + top * f + 0.6, pz), '#8e9497'));
       }
     }
+    stepH = (x, z) => {
+      const q = [x, z], sv = sOf(q), tv = tOf(q);
+      if (sv < sStart || sv > sEnd || tv > tW || tv < wallT(sv)) return null;
+      return y0 + Math.min(nSt, Math.floor((sv - sStart) / TREAD) + 1) * RISE;
+    };
   }
-  const stepH = (x, z) => { const q = [x, z], k = `${Math.floor(sOf(q))},${Math.floor(tOf(q))}`; return steps.has(k) ? y0 + steps.get(k) : null; };
   // the entrance: the edges at the back of the cut (facing the front, well inside the slope) are dark glass with doors
   for (let i = 0; i < ring.length; i++) {
     const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
@@ -213,6 +266,6 @@ export default function library({ building, solidMat }) {
     object: group,
     surface: (x, z) => { const st = stepH(x, z); if (st !== null) return st; return inside([ring], x, z) ? h(x, z) : null; },
     solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }],
-    spots: { cone: [coneX, coneZ, cy] },
+    spots: { cone: [coneX, coneZ, cy], steps: stepInfo },
   };
 }
