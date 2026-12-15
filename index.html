@@ -44,7 +44,7 @@
   "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=da85e48e15",
   "./src/landmarks/x.js": "./src/landmarks/x.js?v=41a972b44e",
   "./src/look.js": "./src/look.js?v=c2924a34be",
-  "./src/main.js": "./src/main.js?v=fd4c6af7c6",
+  "./src/main.js": "./src/main.js?v=8557cef910",
   "./src/map.js": "./src/map.js?v=879f61d202",
   "./src/net.js": "./src/net.js?v=407509fa69",
   "./src/overrides.js": "./src/overrides.js?v=32959b72f2",
@@ -56,7 +56,7 @@
   "./src/terrain.js": "./src/terrain.js?v=c53ffbf447",
   "./src/touch.js": "./src/touch.js?v=5c7de97185",
   "./src/tram.js": "./src/tram.js?v=8ce549e0ae",
-  "./src/trees.js": "./src/trees.js?v=bf16e96258",
+  "./src/trees.js": "./src/trees.js?v=ac8c5044a2",
   "./src/water.js": "./src/water.js?v=9159bc9a70"
  }
 }
@@ -177,6 +177,9 @@
   #tmenu { position: absolute; left: calc(16px + var(--safe-l)); top: calc(14px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--panel); pointer-events: auto; font-size: 20px; }
   @media (max-width: 760px) {
     #title { padding: 0 24px calc(40px + var(--safe-b)); background: linear-gradient(0deg, rgb(12 35 64 / .92) 0%, rgb(12 35 64 / .5) 55%, transparent 80%); }
+    #title .fine { position: static; margin-top: 20px; text-align: left; }   /* below the menu, never over it */
+    #panel-custom { place-items: end center; background: none; }           /* bottom half: the student shows above */
+    #panel-custom > .box { max-height: 54vh; width: 100vw; border-radius: 16px 16px 0 0; padding-bottom: calc(20px + var(--safe-b)); }
     #mini, #compass { width: 120px; height: 120px; top: calc(14px + var(--safe-t)); bottom: auto; }
     #clock { top: calc(142px + var(--safe-t)); }
     #tbtns { right: calc(18px + var(--safe-r)); }
@@ -297,6 +300,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=fd4c6af7c6"></script>
+<script type="module" src="src/main.js?v=8557cef910"></script>
 </body>
 </html>

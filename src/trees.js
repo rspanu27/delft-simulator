@@ -72,7 +72,7 @@ function prototypes(D = 1) {
   return [round, tall, wide, conifer];
 }
 
-export function buildTrees(data, heightAt, buildings, ground) {
+export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90 } = {}) { // nearLod: finer crowns within this distance (0: never)
   const r = rng(42), pts = [];
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
@@ -127,7 +127,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
     for (const m of group.children) {
       const d = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius;
       m.visible = d < far;
-      m.geometry = m.userData.lods[d < 90 ? 1 : 0];
+      m.geometry = m.userData.lods[d < nearLod ? 1 : 0];
     }
   };
   return { group, update, trunks, points: pts, stats: { trees: pts.length, drawCalls: group.children.length, triangles } };

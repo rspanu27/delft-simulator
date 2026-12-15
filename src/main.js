@@ -119,7 +119,7 @@ async function main() {
   }
 
   bar(0.68, 'Planting trees and parking bikes'); await tick();
-  const trees = buildTrees(data, heightAt, buildings, ground);
+  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 0 : 90 });
   const props = buildProps({ data, heightAt, buildings, ground });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
@@ -132,7 +132,7 @@ async function main() {
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain);
-  const grass = buildGrass({ ground, count: MOBILE ? 12000 : 26000, radius: MOBILE ? 26 : 36 });
+  const grass = buildGrass({ ground, count: MOBILE ? 8000 : 26000, radius: MOBILE ? 22 : 36 });
   scene.add(grass.mesh);
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
@@ -452,7 +452,9 @@ async function main() {
     if (state === 'title' && !customising) flyover(dt);
     if (customising) { // customise: the camera turns to face you
       const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), sx = innerWidth > 700 ? 0.9 : 0, rx = -Math.cos(player.yaw) * sx, rz = Math.sin(player.yaw) * sx;
-      camera.position.set(player.pos.x + fx * 3.4 + rx, player.pos.y + 1.35, player.pos.z + fz * 3.4 + rz); camera.lookAt(player.pos.x + rx, player.pos.y + 1.0, player.pos.z + rz);
+      // on a narrow screen the panel takes the bottom half: step back and aim low so the student stands in the top half
+      const narrow = innerWidth <= 700, dist = narrow ? 5 : 3.4, aim = narrow ? 0.05 : 1.0;
+      camera.position.set(player.pos.x + fx * dist + rx, player.pos.y + 1.35, player.pos.z + fz * dist + rz); camera.lookAt(player.pos.x + rx, player.pos.y + aim, player.pos.z + rz);
     }
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
