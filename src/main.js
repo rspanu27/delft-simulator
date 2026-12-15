@@ -355,7 +355,15 @@ async function main() {
     for (const s of props.seats) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
     if (best) return best;
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
-    return null;
+    return canSharedBike() ? { label: 'Get a bike', act: sharedBike } : null;
+  }
+  // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
+  const SHARED = ['#1f5f9e', '#2a2a2e', '#c8452f', '#e6e1d6', '#3f7d4a'];
+  const canSharedBike = () => state === 'play' && player.mode === 'walk' && !ground.water(player.pos.x, player.pos.z);
+  function sharedBike() {
+    if (!canSharedBike()) return;
+    riding = null; player.mount(SHARED[Math.floor(Math.random() * SHARED.length)]);
+    if (!ui.toldShared) { toast('<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
   const sit = () => { if (state !== 'play') return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
@@ -369,6 +377,7 @@ async function main() {
     else if (e.code === 'KeyC') sit();
     else if (e.code === 'KeyG') wave();
     else if (e.code === 'KeyB' && player.mode === 'bike') audio.call('bell');
+    else if (e.code === 'KeyB' && player.mode === 'walk') sharedBike();
     else if (e.code === 'KeyF') photoReq = true;
     else if (e.code === 'KeyM') anyPanel() ? closePanels() : openPanel('panel-map');
     else if (e.code === 'KeyJ') anyPanel() ? closePanels() : openPanel('panel-journal');
@@ -381,7 +390,7 @@ async function main() {
 
   // ---- title, play, pause
   let state = 'title';
-  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
+  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
   $('keys').innerHTML = KEYS;
   function play() {
     state = 'play'; closePanels();
@@ -451,7 +460,8 @@ async function main() {
       placeAt = t;
       $('place').textContent = placeName(p.x, p.z);
       inter = findInteraction();
-      $('prompt').innerHTML = inter && player.mode !== 'sign' ? `<span class="key">E</span>${inter.label}` : '';
+      const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
+      $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? `<span class="key">E</span>${inter.label}` : '';
       $('time').textContent = clock(env.state.hour);
       $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
