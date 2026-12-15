@@ -234,8 +234,9 @@ async function main() {
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
-  function toast(html) {
+  function toast(html, onTap) {
     const el = document.createElement('div'); el.className = 'toast chip'; el.innerHTML = html;
+    if (onTap) { el.classList.add('tappable'); el.addEventListener('click', () => { el.remove(); onTap(); }); }
     $('toasts').appendChild(el); setTimeout(() => el.remove(), 5200);
     while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
   }
@@ -346,11 +347,11 @@ async function main() {
     const consider = (d, max, it) => { if (d < max && (!best || d < best.d)) best = { d, ...it }; };
     for (const s of signs) for (const seat of s.seats) {
       const fx = -Math.sin(seat.yaw), fz = -Math.cos(seat.yaw);
-      consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: `Climb onto the "${seat.letter}"`, act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast('Say cheese! <b>F</b> takes the photo.'), 1900); } });
+      consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: `Climb onto the "${seat.letter}"`, act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast(MOBILE ? 'Say cheese! Tap <b>Photo</b> to take it.' : 'Say cheese! <b>F</b> takes the photo.'), 1900); } });
     }
     for (let dx = -12; dx <= 12; dx += 12) for (let dz = -12; dz <= 12; dz += 12) for (const b of props.bikeGrid.at(p.x + dx, p.z + dz)) {
       if (!b.parked) continue;
-      consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast('WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
+      consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(MOBILE ? 'Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : 'WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
     }
     for (const s of props.seats) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
     if (best) return best;
@@ -363,7 +364,7 @@ async function main() {
   function sharedBike() {
     if (!canSharedBike()) return;
     riding = null; player.mount(SHARED[Math.floor(Math.random() * SHARED.length)]);
-    if (!ui.toldShared) { toast('<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
+    if (!ui.toldShared) { toast(MOBILE ? '<b>Shared bike.</b> Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : '<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
   const sit = () => { if (state !== 'play') return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
@@ -386,7 +387,9 @@ async function main() {
   });
   const lock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ } };
   canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
-  const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
+  const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else wave(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
+  $('prompt').addEventListener('click', () => { if (MOBILE) interact(); });     // phones: the prompt itself is a button
+  if (MOBILE) document.body.classList.add('touch');
 
   // ---- title, play, pause
   let state = 'title';
@@ -398,7 +401,7 @@ async function main() {
     $('m-play').textContent = 'Resume';
     if (!MOBILE) lock();
     $('touch').classList.toggle('hidden', !MOBILE);
-    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => toast(`<b>Welcome to campus.</b><br>${MOBILE ? 'Stick to walk, drag to look, E to interact.' : 'Click to look around. WASD to walk, E to interact, H for help.'}`), 600); }
+    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => toast(`<b>Welcome to campus.</b><br>${MOBILE ? 'Stick to walk, drag to look, <b>Use</b> to interact. The <b>&#9776;</b> menu has your journal and help.' : 'Click to look around. WASD to walk, E to interact, H for help.'}`), 600); }
   }
   function pause() { state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
   let created = !firstVisit;
@@ -408,6 +411,7 @@ async function main() {
   $('c-go').addEventListener('click', () => { created = true; play(); });
   $('m-settings').addEventListener('click', () => openPanel('panel-settings'));
   $('m-help').addEventListener('click', () => openPanel('panel-help'));
+  $('m-journal').addEventListener('click', () => openPanel('panel-journal'));
 
   // flyover targets: the landmarks, circled one after another
   const fly = places.filter(p => !p.area).map(p => { const rec = landmarks.byKey[p.key].rec; return { x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
@@ -461,7 +465,8 @@ async function main() {
       $('place').textContent = placeName(p.x, p.z);
       inter = findInteraction();
       const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
-      $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? `<span class="key">E</span>${inter.label}` : '';
+      $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">Tap</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
+      touch?.setWave(player.mode === 'sign' ? 'Photo' : 'Wave');   // on the letters the Wave button takes the photo
       $('time').textContent = clock(env.state.hour);
       $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
@@ -471,7 +476,7 @@ async function main() {
       discAt = t;
       for (const pl of places) if (!seen.has(pl.key) && distTo(pl, p.x, p.z) < (pl.area ? 1 : 28)) {
         seen.add(pl.key); challenges.prog.seen = [...seen]; keep('campusDelft.progress.v1', challenges.prog);
-        banner(pl.info.name); audio.call('ding'); toast(`<b>${pl.info.name}</b> added to your journal. <span class="key">J</span>`);
+        banner(pl.info.name); audio.call('ding'); toast(MOBILE ? `<b>${pl.info.name}</b> added to your journal. Tap to open it.` : `<b>${pl.info.name}</b> added to your journal. <span class="key">J</span>`, () => openPanel('panel-journal'));
       }
     }
     if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }

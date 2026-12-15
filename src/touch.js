@@ -28,5 +28,9 @@ export function installTouch({ player, dom, actions }) {
   btn('t-map', () => actions.map());
   btn('t-run', b => { runToggle = !runToggle; b.classList.toggle('on', runToggle); player.input.run = runToggle; });
   btn('tmenu', () => actions.menu());
-  return { setE(label) { document.getElementById('t-e').textContent = label || 'E'; } };
+  const wave = document.getElementById('t-wave');
+  return {
+    setE(label) { document.getElementById('t-e').textContent = label || 'Use'; },
+    setWave(label) { if (wave.textContent !== label) wave.textContent = label; },   // 'Photo' while on the letters
+  };
 }

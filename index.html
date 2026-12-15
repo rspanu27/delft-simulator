@@ -44,7 +44,7 @@
   "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=da85e48e15",
   "./src/landmarks/x.js": "./src/landmarks/x.js?v=41a972b44e",
   "./src/look.js": "./src/look.js?v=c2924a34be",
-  "./src/main.js": "./src/main.js?v=b061b9b05d",
+  "./src/main.js": "./src/main.js?v=40882e607e",
   "./src/map.js": "./src/map.js?v=47d7ae781f",
   "./src/net.js": "./src/net.js?v=407509fa69",
   "./src/overrides.js": "./src/overrides.js?v=32959b72f2",
@@ -54,7 +54,7 @@
   "./src/sign.js": "./src/sign.js?v=1f810e4ba5",
   "./src/surfaces.js": "./src/surfaces.js?v=98146be683",
   "./src/terrain.js": "./src/terrain.js?v=c53ffbf447",
-  "./src/touch.js": "./src/touch.js?v=5c7de97185",
+  "./src/touch.js": "./src/touch.js?v=edcc2fcdbb",
   "./src/tram.js": "./src/tram.js?v=8ce549e0ae",
   "./src/trees.js": "./src/trees.js?v=ac8c5044a2",
   "./src/water.js": "./src/water.js?v=9159bc9a70"
@@ -102,6 +102,13 @@
   #banner .n { font-size: clamp(26px, 4vw, 44px); font-weight: 700; }
   #prompt { position: absolute; bottom: calc(110px + var(--safe-b)); left: 50%; transform: translateX(-50%); font-size: 15px; white-space: nowrap; }
   #prompt:empty { display: none; }
+  #prompt .tap { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 8px; background: var(--cyan); font-size: 12px; font-weight: 700; }
+  .touch #prompt { pointer-events: auto; }                          /* phones: the hint is a button */
+  .toast.tappable { pointer-events: auto; cursor: pointer; }
+  .touch-only { display: none !important; }
+  .touch .touch-only { display: grid !important; }
+  .touch h3.touch-only { display: block !important; }
+  .touch .kbd-only { display: none !important; }
   .key { display: inline-block; min-width: 1.7em; padding: 0 .45em; margin-right: .5em; border-radius: 5px; background: #fff; color: var(--navy); font-weight: 700; text-align: center; }
   #toasts { position: absolute; top: calc(64px + var(--safe-t)); right: calc(18px + var(--safe-r)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
   .toast { max-width: 320px; animation: toast 5s forwards; }
@@ -265,8 +272,20 @@
 <div id="panel-help" class="panel hidden"><div class="box">
   <button class="close" data-close>&times;</button>
   <h2>How to play</h2><p>Explore at your own pace. There is nothing you have to do.</p>
-  <h3>Keyboard and mouse</h3>
-  <div class="help-grid">
+  <h3 class="touch-only">Touch</h3>
+  <div class="help-grid touch-only">
+    <span>Stick</span><span>Walk; push to the edge to run (steer when cycling)</span>
+    <span>Drag</span><span>Look around</span>
+    <span><b>Use</b></span><span>Get on or off a bike, sit on a bench, climb the letters, read about a building. Tapping the hint above it does the same. With nothing nearby: get a shared bike</span>
+    <span><b>Run</b></span><span>Run, or pedal hard</span>
+    <span><b>Jump</b></span><span>Jump, or stand up</span>
+    <span><b>Sit</b></span><span>Sit on the grass (again to lie back)</span>
+    <span><b>Wave</b></span><span>Wave; on the TU Delft letters it becomes <b>Photo</b></span>
+    <span><b>Map</b></span><span>The map: tap anywhere on it to travel there</span>
+    <span><b>&#9776;</b></span><span>Menu: journal, your student, settings, help</span>
+  </div>
+  <h3 class="kbd-only">Keyboard and mouse</h3>
+  <div class="help-grid kbd-only">
     <span><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></span><span>Walk (steer when cycling)</span>
     <span><span class="key">Shift</span></span><span>Run, or pedal hard</span>
     <span><span class="key">Space</span></span><span>Jump, or stand up</span>
@@ -296,7 +315,7 @@
   <div id="stick"><div id="knob"></div></div>
   <div id="tbtns">
     <button id="t-wave">Wave</button><button id="t-sit">Sit</button><button id="t-map">Map</button>
-    <button id="t-run">Run</button><button id="t-jump">Jump</button><button id="t-e">E</button>
+    <button id="t-run">Run</button><button id="t-jump">Jump</button><button id="t-e">Use</button>
   </div>
 </div>
 
@@ -307,6 +326,7 @@
     <button id="m-play" class="primary">Explore</button>
     <button id="m-custom">Your student</button>
     <button id="m-settings">Settings</button>
+    <button id="m-journal">Journal</button>
     <button id="m-help">How to play</button>
   </div>
   <div id="load"><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
@@ -314,6 +334,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=b061b9b05d"></script>
+<script type="module" src="src/main.js?v=40882e607e"></script>
 </body>
 </html>
