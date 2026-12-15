@@ -252,6 +252,14 @@ export function createPlayer({ camera, dom, world, look }) {
     get busy() { return st.mode !== 'walk'; }, get bikeColor() { return bikeColor; },
     mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump,
     go(x, z) { pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.mode = 'walk'; },
+    // travel (the map, the journal): get up first if seated or on the letters, keep the bike if riding, and land on
+    // the highest walkable surface there (a roof you can walk on, not the ground under it)
+    travel(x, z) {
+      if (st.mode === 'climb') { st.mode = 'walk'; st.climb = null; }
+      if (st.mode === 'sit' || st.mode === 'sitGround' || st.mode === 'lie' || st.mode === 'sign') stand();
+      st.photo = null;
+      pos.set(x, groundAt(x, z, 1e4), z); st.vy = 0; st.ground = true; st.bikeV = 0; st.stuck = 0;
+    },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };
 }

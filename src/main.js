@@ -282,7 +282,12 @@ async function main() {
   const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   function fillJournal() {
     $('j-places').innerHTML = places.map(p => `<div class="item${seen.has(p.key) ? ' done' : ''}"><span class="dot"></span><div><b>${seen.has(p.key) ? p.info.name : 'Undiscovered'}</b><small>${seen.has(p.key) ? p.info.full : 'Keep exploring'}</small></div></div>`).join('');
-    $('j-places').querySelectorAll('.item.done').forEach((el, i) => { const p = places.filter(q => seen.has(q.key))[i]; el.style.cursor = 'pointer'; el.addEventListener('click', () => showInfo(p.key)); });
+    $('j-places').querySelectorAll('.item.done').forEach((el, i) => {
+      const p = places.filter(q => seen.has(q.key))[i]; el.style.cursor = 'pointer'; el.addEventListener('click', () => showInfo(p.key));
+      const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Go there';
+      go.addEventListener('click', e => { e.stopPropagation(); const [x, z] = outside(p); travelTo(x, z, p.info.name); });
+      el.appendChild(go);
+    });
     $('j-trials').innerHTML = challenges.trials.map(t => `<div class="item${challenges.prog.best[t.id] ? ' done' : ''}"><span class="dot"></span><div><b>${t.name}</b><small>${challenges.prog.best[t.id] ? `Best ${challenges.fmt(challenges.prog.best[t.id])}` : `${t.points.length - 1} gates. Start ring on the map.`}</small></div></div>`).join('');
     const n = challenges.ducks.filter(d => d.got).length;
     $('j-ducks').textContent = `${n} of ${challenges.ducks.length} found.${n < challenges.ducks.length ? ' They glow a little at night.' : ' Every one of them!'}`;
@@ -299,6 +304,35 @@ async function main() {
     ...[...net.peers.values()].map(p => ({ kind: 'peer', x: p.rig.position.x, z: p.rig.position.z })),
   ];
   const drawBig = () => map.drawBig({ x: player.pos.x, z: player.pos.z, yawPlayer: player.yaw }, markers());
+  // travel: click the big map, or "Go there" in the journal. Lands on a free spot near the target, inside the map;
+  // a running time trial is cancelled (no shortcuts).
+  function travelTo(x, z, label) {
+    const [bx0, bz0, bx1, bz1] = bounds;
+    x = Math.min(bx1 - 2, Math.max(bx0 + 2, x)); z = Math.min(bz1 - 2, Math.max(bz0 + 2, z));
+    [x, z] = freeNear(x, z, 40);
+    if (challenges.running) { challenges.cancel(); toast('Time trial cancelled: you travelled.'); }
+    closePanels();
+    player.travel(x, z);
+    toast(`Travelled to <b>${label || placeName(x, z) || 'campus'}</b>.`);
+  }
+  // where "Go there" lands: the free spot nearest the place's centre that is outside its outer outline (never an
+  // enclosed inner courtyard). EEMCS: the start point in front of the tower (the user's chosen spawn).
+  const ARRIVE = { eemcs: [0, 0] };
+  function outside(p) {
+    if (ARRIVE[p.key]) return ARRIVE[p.key];
+    if (!p.rings) return [p.cx, p.cz];
+    const outer = [p.rings[0]];
+    for (let k = 0, a = 0; k < 3000; k++, a += 0.61) {
+      const r = k * 0.08, x = p.cx + Math.cos(a) * r, z = p.cz + Math.sin(a) * r;
+      if (!inside(outer, x + 0, z) && isFree(x, z) && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => !inside(outer, x + dx, z + dz))) return [x, z];
+    }
+    return [p.cx, p.cz];
+  }
+  if (MOBILE) document.querySelector('#panel-map .legend b').textContent = 'Tap the map to travel there';
+  $('bigmap').addEventListener('click', e => {
+    const r = $('bigmap').getBoundingClientRect(), w = map.bigToWorld(e.clientX - r.left, e.clientY - r.top);
+    if (w) travelTo(...w);
+  });
 
   // ---- interactions
   let riding = null, inter = null;
@@ -388,7 +422,7 @@ async function main() {
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
-  let placeAt = 0, discAt = 0, miniAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
+  let placeAt = 0, discAt = 0, miniAt = 0, streetAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
   const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
   // the place label: as specific as possible. A building you are in or right next to, a tram stop, the smallest
   // named area you are standing in, else the street you are on.
@@ -431,6 +465,7 @@ async function main() {
       }
     }
     if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }
+    if (t - streetAt > 500) { streetAt = t; const sn = map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
   }
 
   function frame(dt) {

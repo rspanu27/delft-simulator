@@ -71,26 +71,84 @@ export function createMap({ data, field, mini, big }) {
     }
   }
 
+  // street names for the big map: one label per named road, at the middle of its longest stretch
+  const named = new Map();
+  for (const p of data.paths) {
+    if (!p.name || p.k !== 'road') continue;
+    const pts = toPts(p.p); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (L > 60 && (!named.has(p.name) || named.get(p.name).L < L)) named.set(p.name, { L, pts });
+  }
+  const labels = [...named].map(([name, { L, pts }]) => { // the point halfway along, and the direction there
+    let d = L / 2;
+    for (let i = 1; i < pts.length; i++) {
+      const s = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (d <= s) { const f = d / s; return { name, x: pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, z: pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, a: Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) }; }
+      d -= s;
+    }
+    return null;
+  }).filter(Boolean);
+  // the nearest named street to a point (for the minimap)
+  const streetNear = (x, z, max = 25) => {
+    let best = null, bd = max;
+    for (const p of data.paths) {
+      if (!p.name) continue;
+      const pts = toPts(p.p);
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        if (d < bd) { bd = d; best = p.name; }
+      }
+    }
+    return best;
+  };
+
   const bc = big.getContext('2d');
+  let view = null; // the big map's last transform, for clicks
   function drawBig(p, markers) {
-    const bw = big.width, bh = big.height;
+    // portrait screens get a portrait map (Mekelpark running up the screen), landscape ones a landscape map
+    const portrait = big.clientHeight > big.clientWidth * 1.05 || innerWidth < innerHeight * 0.9;
+    const bw = big.width = portrait ? 1000 : 1600, bh = big.height = portrait ? 1500 : 1000;
+    // never taller than the panel leaves room for (the legend sits below): keeps clicks mapped 1:1, no letterboxing
+    big.style.width = `min(100%, ${Math.floor(Math.max(200, innerHeight * 0.86 - 140) * bw / bh)}px)`;
     // fit the core campus (not the whole baked area) to the canvas
     const core = { x0: -430, z0: -520, x1: 420, z1: 560 };
-    const k = Math.min(bw / ((core.x1 - core.x0) * ppm), bh / ((core.z1 - core.z0) * ppm));
+    const rot = portrait ? 0.41 : -Math.PI / 2 + 0.41;   // turn so Mekelpark runs along the long side of the screen
+    const cw = (core.x1 - core.x0) * ppm, ch = (core.z1 - core.z0) * ppm, cr = Math.abs(Math.cos(rot)), sr = Math.abs(Math.sin(rot));
+    const k = Math.min(bw / (cw * cr + ch * sr), bh / (cw * sr + ch * cr)) * 1.08;
     bc.fillStyle = '#a9c08a'; bc.fillRect(0, 0, bw, bh);
     bc.save();
-    bc.translate(bw / 2, bh / 2); bc.rotate(-Math.PI / 2 + 0.41); // turn so Mekelpark runs left-right across the screen
+    bc.translate(bw / 2, bh / 2); bc.rotate(rot);
     bc.scale(k, k);
     bc.translate(-X((core.x0 + core.x1) / 2), -Z((core.z0 + core.z1) / 2));
+    view = bc.getTransform();
     bc.drawImage(base, 0, 0);
-    for (const m of markers) { bc.save(); bc.translate(X(m.x), Z(m.z)); bc.rotate(Math.PI / 2 - 0.41); drawMarker(bc, m, 1.6 / k); bc.restore(); }
+    // street names, upright, skipping any that would collide with one already drawn
+    const placed = [];
+    for (const l of labels) {
+      const q = view.transformPoint(new DOMPoint(X(l.x), Z(l.z)));
+      if (q.x < 40 || q.y < 30 || q.x > bw - 40 || q.y > bh - 30 || placed.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 110)) continue;
+      placed.push(q);
+      let ang = l.a + rot; while (ang > Math.PI / 2) ang -= Math.PI; while (ang < -Math.PI / 2) ang += Math.PI;
+      bc.save(); bc.setTransform(1, 0, 0, 1, q.x, q.y); bc.rotate(ang);
+      bc.font = '600 17px Segoe UI, Roboto, sans-serif'; bc.textAlign = 'center'; bc.textBaseline = 'middle';
+      bc.lineWidth = 4; bc.strokeStyle = 'rgba(255,255,255,.9)'; bc.strokeText(l.name, 0, 0); bc.fillStyle = '#44494f'; bc.fillText(l.name, 0, 0);
+      bc.restore();
+    }
+    for (const m of markers) { bc.save(); bc.translate(X(m.x), Z(m.z)); bc.rotate(-rot); drawMarker(bc, m, 1.6 / k); bc.restore(); }
     bc.save(); bc.translate(X(p.x), Z(p.z)); bc.rotate(-p.yawPlayer); bc.scale(2 / k, 2 / k);
     bc.fillStyle = '#fff'; bc.strokeStyle = '#0C2340'; bc.lineWidth = 3;
     bc.beginPath(); bc.moveTo(0, -12); bc.lineTo(8, 9); bc.lineTo(0, 4); bc.lineTo(-8, 9); bc.closePath(); bc.stroke(); bc.fill();
     bc.restore();
     bc.restore();
     bc.fillStyle = 'rgba(12,35,64,.75)'; bc.font = '600 15px Segoe UI, Roboto, sans-serif';
-    bc.fillText('N', 18, 30); bc.save(); bc.translate(24, 50); bc.rotate(-Math.PI / 2 + 0.41); bc.fillRect(-1.5, -14, 3, 18); bc.restore();
+    bc.fillText('N', 18, 30); bc.save(); bc.translate(24, 50); bc.rotate(rot); bc.fillRect(-1.5, -14, 3, 18); bc.restore();
   }
-  return { drawMini, drawBig, base };
+  // a click on the big map (CSS pixels within the canvas) to map metres, or null before it was drawn
+  function bigToWorld(cssX, cssY) {
+    if (!view) return null;
+    const sx = big.width / big.clientWidth, sy = big.height / big.clientHeight;
+    const q = view.inverse().transformPoint(new DOMPoint(cssX * sx, cssY * sy));
+    return [q.x / ppm + field.x0, q.y / ppm + field.z0];
+  }
+  return { drawMini, drawBig, bigToWorld, streetNear, base };
 }
