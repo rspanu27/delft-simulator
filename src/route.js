@@ -81,7 +81,22 @@ export function buildRouter(data) {
     }
     return out;
   }
-  return { route, gates };
+  // a random walk for the people on campus: from a network point between rMin and rMax from (x, z) to another one
+  // 60 to 260 m further on, following the network. Returns a polyline, or null.
+  function wander(x, z, rMin, rMax, rnd = Math.random) {
+    for (let tries = 0; tries < 40; tries++) {
+      const i = Math.floor(rnd() * xy.length); if (!adj[i]) continue;
+      const d = Math.hypot(xy[i][0] - x, xy[i][1] - z); if (d < rMin || d > rMax) continue;
+      for (let t2 = 0; t2 < 20; t2++) {
+        const j = Math.floor(rnd() * xy.length); if (!adj[j]) continue;
+        const e = Math.hypot(xy[j][0] - xy[i][0], xy[j][1] - xy[i][1]); if (e < 60 || e > 260) continue;
+        const line = route(xy[i], xy[j]);
+        if (line.length > 3) return line.slice(1, -1);                       // network points only
+      }
+    }
+    return null;
+  }
+  return { route, gates, wander };
 }
 
 // self-check: a three-node network routes through its middle node and gates land on the line

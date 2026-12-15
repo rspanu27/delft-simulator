@@ -11,6 +11,7 @@ import { buildSign } from './sign.js';
 import { buildTram } from './tram.js';
 import { buildBridges } from './bridges.js';
 import { buildRouter } from './route.js';
+import { buildPeople } from './people.js';
 import { buildGrass } from './grass.js';
 import { buildAnimals } from './animals.js';
 import { createEnv, WEATHER } from './env.js';
@@ -219,6 +220,8 @@ async function main() {
     trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
     trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
   ].filter(Boolean);
+  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, isFree, tram: (data.tram || []).map(t => toPts(t.p)), count: MOBILE ? 8 : 22 });
+  scene.add(people.group);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
@@ -353,7 +356,7 @@ async function main() {
       if (!b.parked) continue;
       consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(MOBILE ? 'Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : 'WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
     }
-    for (const s of props.seats) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
+    for (const s of props.seats) if (!s.busy) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
     if (best) return best;
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
     return canSharedBike() ? { label: 'Get a bike', act: sharedBike } : null;
@@ -509,6 +512,7 @@ async function main() {
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
+    people.update(dt, focus, env.state.hour, player.pos);
     trees.update(camera.position, quality().treeFar);
     grass.update(focus, quality().grass && state === 'play');
     // auto quality: steer the render scale from real frame times. Decided before drawing (a resize clears the canvas,
@@ -551,7 +555,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, net, props, animals, ground, tram, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

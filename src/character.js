@@ -4,6 +4,7 @@
 // The step phase is driven by distance walked (player.js), so the feet never slide.
 import * as THREE from 'three';
 import { solidMaterial } from './look.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SKINS = ['#f3d3bd', '#e8b996', '#c98e66', '#a86b45', '#7a4b2e', '#4f3121'];
 export const HAIRS = ['#2b211c', '#4a3022', '#7a5232', '#b88a4e', '#e0c27e', '#9c3d22', '#8d8d8d', '#e8e2d8', '#1b2a4a', '#c64d8a'];
@@ -174,5 +175,41 @@ export function createCharacter(look = defaultLook()) {
   }
   pose({});
 
-  return { root, body, pose, setLook, get look() { return cur; }, materials: M };
+  const animated = [body, chest, neck, L.arm.sh, L.arm.elbow, R.arm.sh, R.arm.elbow, L.leg.hip, L.leg.knee, R.leg.hip, R.leg.knee];
+  return { root, body, pose, setLook, get look() { return cur; }, materials: M, animated };
+}
+
+// A cheap copy for the people walking around campus: every part that moves together (each limb segment, the torso,
+// the head with its face and hair) merged into one mesh with its colours baked in, all sharing one material.
+// 11 meshes instead of 34; the pose() rig is unchanged. The look is fixed once baked.
+let liteMat = null;
+export function bakeLite(char) {
+  liteMat ||= solidMaterial({ glow: false });
+  char.root.updateMatrixWorld(true);
+  const anim = new Set(char.animated), inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
+  for (const g of char.animated) {
+    const parts = [], drop = [];
+    const visit = o => {
+      for (const c of [...o.children]) {
+        if (anim.has(c)) continue;                       // another moving part: baked on its own
+        if (c.isMesh) { if (c.visible) parts.push(c); drop.push(c); }
+        else if (c.visible) { visit(c); drop.push(c); } else drop.push(c);
+      }
+    };
+    visit(g);
+    if (!parts.length) continue;
+    inv.copy(g.matrixWorld).invert();
+    const geos = parts.map(m => {
+      let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'color'].includes(k)) geo.deleteAttribute(k);
+      geo.applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld));
+      const tint = m.material.uniforms?.uTintColor?.value || new THREE.Color(1, 1, 1), c = geo.attributes.color;
+      for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b);
+      return geo;
+    });
+    for (const o of drop) o.parent?.remove(o);
+    const merged = new THREE.Mesh(mergeGeometries(geos), liteMat); merged.castShadow = true;
+    g.add(merged);
+  }
+  return char;
 }
