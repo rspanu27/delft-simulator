@@ -1,6 +1,7 @@
 // X TU Delft (sports and culture, Mekelweg 8-10; renovation by Kraaijvanger).
 // From photos (search results; no Commons category exists): a big low hall complex; a white rendered plinth with a
-// black band of large windows above it; giant lime-yellow "X" marks on the facades.
+// black band of large windows above it; giant lime-yellow "X" marks on the facades, painted with a rough brush like
+// the X logo (tudelft.nl/x): strokes of uneven width with ragged ends.
 // Footprints: OSM w779656995 (X - Unit Sports) and w44385979 (X - Unit Culture), built by the same function.
 import * as THREE from 'three';
 import { std, walls, cap, band, merge, ccw, gridMaterial } from './kit.js';
@@ -26,9 +27,17 @@ export function makeX(H) {
     for (const e of edges.slice(0, 3)) {
       const mx = (e.a[0] + e.b[0]) / 2 + e.nx * 0.25, mz = (e.a[1] + e.b[1]) / 2 + e.nz * 0.25, yaw = Math.atan2(e.nx, e.nz);
       const size = Math.min(6.5, H - 5.5);
+      let seed = Math.abs(Math.round(mx * 7 + mz * 13)) + 1;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (const s of [-1, 1]) {
-        const g = new THREE.BoxGeometry(size * 0.2, size * 1.25, 0.25).rotateZ(s * 0.72).rotateY(yaw).translate(mx, y0 + 4.6 + (H - 4.6) / 2, mz);
-        S.push(std(g, LIME));
+        // a brush stroke: short overlapping dabs along the stroke, each a slightly different width and offset
+        const len = size * 1.3, n = 9;
+        for (let k = 0; k < n; k++) {
+          const u = -len / 2 + len * (k + 0.5) / n, w = size * (0.17 + 0.09 * rnd()) * (k === 0 || k === n - 1 ? 0.7 : 1);
+          const g = new THREE.BoxGeometry(w, len / n * 1.35, 0.25 + 0.01 * k).rotateZ((rnd() - 0.5) * 0.12)
+            .translate((rnd() - 0.5) * size * 0.04, u, 0).rotateZ(s * 0.72).rotateY(yaw).translate(mx, y0 + 4.6 + (H - 4.6) / 2, mz);
+          S.push(std(g, LIME));
+        }
       }
     }
     const glassMat = gridMaterial({ cell: [3.6, H - 4.6], glass: [0.9, 0.78], frameHex: '#1b1c1e', glassHex: '#384650', lit: 0.5 });
