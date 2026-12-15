@@ -25,7 +25,7 @@ import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
-import { solidMaterial } from './look.js';
+import { solidMaterial, U } from './look.js';
 import { REMOVE_AREAS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
@@ -147,7 +147,12 @@ async function main() {
   // ---- the player
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings };
+  // the playable area: the baked map inset 60 m (past it the data thins out); mist closes in beyond it (look.js)
+  const bounds = [field.x0 + 60, field.z0 + 60, field.x0 + field.W - 60, field.z0 + field.D - 60];
+  U.uBounds.value.set(...bounds);
+  let edgeToastAt = -1e9;
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, bounds,
+    onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast('<b>The edge of the map.</b><br>Campus is the other way: turn back to keep exploring.'); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
   const spawn = () => { const [x, z] = freeNear(0, 0, 20); player.go(x, z); player.look(2.32, 0.05); };
@@ -494,7 +499,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, net, props, animals, ground, tram, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

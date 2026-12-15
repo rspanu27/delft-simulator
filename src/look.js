@@ -64,6 +64,7 @@ export const U = {
   uNoise: { value: noiseTex },
   uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 2048 },
   uShadowStrength: { value: 1 },
+  uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the playable area (x0, z0, x1, z1): beyond it, mist
 };
 
 // Two-tone lighting with a sun shadow map. `n` is the world normal, `wp` the world position.
@@ -103,7 +104,7 @@ vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
 
 // Fog to the horizon colour (distance + analytic height fog), slightly desaturating.
 export const FOG = /* glsl */`
-uniform vec3 uHorizon, uHorizonSun; uniform vec4 uFog; uniform float uFogDesat;
+uniform vec3 uHorizon, uHorizonSun; uniform vec4 uFog, uBounds; uniform float uFogDesat;
 vec3 horizonColor(vec3 dir) {
   vec2 d = normalize(dir.xz + 1e-5), s = normalize(uSunDir.xz + 1e-5);
   return mix(uHorizon, uHorizonSun, pow(max(dot(d, s), 0.0), 4.0) * smoothstep(-0.25, 0.05, uSunDir.y));
@@ -113,6 +114,9 @@ vec3 fog(vec3 col, vec3 wp) {
   float fd = 1.0 - exp(-uFog.x * d);
   float hi = abs(v.y) > 0.01 ? (exp(-k * cameraPosition.y) - exp(-k * wp.y)) / (k * v.y) * d : exp(-k * cameraPosition.y) * d;
   float f = min(1.0 - (1.0 - fd) * exp(-uFog.y * max(hi, 0.0)), uFog.w);
+  // the edge of the map: a wall of mist that thickens past the playable area, so the end of the data never shows
+  float o = max(max(uBounds.x - wp.x, wp.x - uBounds.z), max(uBounds.y - wp.z, wp.z - uBounds.w));
+  f = max(f, smoothstep(-30.0, 60.0, o));
   col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), uFogDesat * f);
   return mix(col, horizonColor(v / max(d, 1e-3)), f);
 }`;
