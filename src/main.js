@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeHeightField, buildTerrain } from './terrain.js';
 import { paintGround } from './ground.js';
 import { buildWater } from './water.js';
+import { buildBanks } from './banks.js';
 import { buildBuildings } from './buildings.js';
 import { buildTrees } from './trees.js';
 import { buildProps } from './props.js';
@@ -45,7 +46,7 @@ const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY:
 const QUALITY = {
   low: { dpr: 1, px: 1.0e6, shadow: 0, shadowRange: 0, shadowEvery: 3, grass: false, treeFar: 700, label: 'Low' },
   medium: { dpr: Math.min(devicePixelRatio, 1.5), px: 2.3e6, shadow: 2048, shadowRange: 110, shadowEvery: 2, grass: true, treeFar: 1100, label: 'Medium' },
-  high: { dpr: Math.min(devicePixelRatio, 2), px: 3.7e6, shadow: 4096, shadowRange: 160, shadowEvery: 1, grass: true, treeFar: 1700, label: 'High' },
+  high: { dpr: Math.min(devicePixelRatio, 2), px: 3.7e6, shadow: 4096, shadowRange: 160, shadowEvery: 1, grass: true, treeFar: 1700, reflect: true, label: 'High' },
 };
 let preset = settings.quality === 'auto' ? (MOBILE ? 'medium' : 'high') : settings.quality;
 let renderScale = 1;
@@ -83,7 +84,8 @@ async function main() {
   bar(0.45, 'Laying out lawns, canals and cycle paths'); await tick();
   const field = makeHeightField(data.terrain), { heightAt } = field;
   const ground = paintGround(data, field, renderer);
-  scene.add(buildTerrain(field, ground.texture), buildWater(field));
+  const water = buildWater(field);
+  scene.add(buildTerrain(field, ground.texture), water);
 
   bar(0.55, 'Raising the buildings'); await tick();
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
@@ -96,6 +98,8 @@ async function main() {
   };
   landmarks.solids.forEach(addSolid);
   const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
+  const banks = buildBanks({ data, ground, heightAt, isFree, reeds: MOBILE ? 0.5 : 1 });
+  scene.add(banks);
   const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz)) return [px, pz]; } return [x, z]; };
 
   // the TU Delft letters: in front of the Aula, and behind Echo
@@ -438,7 +442,8 @@ async function main() {
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
-  let placeAt = 0, discAt = 0, miniAt = 0, streetAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
+  const lookDir = new THREE.Vector3();
+  let waterAt = 0, waterAhead = false, placeAt = 0, discAt = 0, miniAt = 0, streetAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
   const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
   // the place label: as specific as possible. A building you are in or right next to, a tram stop, the smallest
   // named area you are standing in, else the street you are on.
@@ -534,6 +539,16 @@ async function main() {
       }
     }
     env.renderShadow(scene, fc ? new THREE.Vector3(fc.at[0], 0, fc.at[2]) : state === 'play' ? player.pos : new THREE.Vector3(camera.position.x, 0, camera.position.z));
+    // water reflections (High only) when there is water up to 160 m ahead; checked a few times a second
+    if (t - waterAt > 300) {
+      waterAt = t; waterAhead = false;
+      camera.getWorldDirection(lookDir); const h = Math.hypot(lookDir.x, lookDir.z) || 1, dx = lookDir.x / h, dz = lookDir.z / h, cp = camera.position;
+      for (let d = 4; d <= 160 && !waterAhead; d += 6) for (const sx of [-0.6, -0.3, 0, 0.3, 0.6]) {
+        const x = cp.x + (dx - dz * sx) * d, z = cp.z + (dz + dx * sx) * d;
+        if (ground.water(x, z)) { waterAhead = true; break; }
+      }
+    }
+    water.userData.reflect(renderer, scene, camera, !!quality().reflect && waterAhead);
     renderer.render(scene, camera);
     if (photoReq) { photoReq = false; takePhoto(); }
     if (state === 'play') hud(t);
@@ -555,7 +570,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, net, props, animals, ground, tram, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, banks, net, props, animals, ground, tram, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
