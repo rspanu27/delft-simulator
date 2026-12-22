@@ -10,7 +10,7 @@ const GREY = '#d9d8d3', BLUE = '#2f5fae';
 
 export default function ide({ building, solidMat }) {
   const y0 = building.base, ring = ccw(building.rings[0].map(p => [...p])), S = [], G = [], H = 16, solids = [];
-  G.push(walls(ring, y0, y0 + H, GREY, { gridY: y0 + 0.5, passages: { list: building.passages, base: y0 } }));
+  G.push(walls(ring, y0, y0 + H, GREY, { gridY: y0 + 0.9, cell: [1.8, 3.5], margin: 0.6, passages: { list: building.passages, base: y0 } }));
   S.push(...passageParts([ring], building.passages, y0 - 0.3, y0, '#a9a8a2'));
   S.push(cap([ring], y0 + H, '#8d9093'));
   S.push(...band(ring, y0 + H, y0 + H + 0.7, 0.12, '#e8e7e2'));

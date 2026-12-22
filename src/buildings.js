@@ -9,7 +9,7 @@
 //   (no textures, no extra geometry), and fades the detail out with distance before it can shimmer.
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
 import * as THREE from 'three';
-import { U, LIGHT, FOG, palette } from './look.js';
+import { U, LIGHT, FOG, GLASS, palette } from './look.js';
 import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, inside as insideRings } from './geom.js';
 
 const CHUNK = 250;
@@ -26,10 +26,17 @@ const WALLS = {
 };
 
 // Per vertex: position, normal, color, aFac (u along the wall, v above the pad, wall top above the pad, kind),
-// aStyle (floor height, window width, bay width, span of whole bays). kind 0 = roof, 1 = facade, 2 = plain wall.
+// aStyle (floor height, window width, bay width, span of whole bays). kind 0 = roof, 1 to 1.45 = facade (the fraction is
+// the window height: kind - 0.55 of a floor), 2 = plain wall.
 class Batch {
   constructor() { this.P = []; this.N = []; this.C = []; this.F = []; this.S = []; }
   tri(verts, n, col, fac = [], style = NO_STYLE) { // verts: [[x, y, z], [u, v]?]
+    // wind each triangle so that its front face agrees with the normal (the material draws front faces only)
+    verts = [...verts];
+    for (let i = 0; i < verts.length; i += 3) {
+      const a = verts[i][0], b = verts[i + 1][0], c = verts[i + 2][0], ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = c[0] - a[0], fy = c[1] - a[1], fz = c[2] - a[2];
+      if ((ey * fz - ez * fy) * n[0] + (ez * fx - ex * fz) * n[1] + (ex * fy - ey * fx) * n[2] < 0) [verts[i + 1], verts[i + 2]] = [verts[i + 2], verts[i + 1]];
+    }
     for (const [p, uv] of verts) {
       this.P.push(...p); this.N.push(...n); this.C.push(...col);
       this.F.push(uv ? uv[0] : 0, uv ? uv[1] : 0, fac[0] ?? 0, fac[1] ?? 0); this.S.push(...style);
@@ -83,7 +90,7 @@ function walls(B, r, y0, y1, base, top, col, kind, style, passages = null) {
       const pa = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], pb = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
       const u0 = L * t0 - o, u1 = L * t1 - o, v0 = ys - base, v1 = y1 - base;
       B.quad([[pa[0], ys, pa[1]], [u0, v0]], [[pb[0], ys, pb[1]], [u1, v0]], [[pb[0], y1, pb[1]], [u1, v1]], [[pa[0], y1, pa[1]], [u0, v1]],
-        outward(a, b), col, [top, kind], st);
+        outward(a, b), col, [top, kind === 1 ? 1 + (style[4] ?? 0.52) - 0.45 : kind], st);
     }
   }
 }
@@ -94,16 +101,16 @@ function passages(B, rings, list, foot, base, col) {
   for (const p of passageInteriors(rings, list)) {
     const yc = base + p.clear;
     for (const s of p.sides) { // face into the corridor: walls() faces (dz, -dx) of a->b, so draw both ways
-      walls(B, [s.a, s.b], foot, yc, base, 0, dark, 2, NO_STYLE);
+      walls(B, [s.a, s.b], foot, yc, base, 0, dark, 2, NO_STYLE);  // a two-point ring: a->b and b->a, both faces
     }
     for (const q of p.ceil) B.quad([[q[0][0], yc, q[0][1]]], [[q[1][0], yc, q[1][1]]], [[q[2][0], yc, q[2][1]]], [[q[3][0], yc, q[3][1]]], [0, -1, 0], dark.map(c => c * 0.8));
   }
 }
 
-function cap(B, rings, y, col) {
+function cap(B, rings, y, col, up = 1) {
   const V = THREE.Vector2, contour = rings[0].map(p => new V(p[0], p[1])), holes = rings.slice(1).map(r => r.map(p => new V(p[0], p[1])));
   const all = [contour, ...holes].flat();
-  for (const f of THREE.ShapeUtils.triangulateShape(contour, holes)) B.tri(f.map(i => [[all[i].x, y, all[i].y]]), [0, 1, 0], col);
+  for (const f of THREE.ShapeUtils.triangulateShape(contour, holes)) B.tri(f.map(i => [[all[i].x, y, all[i].y]]), [0, up, 0], col);
 }
 
 // Minimum-area rectangle over the convex hull edges: [cx, cz, ux, uz (long axis), L, W].
@@ -122,8 +129,8 @@ function obb(r) {
 }
 
 // Gabled, hipped or pyramidal roof over the rectangle, ridge along the long axis, 0.4 m overhang.
-function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base) {
-  const [cx, cz, ux, uz, L0, W0] = box, ov = 0.4, L = L0 / 2 + ov, W = W0 / 2 + ov;
+function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, ends = 0.4) { // ends: overhang past the gables
+  const [cx, cz, ux, uz, L0, W0] = box, ov = 0.4, L = L0 / 2 + ends, W = W0 / 2 + ov;
   const at = (s, t, y) => [cx + ux * s - uz * t, eave + y, cz + uz * s + ux * t];
   const half = shape === 'gabled' ? L : shape === 'pyramidal' ? 0 : Math.max(0, L - W);
   const ridge = rise * (W / (W0 / 2)); // the overhang continues the slope down past the eave line
@@ -148,16 +155,50 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base) {
   }
 }
 
+// an upright box: centre, long axis, half sizes, from y0 to y1
+function block(B, cx, cz, ux, uz, hl, hw, y0, y1, col, topCol) {
+  const r = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([s, t]) => [cx + ux * s - uz * t, cz + uz * s + ux * t]);
+  walls(B, r, y0, y1, y0, 0, col, 2, NO_STYLE); cap(B, [r], y1, topCol);
+}
+
+// Plant rooms, ducts and skylights on a big flat roof, lined up with the building and kept well inside its edge.
+function rooftop(B, rings, top, id) {
+  const outer = rings[0], [cx, cz, ux, uz, L, W] = obb(outer), n = Math.min(6, 1 + Math.floor(Math.abs(area(outer)) / 1100));
+  for (let k = 0; k < n; k++) {
+    const h = q => hash(id + 'p' + k + q), s = ((k + 0.25 + h('s') * 0.5) / n - 0.5) * L, t = (h('t') - 0.5) * W * 0.5;
+    const flat = h('f') < 0.4, hl = flat ? 1 + h('l') * 5 : 2 + h('l') * 4, hw = flat ? 0.9 : 1.6 + h('w') * 1.8;
+    const x = cx + ux * s - uz * t, z = cz + uz * s + ux * t;
+    const clear = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(([a, b]) => insideRings(rings, x + (ux * a * (hl + 2)) - uz * b * (hw + 2), z + (uz * a * (hl + 2)) + ux * b * (hw + 2)));
+    if (clear) block(B, x, z, ux, uz, hl, hw, top, top + (flat ? 0.5 : 1.8 + h('h') * 1.4), rgb(flat ? '#c9cdd0' : ['#a7abad', '#8f9598', '#b7b3a9'][k % 3]), rgb(flat ? '#7f94a3' : '#8c8f90'));
+  }
+}
+
 // One prism: walls with the facade grammar, then a pitched roof, a flat roof with a parapet, or a plain flat top.
-function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, id) {
+function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, id, house = null) {
   const outer = rings[0];
   const box = roof && ROOF_OK.has(roof) ? obb(outer) : null;
-  const pitched = box && rings.length === 1 && area(outer) / box[6] > 0.72;
+  const pitched = box && rings.length === 1 && area(outer) / box[6] > (house?.row ? 0.55 : 0.72);
+  const inRow = pitched && house?.party?.[2] > 0;
+  if (inRow && Math.cos(2 * Math.atan2(box[3], box[2])) * house.party[0] + Math.sin(2 * Math.atan2(box[3], box[2])) * house.party[1] > 0) { // the ridge runs across the shared walls
+    const [cx, cz, ux, uz, L, W, A] = box; box.splice(0, 7, cx, cz, -uz, ux, W, L, A);
+  }
   if (pitched) {
     const shape = roof === 'gabled' || roof === 'hipped' || roof === 'pyramidal' ? roof : 'hipped';
-    const rise = Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), h * 0.45), eave = top - rise;
+    const rise = house?.row ? Math.min(3.6, box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(38))) : Math.min(box[5] / 2 * Math.tan(THREE.MathUtils.degToRad(small ? 35 : 28)), h * 0.45);
+    const eave = house?.row ? base + house.eave : top - rise, seed = house?.row || id;
+    if (house?.row) { top = eave + rise; house.top = top; house.h = top - base; }
     for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style, P);
-    pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(id + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + j * 0.2), base);
+    if (small && hash(id + 'ch') < 0.6 && shape !== 'pyramidal') { // a brick chimney through the ridge
+      const [cx, cz, ux, uz, L] = box, s = (shape === 'gabled' ? L * 0.36 : Math.max(0, (L - box[5]) * 0.4)) * (hash((house?.row || id) + 'cs') < 0.5 ? -1 : 1);
+      block(B, cx + ux * s, cz + uz * s, ux, uz, 0.35, 0.28, top - 0.6, top + 0.9, rgb('#8d5a48', 0.85 + j * 0.2), rgb('#5c5650'));
+    }
+    if (house?.row && hash(id + 'd') < 0.4 && box[4] > 4) { // a flat-roofed dormer, on the street or the garden side
+      const [cx, cz, ux, uz, , W] = box, g = hash(id + 'ds') < 0.5 ? -1 : 1, t = g * W * 0.27, y = top - rise * 0.86, w = 0.9 + hash(id + 'dw') * 0.5;
+      const x = cx - uz * t, z = cz + ux * t; block(B, x, z, ux, uz, w, W * 0.12, y, top - rise * 0.22, rgb(palette.trim, 0.96), rgb(palette.roof));
+      const p = (s, yy) => [x + ux * s - uz * g * (W * 0.12 + 0.03), yy, z + uz * s + ux * g * (W * 0.12 + 0.03)], y0 = y + rise * 0.3, y1 = top - rise * 0.29, n = [-uz * g, 0, ux * g];
+      for (const [a, b] of [[-w + 0.12, -0.05], [0.05, w - 0.12]]) B.quad([p(a, y0)], [p(b, y0)], [p(b, y1)], [p(a, y1)], n, rgb('#39434c'));
+    }
+    pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(seed + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + (house?.row ? hash(seed) : j) * 0.2), base, inRow ? 0 : 0.4);
   } else if (Math.abs(area(outer)) > 80) { // flat roof with a 0.7 m parapet
     const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
     for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style, P);
@@ -166,6 +207,7 @@ function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, i
       for (let i = 0; i < r.length; i++) { const n = (i + 1) % r.length;
         B.quad([[r[i][0], par, r[i][1]]], [[r[n][0], par, r[n][1]]], [[s[n][0], par, s[n][1]]], [[s[i][0], par, s[i][1]]], [0, 1, 0], trim); } });
     cap(B, ins, top, rgb(palette.roof, 0.94 + j * 0.12));
+    if (Math.abs(area(outer)) > 500) rooftop(B, rings, top, id);
   } else {
     for (const r of rings) walls(B, r, foot, top, base, top - base, wall, 1, style, P);
     cap(B, rings, top, rgb(palette.roof));
@@ -195,6 +237,24 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
   }
   findPassages(records, data.paths, r => Math.min(5.2, Math.max(3.3, r.h * 0.3)));
 
+  // Houses that share a wall form a row: one brick, one roof colour, the same height, ridges in line along the street.
+  const row = new Map(), rootOf = r => { while (row.get(r) !== r) r = row.get(r); return r; };
+  const homes = records.filter(r => HOUSE.has(r.src.kind)); for (const r of homes) row.set(r, r);
+  for (const r of homes) {
+    const o = r.rings[0]; r.party = [0, 0, 0]; // summed direction of the shared walls (as a doubled angle), and their length
+    for (let i = 0; i < o.length; i++) {
+      const a = o[i], b = o[(i + 1) % o.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1.5) continue;
+      const n = outward(a, b), x = (a[0] + b[0]) / 2 + n[0] * 0.4, z = (a[1] + b[1]) / 2 + n[2] * 0.4;
+      const next = grid.at(x, z).find(q => q !== r && row.has(q) && insideRings(q.rings, x, z)); if (!next) continue;
+      const t = 2 * Math.atan2(b[1] - a[1], b[0] - a[0]); r.party[0] += Math.cos(t) * L; r.party[1] += Math.sin(t) * L; r.party[2] += L;
+      const p = rootOf(r), q = rootOf(next); if (p !== q) row.set(q, p);
+    }
+  }
+  for (const r of homes) { // eaves by number of floors (two when the map does not say), the ridge above them
+    const key = rootOf(r), lv = Math.min(4, key.src.lv || 2);
+    r.row = key.id; r.eave = 0.35 + lv * 2.75; r.top = r.base + r.eave + 2.8; r.h = r.eave + 2.8;
+  }
+
   // building parts (OSM building:part): attach each to the building it stands in. When the parts cover most of the
   // footprint they replace it (each at its own height, raised ones lifted off the ground); otherwise the building is
   // drawn as usual and only parts taller than it (towers) or raised (walkways) are added.
@@ -216,30 +276,35 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     if (!chunks.has(key)) chunks.set(key, new Batch());
     const B = chunks.get(key), j = hash(b.id);
     const arch = HOMES.has(b.kind) ? 'home' : SHEDS.has(b.kind) ? 'shed' : 'campus', set = WALLS[arch];
-    const wc = new THREE.Color(set[Math.floor(hash(b.id + 'c') * set.length)]), hsl = {};
+    const wc = new THREE.Color(set[Math.floor(hash((rec.row || b.id) + 'c') * set.length)]), hsl = {};
     wc.getHSL(hsl);
-    const wall = new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + (j - 0.5) * 2 * palette.wallJitter).toArray();
+    const wall = new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + (rec.row ? (hash(rec.row) - 0.5) * 2 * palette.wallJitter + (j - 0.5) * 0.012 : (j - 0.5) * 2 * palette.wallJitter)).toArray();
     if (!b.roof && HOUSE.has(b.kind)) b.roof = 'gabled';
     const small = SMALL.has(b.kind);
     const styleFor = (h, lv, id) => {
       const fh = lv ? Math.min(5, Math.max(2.8, (h - 1.5) / lv)) : small ? 2.9 : 3.6;
-      const ww = small ? 1.0 : 1.2 + hash(id + 'w') * 0.8;
-      return [fh, ww, ww + (small ? 1.8 : 1.1 + hash(id + 'b') * 1.4), 0];
+      if (rec.row) return [2.75, 1.3, 2.15, 0, 0.5];
+      if (small) return [fh, 1.0, 2.8, 0, 0.5];
+      // three kinds of facade: strips of glass with slim posts, tall windows close together, or single windows in a wall
+      const kind = arch === 'home' ? 1 : hash(id + 'k'), w = hash(id + 'w'), gap = hash(id + 'b');
+      if (kind < 0.4) { const bay = 1.5 + w * 0.9; return [fh, bay - 0.24, bay, 0, 0.46 + gap * 0.12]; }
+      if (kind < 0.62) return [fh, 1.15 + w * 0.3, 1.75 + gap * 0.5, 0, 0.66 + gap * 0.08];
+      const ww = 1.2 + w * 0.8; return [fh, ww, ww + 1.1 + gap * 1.4, 0, 0.51 + gap * 0.05];
     };
     const parts = rec.parts || [];
     const cover = parts.reduce((s, p) => s + p.area, 0) / Math.max(1, Math.abs(area(rec.rings[0])));
     const replace = parts.length && cover > 0.85;
     if (!replace) {
       const foot = rec.mh ? base + rec.mh : rec.foot;
-      extrude(B, rec.rings, base, foot, rec.top, b.h, wall, styleFor(b.h - (rec.mh || 0), b.lv, b.id), b.roof, small, P, j, b.id);
-      if (rec.mh) cap(B, rec.rings, foot, wall.map(c => c * 0.7));
+      extrude(B, rec.rings, base, foot, rec.top, rec.h, wall, styleFor(b.h - (rec.mh || 0), b.lv, b.id), b.roof, small, P, j, b.id, rec);
+      if (rec.mh) cap(B, rec.rings, foot, wall.map(c => c * 0.7), -1);
     }
     for (const pt of parts) {
       const h = pt.h ?? b.h;
       if (!replace && !(h > b.h + 1 || pt.mh)) continue;
       const foot = pt.mh ? base + pt.mh : rec.foot, pw = pt.col ? new THREE.Color(pt.col).toArray() : wall;
       extrude(B, pt.rings, base, foot, base + h, h, pw, styleFor(h - (pt.mh || 0), null, pt.id), pt.roof, small, P, hash(pt.id), pt.id);
-      if (pt.mh) cap(B, pt.rings, foot, pw.map(c => c * 0.7));
+      if (pt.mh) cap(B, pt.rings, foot, pw.map(c => c * 0.7), -1);
     }
     if (P) passages(B, rec.rings, P, rec.foot, base, wall);
   }
@@ -254,7 +319,6 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
 // window types keyed on an extra attribute; keep it a single shared material.
 function buildingMaterial() {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
     vertexColors: true,
     uniforms: { ...U, uTrim: { value: new THREE.Color(palette.trim) }, uBase: { value: new THREE.Color(palette.base) }, uGlass: { value: new THREE.Color(palette.glass) } },
     vertexShader: /* glsl */`
@@ -264,11 +328,12 @@ function buildingMaterial() {
         vWorld = position; vN = normal; vCol = color; vFac = aFac; vStyle = aStyle;
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
-    fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec3 uTrim, uBase, uGlass, uSkyMid;
+    fragmentShader: /* glsl */`${LIGHT}uniform vec3 uSkyMid;
+${FOG}${GLASS}
+      uniform vec3 uTrim, uBase, uGlass;
       varying vec3 vWorld, vN, vCol; varying vec4 vFac, vStyle;
       void main() {
-        vec3 n = normalize(vN), col = vCol, emis = vec3(0.0);
+        vec3 n = normalize(vN), col = vCol, emis = vec3(0.0); float shine = 0.0;
         float u = vFac.x, v = vFac.y, top = vFac.z, kind = vFac.w;
         if (kind > 0.5) {
           float fw = max(fwidth(u), fwidth(v)) + 1e-4;
@@ -276,43 +341,69 @@ function buildingMaterial() {
           // the wall itself: grain, and brick courses on reddish walls, both only up close
           float gr = texture2D(uNoise, vec2(u, v) * 0.7).a, gr2 = texture2D(uNoise, vec2(u * 3.1, v * 3.1)).r;
           col *= 0.95 + 0.1 * gr * detail + 0.05 * (gr2 - 0.5) * detail;
-          float brick = smoothstep(0.08, 0.16, col.r - col.b);
+          float brick = smoothstep(0.15, 0.2, vCol.r - vCol.b);
           vec2 bp = vec2(u + mod(floor(v / 0.075), 2.0) * 0.105, v);
           vec2 bf = abs(fract(bp / vec2(0.21, 0.075)) - 0.5) * vec2(0.21, 0.075), bfw = fwidth(bp);
           float mortar = 1.0 - (1.0 - smoothstep(0.1 - bfw.x, 0.1, bf.x)) * (1.0 - smoothstep(0.0325 - bfw.y, 0.0325, bf.y));
           col = mix(col, col * 1.25 + 0.04, mortar * brick * (1.0 - smoothstep(0.02, 0.06, max(bfw.x, bfw.y))) * 0.6);
+          // rain streaks and patches on render and concrete
+          float streak = texture2D(uNoise, vec2(u * 0.06, v * 0.006)).a * 0.6 + texture2D(uNoise, vec2(u * 0.23, v * 0.014)).g * 0.4;
+          col *= 1.0 - 0.12 * smoothstep(0.5, 0.78, streak) * (1.0 - 0.6 * brick) - 0.06 * (texture2D(uNoise, vec2(u, v) * 0.03).r - 0.5);
           col = mix(col, uBase, 1.0 - smoothstep(0.55 - fw, 0.55 + fw, v)); // base course
           if (kind < 1.5) {
             col = mix(col, uTrim, smoothstep(top - 0.5 - fw, top - 0.5 + fw, v)); // cornice band
             float fh = vStyle.x, ww = vStyle.y, bay = vStyle.z, span = vStyle.w;
             float fl = floor(v / fh), fy = v - fl * fh;
             col *= 1.0 - 0.08 * detail * step(0.5, fl) * (1.0 - smoothstep(0.05, 0.05 + fw, abs(fy - 0.06))); // floor lines
-            float wh = fh * 0.52, cx = (fract(u / bay) - 0.5) * bay;
-            vec2 q = abs(vec2(cx, fy - fh * 0.3 - wh * 0.5)) - vec2(ww, wh) * 0.5;
-            float d = max(q.x, q.y), on = step(0.0, u) * step(u, span) * step(0.6, v) * step(v, top - 0.9);
-            float glass = (1.0 - smoothstep(-fw, fw, d)) * on, frame = (1.0 - smoothstep(-fw, fw, d - 0.1)) * on - glass;
-            float cell0 = floor(u / bay) * 7.0 + fl * 13.0 + floor(vCol.r * 997.0 + vCol.g * 331.0);
-            float wr = fract(sin(cell0 * 78.233) * 43758.5453);                        // one random number per window
-            // glass: sky reflected more on upper floors and at grazing angles, a little room darkness behind
-            float fres = pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.0);
-            vec3 g = mix(uGlass * (0.8 + 0.4 * wr), uSkyMid, clamp(0.18 + 0.45 * fres + 0.02 * fl, 0.0, 0.8));
-            g = mix(g, uTrim * 0.92, step(0.72, wr) * step(fh * 0.3 + wh * (0.55 + 0.3 * fract(wr * 7.0)), fy)); // blinds
-            float wx = cx + ww * 0.5, wy = fy - fh * 0.3;                                // window-local, from bottom left
-            float mull = (1.0 - smoothstep(0.03 - fw, 0.03 + fw, abs(cx))) * step(1.4, ww);
-            float reveal = (1.0 - smoothstep(0.0, 0.14, wh - wy)) + (1.0 - smoothstep(0.0, 0.1, wx)) * 0.6; // inset shadow
-            g = mix(g, uTrim, mull) * (1.0 - 0.35 * clamp(reveal, 0.0, 1.0));
-            vec2 sq = abs(vec2(cx, fy - fh * 0.3 + 0.05)) - vec2(ww * 0.5 + 0.08, 0.05);    // sill under each window
-            float sill = (1.0 - smoothstep(-fw, fw, max(sq.x, sq.y))) * on * (1.0 - glass);
-            vec3 near = mix(mix(mix(col, uTrim, frame), uTrim * 1.05, sill), g, glass);
-            vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8);  // the average a distant facade reads as
+            float share = kind - 0.55, home = step(abs(share - 0.5), 0.004), bayId = floor(u / bay), who = floor(vCol.r * 997.0 + vCol.g * 331.0);
+            float wr = hash11(bayId * 7.0 + fl * 13.0 + who);                          // one random number per window
+            float narrow = step(span, bay * 2.5), door = home * step(fl, 0.5) * mix(step(0.8, wr), step(bayId, 0.5), narrow); // a front door: the first bay of a narrow front
+            float wh = mix(fh * share, 2.15, door), y0 = mix(fh * (0.82 - share), 0.08, door), cx = (fract(u / bay) - 0.5) * bay; ww = mix(ww, 1.02, door);
+            vec2 q = abs(vec2(cx, fy - y0 - wh * 0.5)) - vec2(ww, wh) * 0.5;
+            float on = step(0.0, u) * step(u, span) * step(0.0, fl) * step(fl * fh + y0 + wh, top - 0.6); // whole windows only
+            float d = max(q.x, q.y);
+            float hole = (1.0 - smoothstep(-fw, fw, d)) * on;
+            vec3 far = mix(col, uGlass, on * ww * wh / (bay * fh) * 0.8), near = far;    // far: the average a distant facade reads as
+            // lit rooms: brightness and warmth differ from room to room
+            float r2 = hash11(wr * 91.0 + 5.0), lit = step(0.58, hash11(bayId + fl * 17.0 + who + floor(vCol.b * 131.0))) * (1.0 - door);
+            vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.88, 0.68), r2 * (1.0 - 0.6 * home)) * lit * (0.35 + 0.75 * r2);
+            if (detail > 0.001) {
+              // the pane sits 14 cm back in the wall, so the sides of the opening show at an angle
+              vec3 ray = normalize(vWorld - cameraPosition), tn = vec3(-n.z, 0.0, n.x);
+              vec3 dv = vec3(dot(ray, tn), ray.y, max(-dot(ray, n), 0.05));
+              vec2 at = vec2(cx, fy - y0) + dv.xy / max(dv.z, 0.2) * 0.14;
+              vec2 q2 = abs(at - vec2(0.0, wh * 0.5)) - vec2(ww, wh) * 0.5; float d2 = max(q2.x, q2.y);
+              float pane = 1.0 - smoothstep(-fw, fw, d2);
+              float bar = (1.0 - smoothstep(0.03 - fw, 0.03 + fw, abs(at.x))) * step(1.4, ww)              // a post in wide windows
+                + (1.0 - smoothstep(0.025 - fw, 0.025 + fw, abs(at.y - wh * 0.7))) * step(0.6, share);      // a transom in tall ones
+              float edge = clamp(1.0 - smoothstep(0.055 - fw, 0.055 + fw, -d2) + bar, 0.0, 1.0);
+              vec3 inside = room(vec2(at.x + bay * 0.5, at.y + y0), vec2(bay, fh), dv, wr * 57.0);
+              float blind = step(0.72, wr) * step(wh * (0.35 + 0.55 * fract(wr * 7.0)), at.y);
+              vec3 cloth = uTrim * (0.86 + 0.08 * step(0.5, fract(at.y / 0.09)));
+              vec3 g = mix(mix(uGlass * 0.55, inside * 0.42, 0.55), cloth, blind);
+              vec3 wood = mix(vec3(0.16, 0.2, 0.17), mix(vec3(0.34, 0.12, 0.1), vec3(0.14, 0.2, 0.32), step(0.5, r2)), step(0.33, fract(wr * 31.0)));
+              wood *= 1.0 - 0.25 * step(0.3, abs(at.x)) * step(0.2, at.y) - 0.2 * step(abs(at.y - 1.05), 0.03);
+              g = mix(g, wood, door * (1.0 - step(1.5, at.y) * step(at.y, 1.95) * step(abs(at.x), 0.3)));
+              vec3 frameCol = mix(uTrim, uTrim * 0.32, step(0.5, hash11(who + 2.0)) * (1.0 - home));
+              g = mix(g, frameCol, edge);
+              g *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.22, wh - at.y));                               // the lintel's shadow
+              vec3 reveal = col * (at.y > wh ? 0.5 : at.y < 0.0 ? 1.05 : 0.72);
+              g = mix(reveal, g, pane);
+              vec2 sq = abs(vec2(cx, fy - y0 + 0.045)) - vec2(ww * 0.5 + 0.07, 0.045);                     // sill under each window
+              float sill = (1.0 - smoothstep(-fw, fw, max(sq.x, sq.y))) * on * (1.0 - hole) * (1.0 - door);
+              float under = (1.0 - smoothstep(0.0, 0.16, -(fy - y0 + 0.09))) * step(fy - y0, -0.09) * step(abs(cx), ww * 0.5 + 0.07) * on * (1.0 - door);
+              near = mix(mix(col * (1.0 - 0.18 * under), uTrim * 1.05, sill), g, hole);
+              float clearPane = hole * pane * (1.0 - edge) * (1.0 - door);
+              shine = clearPane * detail * (0.1 + 0.62 * pow(1.0 - clamp(dv.z, 0.0, 1.0), 3.0)) * (1.0 - 0.6 * blind);
+              emis = lamp * mix(inside * 1.25, vec3(0.75), blind) * clearPane;
+            }
             col = mix(far, near, detail);
-            // at night some windows are lit: one random choice per window, keyed by bay, floor and building
-            float cell = floor(u / bay) + fl * 17.0 + floor(vCol.r * 997.0 + vCol.g * 331.0 + vCol.b * 131.0);
-            float lit = step(0.6, fract(sin(cell * 12.9898) * 43758.5453));
-            emis = vec3(1.0, 0.78, 0.48) * lit * mix(on * ww * wh / (bay * fh), glass, detail) * uNight * 1.3;
+            emis = mix(lamp * on * ww * wh / (bay * fh) * 0.8, emis, detail) * uNight * 1.25;
           }
         }
-        gl_FragColor = vec4(fog(lightAt(col, n, vWorld), vWorld) + emis, 1.0);
+        vec3 c = lightAt(col, n, vWorld) + emis;
+        if (shine > 0.001) c = mix(c, mirror(n, vWorld), shine);
+        gl_FragColor = vec4(fog(c, vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
   });

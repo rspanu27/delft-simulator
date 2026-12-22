@@ -76,7 +76,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, mi
   const r = rng(42), pts = [];
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
-  for (let i = 0; i < data.trees.length; i += 2) if (!inBuilding(data.trees[i], data.trees[i + 1]) && !ground.water(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], r() < 0.15 ? 1 : 0]);
+  for (let i = 0; i < data.trees.length; i += 2) if (!inBuilding(data.trees[i], data.trees[i + 1]) && !ground.water(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], r() < 0.04 ? 1 : 0]);
 
   // clustered scatter: jittered grid, kept where a low-frequency noise field is high (groves) and the ground is free
   const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
@@ -96,7 +96,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, mi
   }
 
   // one InstancedMesh per prototype per cell
-  const protos = prototypes(1), near = prototypes(2), distant = prototypes(0), material = solidMaterial({ tintAttr: true, glow: false, wind: 1 }), cells = new Map();
+  const protos = prototypes(1), near = prototypes(2), distant = prototypes(0), material = solidMaterial({ tintAttr: true, glow: false, wind: 1, leaf: true }), cells = new Map();
   const trunks = new Grid(8);
   for (const p of pts) {
     const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;

@@ -7,7 +7,7 @@
 //     so a 90 m glass tower costs a few triangles, not thousands. uv.x < -1000 means "no grid" (plain colour).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, LIGHT, FOG } from '../look.js';
+import { U, LIGHT, FOG, GLASS } from '../look.js';
 import { clipConvex, corridorQuad, passageInteriors } from '../geom.js';
 
 export const NOGRID = -9999;
@@ -58,14 +58,23 @@ export function offset(r, d) {
 }
 
 // walls of a ring between y0 and y1; uv = (metres along the ring, metres above gridY). grid = false: plain.
+// cell: [width, height] of a window cell: then only whole cells are drawn, centred on each wall, with at least `margin`
+// metres of plain wall at both ends; walls shorter than `blank` stay plain. Without it the grid runs edge to edge.
+// hole: the ring is a courtyard, its walls face inward. skip(a, b): leave this wall out.
 // passages: { list, base } (see geom.js): where a road runs through, that stretch of wall starts at the headroom.
-export function walls(ring, y0, y1, hex, { grid = true, gridY = y0, uOffset = 0, passages = null } = {}) {
-  if (ring.length > 2) ring = ccw(ring);
+export function walls(ring, y0, y1, hex, { grid = true, gridY = y0, uOffset = 0, passages = null, cell = null, margin = 0.4, blank = 0, hole = false, skip = null } = {}) {
+  if (ring.length > 2) ring = hole ? ccw(ring).reverse() : ccw(ring);
   const P = [], N = [], UV = [];
   let u = uOffset;
+  const put = (a, b, t0, t1, ya, yb, n, ua, ub, on) => {
+    if (t1 - t0 < 1e-5 || yb - ya < 1e-3) return;
+    const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], pa = at(t0), pb = at(t1), v0 = ya - gridY, v1 = yb - gridY;
+    const q = [[pa[0], ya, pa[1], ua, v0], [pb[0], ya, pb[1], ub, v0], [pb[0], yb, pb[1], ub, v1], [pa[0], yb, pa[1], ua, v1]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k][0], q[k][1], q[k][2]); N.push(...n); UV.push(on ? q[k][3] : NOGRID, on ? q[k][4] : NOGRID); }
+  };
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 0.05) continue;
+    if (L < 0.05 || skip?.(a, b)) continue;
     const n = outward(a, b);
     const cuts = [];
     for (const p of passages?.list || []) { const c = clipConvex(a[0], a[1], b[0], b[1], corridorQuad(p)); if (c && c[1] - c[0] > 1e-4) cuts.push([...c, passages.base + p.clear]); }
@@ -75,10 +84,14 @@ export function walls(ring, y0, y1, hex, { grid = true, gridY = y0, uOffset = 0,
     if (t < 1) pieces.push([t, 1, y0]);
     for (const [t0, t1, ys] of pieces) {
       if (ys >= y1 - 0.01 || t1 - t0 < 1e-4) continue;
-      const pa = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], pb = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-      const v0 = ys - gridY, v1 = y1 - gridY, ua = u + L * t0, ub = u + L * t1;
-      const q = [[pa[0], ys, pa[1], ua, v0], [pb[0], ys, pb[1], ub, v0], [pb[0], y1, pb[1], ub, v1], [pa[0], y1, pa[1], ua, v1]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k][0], q[k][1], q[k][2]); N.push(...n); UV.push(grid ? q[k][3] : NOGRID, grid ? q[k][4] : NOGRID); }
+      if (!grid || !cell) { put(a, b, t0, t1, ys, y1, n, u + L * t0, u + L * t1, grid); continue; }
+      const cols = L < blank ? 0 : Math.max(0, Math.floor((L - 2 * margin) / cell[0])), rows = Math.max(0, Math.floor((y1 - gridY - 0.35) / cell[1]));
+      const g0 = (L - cols * cell[0]) / 2 / L, g1 = 1 - g0, top = Math.max(ys, gridY + rows * cell[1]), low = Math.min(Math.max(ys, gridY), top), first = (i * 37 % 60) * cell[0];
+      const s0 = Math.max(t0, g0), s1 = Math.min(t1, g1);
+      if (!cols || s1 <= s0) { put(a, b, t0, t1, ys, y1, n, 0, 0, false); continue; }
+      put(a, b, t0, s0, ys, y1, n, 0, 0, false); put(a, b, s1, t1, ys, y1, n, 0, 0, false);
+      put(a, b, s0, s1, ys, low, n, 0, 0, false); put(a, b, s0, s1, top, y1, n, 0, 0, false);
+      put(a, b, s0, s1, low, top, n, first + (s0 - g0) * L, first + (s1 - g0) * L, true);
     }
     u += Math.ceil(L / 0.01) * 0.01;
   }
@@ -166,13 +179,15 @@ export function merge(parts) {
 }
 
 // The curtain-wall material. cell: [width, floor height] in metres; glass: [fraction of width, fraction of height];
-// frame/glass colours; optional per-cell tint variety (a few coloured panels, like the EEMCS tower).
-export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex = '#d8dadb', glassHex = '#46586a', variety = 0.0, varietyHex = '#7a5a8a', lit = 0.35, side = THREE.FrontSide, pi = false } = {}) {
+// bars: [columns, rows] of smaller panes in each window; infill: the lower part of the opening that is a solid panel;
+// deep: how far the pane sits back in the wall (metres); brick: draw brick courses on the wall. frame/glass colours; optional per-cell tint variety (a few coloured panels, like the EEMCS tower).
+export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex = '#d8dadb', glassHex = '#46586a', variety = 0.0, varietyHex = '#7a5a8a', lit = 0.35, side = THREE.FrontSide, pi = false, bars = [1, 1], infill = 0, infillHex = '#8f8d87', deep = glass[0] < 0.8 ? 0.16 : 0.05, brick = false } = {}) {
   return new THREE.ShaderMaterial({
     vertexColors: true, side,
     uniforms: { ...U, uCell: { value: new THREE.Vector2(...cell) }, uGlassF: { value: new THREE.Vector2(...glass) },
       uFrame: { value: new THREE.Color(frameHex) }, uGlass: { value: new THREE.Color(glassHex) }, uVar: { value: variety },
-      uVarCol: { value: new THREE.Color(varietyHex) }, uLit: { value: lit }, uPi: { value: pi ? 1 : 0 } },
+      uVarCol: { value: new THREE.Color(varietyHex) }, uLit: { value: lit }, uPi: { value: pi ? 1 : 0 },
+      uBars: { value: new THREE.Vector2(...bars) }, uInfill: { value: infill }, uInfillCol: { value: new THREE.Color(infillHex) }, uDeep: { value: deep }, uBrick: { value: brick ? 1 : 0 } },
     vertexShader: /* glsl */`
       attribute float aGlow;
       varying vec3 vCol, vN, vWorld; varying vec2 vUv; varying float vGlow;
@@ -182,8 +197,9 @@ export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex 
         vN = normalize(mat3(modelMatrix) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
-    fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec2 uCell, uGlassF; uniform vec3 uFrame, uGlass, uVarCol, uSkyMid; uniform float uVar, uLit, uPi;
+    fragmentShader: /* glsl */`${LIGHT}uniform vec3 uSkyMid;
+${FOG}${GLASS}
+      uniform vec2 uCell, uGlassF; uniform vec3 uFrame, uGlass, uVarCol; uniform float uVar, uLit, uPi, uInfill, uDeep, uBrick; uniform vec2 uBars; uniform vec3 uInfillCol;
       // a pi drawn in lit windows (EEMCS at night): columns from the start of the wall, floors from the ground
       float piMask(vec2 id) {
         float x = id.x, y = id.y;
@@ -197,29 +213,64 @@ export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex 
       float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-        vec3 col = vCol, emis = vec3(0.0);
+        vec3 col = vCol, emis = vec3(0.0); float shine = 0.0;
+        if (abs(n.y) < 0.5) { // the wall itself: patches, rain streaks, and bricks up close
+          vec2 p = vec2(dot(vWorld.xz, vec2(-n.z, n.x)), vWorld.y), pw = fwidth(p); float far0 = smoothstep(0.02, 0.06, max(pw.x, pw.y));
+          float streak = texture2D(uNoise, vec2(p.x * 0.06, p.y * 0.006)).a * 0.6 + texture2D(uNoise, vec2(p.x * 0.23, p.y * 0.014)).g * 0.4;
+          col *= 1.0 - 0.11 * smoothstep(0.5, 0.78, streak) + 0.1 * (texture2D(uNoise, p * 0.03).r - 0.5) + 0.07 * (texture2D(uNoise, p * 0.8).a - 0.5) * (1.0 - far0);
+          if (uBrick > 0.5) {
+            vec2 bp = vec2(p.x + mod(floor(p.y / 0.075), 2.0) * 0.105, p.y), id = floor(bp / vec2(0.21, 0.075));
+            vec2 bf = abs(fract(bp / vec2(0.21, 0.075)) - 0.5) * vec2(0.21, 0.075);
+            float mortar = 1.0 - (1.0 - smoothstep(0.1 - pw.x, 0.1, bf.x)) * (1.0 - smoothstep(0.0325 - pw.y, 0.0325, bf.y));
+            col *= 1.0 + (0.5 * h21(id) - 0.22) * (1.0 - far0);
+            col = mix(col, col * 1.5 + 0.03, mortar * (1.0 - far0) * 0.55);
+          }
+        }
         if (vUv.x > -1000.0) {
           vec2 c = vUv / uCell, id = floor(c), f = fract(c);
           float fw = max(fwidth(c.x), fwidth(c.y)) + 1e-4;
           float detail = 1.0 - smoothstep(0.08, 0.35, fw);
           vec2 g = (1.0 - uGlassF) * 0.5;
+          vec3 v = normalize(cameraPosition - vWorld); float facing = abs(dot(n, v));
+          vec3 tn = abs(n.y) < 0.9 ? normalize(cross(n, vec3(0.0, 1.0, 0.0))) : vec3(1.0, 0.0, 0.0), bn = cross(tn, n);
+          tn *= sign(dot(dFdx(vWorld), tn) * dFdx(vUv.x) + dot(dFdy(vWorld), tn) * dFdy(vUv.x) + 1e-9);     // the way u runs
+          vec2 slip = vec2(-dot(v, tn), -dot(v, bn)) / max(facing, 0.2);                                       // how the view shifts per metre of depth
           // signed distance (metres) to the pane: negative inside the glass; a thin frame ring around it
           float dx = max(g.x - f.x, f.x - (1.0 - g.x)) * uCell.x;
           float dy = max(g.y * 0.6 - f.y, f.y - (1.0 - g.y * 1.4)) * uCell.y;
           float d = max(dx, dy), fm = fw * max(uCell.x, uCell.y);
           float glass = 1.0 - smoothstep(-fm, fm, d);
           float frame = (1.0 - smoothstep(0.1 - fm, 0.1 + fm, d)) - glass;
+          // the pane as seen through the opening: it sits back, so the sides of the opening show at an angle
+          vec2 fp = f + slip * uDeep / uCell, lo = vec2(g.x, g.y * 0.6), hi = vec2(1.0 - g.x, 1.0 - g.y * 1.4), pq = (fp - lo) / (hi - lo);
+          vec2 pd = (0.5 - abs(pq - 0.5)) * (hi - lo) * uCell; float in2 = smoothstep(-fm, fm, min(pd.x, pd.y));
+          vec2 bq = abs(fract(pq * uBars - 0.5) - 0.5) / uBars * (hi - lo) * uCell;
+          float bar = max((1.0 - smoothstep(0.025 - fm, 0.025 + fm, bq.x)) * step(1.5, uBars.x), (1.0 - smoothstep(0.025 - fm, 0.025 + fm, bq.y)) * step(1.5, uBars.y));
+          float sash = clamp(1.0 - smoothstep(0.05 - fm, 0.05 + fm, min(pd.x, pd.y)) + bar, 0.0, 1.0) * step(0.1, uDeep);
+          float solid = step(pq.y, uInfill);
           float r = h21(id + floor(vWorld.y / 500.0));
           vec3 gc = mix(uGlass, uVarCol, step(1.0 - uVar, r)) * (0.9 + 0.2 * h21(id * 1.7));
-          vec3 v = normalize(cameraPosition - vWorld);
-          gc = mix(gc, uSkyMid * 0.8, 0.35 * pow(1.0 - abs(dot(n, v)), 2.0));
+          float many = max(1.0, floor(4.5 / uCell.x + 0.5)), group = floor(id.x / many);
+          float seed = h21(vec2(group, id.y) * 1.3 + 2.0); vec3 inside = vec3(0.6);
+          if (detail > 0.001 && abs(n.y) < 0.9) { // the room behind the pane, a few cells wide
+            inside = room(vec2(vUv.x - group * many * uCell.x, f.y * uCell.y), vec2(many * uCell.x, uCell.y), vec3(-dot(v, tn), -dot(v, bn), facing), seed * 57.0);
+            gc = mix(gc, inside * uGlass * 1.6, 0.4);
+          }
+          float clear = glass * in2 * (1.0 - sash) * (1.0 - solid);
+          shine = clear * detail * (0.12 + 0.62 * pow(1.0 - facing, 3.0));
+          float drop = 1.0 - smoothstep(0.0, 0.25, (1.0 - pq.y) * (hi.y - lo.y) * uCell.y);                      // the lintel's shadow
+          gc = mix(mix(gc, uInfillCol, solid), uFrame, sash) * (1.0 - 0.45 * drop * step(0.1, uDeep));
+          gc = mix(vCol * (pq.y > 1.0 ? 0.5 : 0.72), gc, in2);
           vec3 near = mix(mix(col, uFrame, frame), gc, glass);
           vec3 far = mix(col, gc, uGlassF.x * uGlassF.y);
           col = mix(far, near, detail);
-          float on = uPi > 0.5 ? max(piMask(id), step(0.97, h21(id * 3.1 + 7.0)) * 0.35) : step(1.0 - uLit, h21(id * 3.1 + 7.0));
-          emis = vec3(1.0, 0.8, 0.52) * on * mix(uGlassF.x * uGlassF.y, glass, detail) * uNight * 1.25;
+          float on = uPi > 0.5 ? max(piMask(id), step(0.97, h21(id * 3.1 + 7.0)) * 0.35) : step(1.0 - uLit, h21(vec2(group, id.y) * 3.1 + 7.0));
+          float level = uPi > 0.5 ? 1.0 : 0.45 + 0.65 * seed;                                       // rooms differ in brightness and warmth
+          emis = mix(vec3(1.0, 0.74, 0.44), vec3(1.0, 0.88, 0.68), uPi > 0.5 ? 0.4 : fract(seed * 7.0)) * on * level * mix(vec3(uGlassF.x * uGlassF.y) * 0.8, inside * 1.3 * clear, detail) * uNight * 1.25;
         }
-        vec3 o = fog(lightAt(col, n, vWorld), vWorld) + emis + vGlow * uNight * vec3(1.0, 0.8, 0.5);
+        vec3 o = lightAt(col, n, vWorld) + emis;
+        if (shine > 0.001) o = mix(o, mirror(n, vWorld), shine);
+        o = fog(o, vWorld) + vGlow * uNight * vec3(1.0, 0.8, 0.5);
         gl_FragColor = vec4(o, 1.0);
         #include <colorspace_fragment>
       }`,

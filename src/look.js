@@ -120,6 +120,31 @@ vec3 lampLight(vec3 albedo, vec3 n, vec3 wp) {
 vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) { return twoTone(albedo, n, sunShadow(wp, n)) + lampLight(albedo, n, wp); }`;
 
 // Fog to the horizon colour (distance + analytic height fog), slightly desaturating.
+// Windows. room(): what you see through a pane, a box of a room behind it (walls, ceiling with lamps, floor), traced
+// from the view ray so it shifts as you walk past. mirror(): the sky, and a dark line of trees, reflected in the glass.
+// Use after LIGHT and FOG.
+export const GLASS = /* glsl */`
+float hash11(float p) { return fract(sin(p * 12.9898) * 43758.5453); }
+// p: metres from the room's lower left corner; size: the room's width and height; d: the ray (along, up, inward)
+vec3 room(vec2 p, vec2 size, vec3 d, float seed) {
+  const float DEPTH = 4.5;
+  vec3 a = vec3(abs(d.x) < 1e-3 ? 1e-3 : d.x, abs(d.y) < 1e-3 ? 1e-3 : d.y, max(d.z, 0.08));
+  vec3 t = vec3((a.x > 0.0 ? size.x - p.x : -p.x) / a.x, (a.y > 0.0 ? size.y - p.y : -p.y) / a.y, DEPTH / a.z);
+  float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.0) + a * m;
+  float k = hash11(seed + 3.1);
+  vec3 wall = mix(vec3(0.66, 0.62, 0.55), mix(vec3(0.5, 0.56, 0.6), vec3(0.62, 0.45, 0.33), step(0.5, k)), 0.35 * hash11(seed + 9.7));
+  vec3 c = wall * (m == t.x ? 0.72 : 0.9);
+  if (m == t.z) c *= h.y < 1.1 ? 0.55 + 0.3 * step(0.4, fract(h.x * 0.6 + k)) : 1.0;     // desks and cupboards along the back
+  if (m == t.y) c = a.y > 0.0 ? vec3(0.72) + 1.1 * step(abs(fract(h.z / 2.2) - 0.5), 0.09) * step(abs(h.x / size.x - 0.5), 0.36) : vec3(0.24, 0.2, 0.17);
+  return c * (1.0 - 0.09 * h.z);
+}
+vec3 mirror(vec3 n, vec3 wp) {
+  vec3 r = reflect(normalize(wp - cameraPosition), n);
+  vec3 sky = mix(horizonColor(r), uSkyMid, smoothstep(0.02, 0.5, r.y));
+  float a = atan(r.x, r.z), line = 0.05 + 0.13 * texture2D(uNoise, vec2(a * 0.9, 0.37)).r;
+  return mix(sky * vec3(0.3, 0.36, 0.3), sky, smoothstep(line - 0.02, line + 0.03, r.y));
+}`;
+
 export const FOG = /* glsl */`
 uniform vec3 uHorizon, uHorizonSun, uGlowDir; uniform vec4 uFog, uBounds; uniform float uFogDesat;
 vec3 horizonColor(vec3 dir) {
@@ -148,7 +173,7 @@ export function solidMaterial(opts = {}) {
     uniforms: { ...U, uTintColor: { value: new THREE.Color(opts.tint ?? '#ffffff') }, uWind: { value: opts.wind ?? 0 } },
     vertexColors: true,
     side: opts.side ?? THREE.FrontSide,
-    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0 },
+    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0, CONCRETE: opts.concrete ? 1 : 0 },
     vertexShader: /* glsl */`
       varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
       uniform float uTime, uWind;
@@ -203,6 +228,25 @@ export function solidMaterial(opts = {}) {
           float m = texture2D(uNoise, vWorld.xz * 0.35 + vWorld.y * 0.2).g;
           alb *= 0.55 + 0.75 * l * (0.7 + 0.6 * m);
           alb = mix(alb, alb * vec3(1.08, 1.05, 0.8), smoothstep(0.55, 0.8, l));
+        }
+        #endif
+        #if CONCRETE
+        { // cast in place: rows of boards, the joints between lifts, stains, and rain streaks running down
+          vec3 tn = abs(n.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n)), bn = cross(n, tn);
+          vec2 p = vec2(dot(vWorld, tn), dot(vWorld, bn)), fw = fwidth(p);
+          float dist = length(vWorld - cameraPosition), near = 1.0 - smoothstep(18.0, 70.0, dist);
+          float row = floor(p.y / 0.16), len = floor(p.x / 3.2 + fract(row * 0.37) * 1.0);
+          float board = texture2D(uNoise, vec2(row * 0.137 + len * 0.31, row * 0.071)).a;
+          float seam = 1.0 - smoothstep(0.006, 0.006 + max(fw.y, 0.004), min(fract(p.y / 0.16), 1.0 - fract(p.y / 0.16)) * 0.16);
+          float lift = 1.0 - smoothstep(0.014, 0.014 + max(fw.y, 0.004), abs(fract(p.y / 1.12) - 0.5) * 1.12);
+          float stain = texture2D(uNoise, p * 0.021).r * 0.6 + texture2D(uNoise, p * 0.11 + 0.3).g * 0.4;
+          float streak = texture2D(uNoise, vec2(p.x * 0.055, p.y * 0.0035)).a * 0.6 + texture2D(uNoise, vec2(p.x * 0.21 + 0.5, p.y * 0.009)).g * 0.4;
+          float grain = texture2D(uNoise, p * 0.9).a;
+          alb *= 0.93 + 0.2 * (stain - 0.5) + 0.1 * (board - 0.5) * near + 0.09 * (grain - 0.5) * near;
+          alb *= 1.0 - 0.16 * smoothstep(0.5, 0.78, streak) * (1.0 - abs(n.y) * 0.6);
+          alb *= 1.0 - 0.13 * seam * near * (1.0 - smoothstep(0.03, 0.09, fw.y)) - 0.11 * lift * (1.0 - smoothstep(0.05, 0.25, fw.y)) * (1.0 - step(0.98, n.y)) * (n.y < -0.1 ? 0.5 : 1.0);
+          alb *= 1.0 - 0.3 * max(-n.y, 0.0);                                                   // undersides see little sky
+          alb = mix(alb, alb * vec3(1.05, 1.0, 0.9), smoothstep(0.55, 0.8, stain) * 0.5);
         }
         #endif
         vec3 c = lightAt(alb, n, vWorld);
