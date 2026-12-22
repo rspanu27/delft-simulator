@@ -233,7 +233,7 @@ export default function library({ building, solidMat }) {
       // a wall stays a wall) and into the corner by the doors: no slot or pit to drop into
       stepH = (x, z) => {
         const d = dOf(x, z); if (d > dFront || d < -1 || inside([ring], x, z)) return null;
-        if (d <= dLand) return cutAt(x, z) || d < 0.5 ? y0 + top : null;       // the whole landing, wall to wall
+        if (d <= dLand) return cutAt(x, z) || Math.hypot(x - A[0], z - A[1]) < 1.6 ? y0 + top : null; // the whole landing, wall to wall, and the corner itself (never further: d alone is an endless strip)
         const e = extent(d); if (!e) return null;
         const w = (x - (A[0] - ux * d)) * vx + (z - (A[1] - uz * d)) * vz; if (w < e[0] || w > e[1]) return null;
         return y0 + Math.min(NS, Math.floor((dFront - d) / TREAD) + 1) * RISE;

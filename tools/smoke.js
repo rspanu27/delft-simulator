@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, roof, aula, edge, clear, bench. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'roof', 'aula', 'edge', 'clear', 'bench'];
+// Parts: counts, steps, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -67,6 +67,25 @@ export async function smoke(part) {
         for (const k of T.trees.trunks.at(x, z)) if (!got.has(k) && Math.hypot(k[0] - x, k[1] - z) < 0.12 + k[2]) got.set(k, ['tree', p.k, 0, 0, Math.round(x), Math.round(z), p.id]);
       } } }
     info.km = Math.round(m / 100) / 10; info.found = got.size; info.list = [...got.values()].slice(0, 30); check(!got.size, `${got.size} things stand on roads or paths`);
+  }
+  // no invisible walls: raised ground only at its own building, and every path can be walked. paths:<k>/<n> does one share
+  if (part === 'walls') {
+    const E = T.edge.poly, xs = E.map(p => p[0]), zs = E.map(p => p[1]), boxes = Object.values(T.landmarks.byKey).map(l => l.rec.box), got = [];
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.9) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.9) {
+      if (!T.landmarks.surfaces.some(f => { const h = f(x, z); return h !== null && h > T.heightAt(x, z) + 0.3; })) continue;
+      if (!boxes.some(b => x > b[0] - 7 && x < b[2] + 7 && z > b[1] - 7 && z < b[3] + 7)) got.push([Math.round(x), Math.round(z)]);
+    }
+    info.found = got.length; info.list = got.slice(0, 10); check(!got.length, `raised ground away from any building in ${got.length} places`);
+  }
+  if (part.startsWith('paths:')) {
+    const [k, n] = part.slice(6).split('/').map(Number), got = []; let tried = 0; T.setState('play');
+    T.data.paths.forEach((p, i) => { if (i % n !== k) return; const q = p.p;
+      for (let j = 2; j < q.length; j += 2) { const ax = q[j - 2], az = q[j - 1], L = Math.hypot(q[j] - ax, q[j + 1] - az); if (L < 4) continue; const ux = (q[j] - ax) / L, uz = (q[j + 1] - az) / L;
+        for (let t = 1; t < L - 2.5; t += 7) { const x = ax + ux * t, z = az + uz * t, ok = d => T.isFree(x + ux * d, z + uz * d) && T.edge.inside(x + ux * d, z + uz * d); if (![-1, 0, 1, 2, 3].every(ok)) continue;
+          P.pos.set(x, Math.max(T.heightAt(x, z), ...T.landmarks.surfaces.map(f => f(x, z) ?? 0)), z); st.mode = 'walk'; st.vx = st.vz = st.vy = 0; st.yaw = st.camYaw = Math.atan2(-ux, -uz);
+          dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); for (let u = 0; u < 20; u++) P.update(0.05); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+          tried++; const m = Math.hypot(P.pos.x - x, P.pos.z - z); if (m < 0.8) got.push([Math.round(x), Math.round(z), p.k, p.id, +m.toFixed(1)]); } } });
+    info.tried = tried; info.found = got.length; info.list = got.slice(0, 25); check(!got.length, `${got.length} of ${tried} spots on paths cannot be walked`);
   }
   if (part === 'bench') { place(4, -14); info.bench = await T.bench(30); }
   // sweep:<key>: walk into a landmark from four sides and back out. Fails on any frame below the ground (fell
