@@ -5,8 +5,9 @@
 // railings on every ledge; the big "23" by the entrance.
 // Footprint: OSM w253721837; heights from its building parts (wings 10 m, north block 24 m, slab 26.7 m).
 import * as THREE from 'three';
-import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts } from './kit.js';
+import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts, stick } from './kit.js';
 import { inside } from '../geom.js';
+import { edgeOf, placer, flag, totem, lit, planter } from './detail.js';
 
 const SPANDREL = '#7c6f63';
 const U = [0.396, 0.918], V = [0.918, -0.396];
@@ -92,10 +93,38 @@ export default function citg({ building, solidMat }) {
   const [ex, ez] = at(10, 71.6), yaw = Math.atan2(-V[0], -V[1]);
   S.push(std(new THREE.BoxGeometry(2.4, 3.4, 0.3).rotateY(yaw).translate(ex, y0 + 4.5, ez), '#2a2730'));
   for (const [dx, w, h, y] of [[-0.55, 0.7, 0.18, 1.2], [0.55, 0.7, 0.18, 1.2]]) S.push(std(new THREE.BoxGeometry(w, h, 0.1).rotateY(yaw).translate(ex + Math.cos(yaw) * dx - V[0] * 0.2, y0 + 3.3 + y, ez - Math.sin(yaw) * dx - V[1] * 0.2), '#e94c8a'));
-  const glassMat = gridMaterial({ cell: [1.5, 3.6], glass: [0.96, 0.42], frameHex: '#d6d3cc', glassHex: '#37434c', lit: 0.4 });
+  // the way in, between the two lecture-hall blocks (photos): the faculty's name on the slab, a wall of coloured glass, the
+  // column with the building's number, flags, two-storey bike racks under the overhang, lamps everywhere
+  const M = [], more = [], lot = (id, x, z, r, h) => more.push({ id, rings: [ccw([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]])], base: y0, top: y0 + h, h });
+  {
+    const w = edgeOf(at(82, 72.2), at(44, 72.2)), flip = w.n[0] > 0 ? edgeOf(at(44, 72.2), at(82, 72.2)) : w, put = placer(S, flip, y0), L = flip.L;
+    M.push(lit('Civil Engineering', 1.05, flip, L / 2, 1.14, y0 + 11.15, { color: '#f2f0ea', weight: 700, glow: 0.9 }), lit('and Geosciences', 1.05, flip, L / 2, 1.14, y0 + 7.55, { color: '#f2f0ea', weight: 700, glow: 0.9 }));
+    const low = ring.map((a, i) => edgeOf(a, ring[(i + 1) % ring.length])).filter(e => e.L > 8 && e.n[0] > -1.1 && e.n[0] < -0.7).reduce((m, e) => { const [x, z] = at(63, 71), [px, pz] = e.at(Math.min(e.L, Math.max(0, (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1]))), d = Math.hypot(px - x, pz - z); return !m || d < m.d ? { d, e } : m; }, null).e, pl = placer(S, low, y0), s0 = Math.max(0, Math.min(...[at(47, 72), at(80, 72)].map(([x, z]) => (x - low.a[0]) * low.u[0] + (z - low.a[1]) * low.u[1]))), s1 = Math.min(low.L, s0 + 33);
+    const free = s => !(building.passages || []).some(p => { const [x, z] = low.at(s, 0), l = Math.hypot(p.bx - p.ax, p.bz - p.az); return Math.abs((x - p.ax) * (p.bz - p.az) - (z - p.az) * (p.bx - p.ax)) / l < p.hw + 1.2; });
+    const hues = ['#c8302f', '#2e8f55', '#2e6fc4', '#e2a82c', '#7a3f8f', '#2aa7b8']; for (let s = s0 + 1, k = 0; s < s1 - 1; s += 1.15, k++) if (free(s)) { pl(s, 0.16, 1.75, 1.05, 3.1, 0.06, hues[(k * 5 + (k >> 2)) % 6], 0.35); pl(s + 0.57, 0.18, 1.75, 0.06, 3.2, 0.1, '#23282b'); }
+    for (let s = 2; s < L; s += 4.2) { put(s, 1.3, 6.68, 0.55, 0.05, 0.55, '#fff0cf', 1); }
+  }
+  for (const id of ['w775001004', 'w775001005']) { // on the lecture blocks: a strip of windows with blinds round the end that faces the entrance, a rust panel, lamps, a duct
+    const pt = (building.parts || []).find(q => q.id === id); if (!pt) continue; const F = frame(offset(ccw(pt.rings[0].map(q => [...q])), 0.3)), south = F.world(F.L / 2, 0)[1] > F.world(-F.L / 2, 0)[1] ? 1 : -1, wst = F.world(0, F.W / 2)[0] < F.world(0, -F.W / 2)[0] ? 1 : -1, end = id === 'w775001005' ? south : -south;
+    const c = [[end, -1], [end, 1]].map(([s, t]) => F.world(s * F.L / 2, t * F.W / 2)); let e = edgeOf(...c); const [mx, mz] = F.world(0, 0), [ex2, ez2] = e.at(e.L / 2, 1); if (Math.hypot(ex2 - mx, ez2 - mz) < Math.hypot(e.at(e.L / 2)[0] - mx, e.at(e.L / 2)[1] - mz)) e = edgeOf(c[1], c[0]);
+    const put = placer(S, e, y0); put(e.L / 2, 0.06, 6.3, e.L - 0.2, 2.5, 0.12, '#2a2f33'); for (let s = 0.2, k = 0; s < e.L - 1.2; s += 1.55, k++) for (const y of [5.75, 6.95]) put(s + 0.78, 0.13, y, 1.42, 1.08, 0.04, (k + (y > 6 ? 1 : 0)) % 3 ? '#e4ece8' : '#9fb6bb', 0.7); for (let s = 0.35; s < e.L; s += 0.62) { put(s, 0.09, 9.0, 0.16, 2.2, 0.16, '#9c927f'); put(s, 0.09, 4.0, 0.16, 1.6, 0.16, '#9c927f'); } put(e.L / 2, 0.05, 1.6, e.L * 0.9, 3.1, 0.1, '#2a2826');
+    const wa = F.world(-F.L / 2, wst * F.W / 2), wb = F.world(F.L / 2, wst * F.W / 2); let q = edgeOf(wa, wb); if (q.n[0] > 0) q = edgeOf(wb, wa); const pw = placer(S, q, y0), m = q.L / 2; pw(m, 0.1, 4.4, 6.2, 6.4, 0.16, '#7c4430'); for (let k = 1; k < 4; k++) pw(m - 3.1 + k * 1.55, 0.19, 4.4, 0.03, 6.4, 0.02, '#5f3323'); pw(m + 8.5, 0.35, 7.6, 1.7, 1.3, 0.7, '#6d6a65'); for (let k = -2; k <= 2; k++) pw(m + 8.5 + k * 0.32, 0.72, 7.6, 0.05, 1.1, 0.04, '#3b3a38');
+    for (let s = 3; s < q.L; s += 5.4) { pw(s, 0.28, 8.35, 0.34, 0.34, 0.5, '#8b8272'); pw(s, 0.55, 8.35, 0.2, 0.2, 0.05, '#ffe9bf', 1); }
+  }
+  { // out on the forecourt
+    const p = (x, z) => [x, z], yaw = Math.atan2(-U[0], -U[1]) + Math.PI / 2; const [tx, tz] = p(74.8, 19.8); totem(S, M, tx, tz, y0, Math.atan2(-V[0], -V[1]), 23, ['TU Delft', 'Civil Engineering', 'and', 'Geosciences']); lot('ceg-totem', tx, tz, 0.35, 3.5);
+    for (const [k, x, z, c, t] of [[0, 75.2, 24.4, '#f3f3f0', ''], [1, 76.6, 27.6, '#5f9fdc', 'Civil Engineering'], [2, 80.4, 36.4, '#5f9fdc', 'Geosciences']]) { flag(S, M, x, z, y0, 8.2, c, t, yaw - 0.6); lot(`ceg-flag-${k}`, x, z, 0.12, 8); }
+    // two-storey racks: steel frames with a row of wheels up and down
+    const e = edgeOf(at(80, 69.4), at(70, 69.4)), f = e.n[0] > 0 ? edgeOf(e.b, e.a) : e, put = placer(S, f, y0); for (let s = 0; s <= f.L; s += 2.5) for (const t of [0, 1.7]) put(s, t, 1.15, 0.07, 2.3, 0.07, '#8f979b'); for (const [y, t] of [[1.25, 0.85], [2.3, 0.05]]) put(f.L / 2, t, y, f.L, 0.06, y < 2 ? 1.7 : 0.07, '#a4abaf');
+    for (let s = 0.35, k = 0; s < f.L; s += 0.5, k++) for (const y of [0, 1.3]) { if ((k * 7 + y * 10) % 5 > 3.4) continue; const col = ['#20242a', '#b5322c', '#2e5fa3', '#d9d6cd', '#3a6f45'][(k * 3 + (y ? 2 : 0)) % 5]; for (const t of [0.42, 1.38]) { const [x, z] = f.at(s, t); S.push(std(new THREE.TorusGeometry(0.31, 0.022, 4, 14).rotateY(f.yaw + Math.PI / 2).translate(x, y0 + y + 0.36, z), '#1b1d20')); } const g = (t, yy) => { const [x, z] = f.at(s, t); return [x, y0 + y + yy, z]; }; for (const [A, B] of [[g(0.42, 0.36), g(0.85, 0.36)], [g(0.85, 0.36), g(1.2, 0.78)], [g(0.72, 0.78), g(1.2, 0.78)], [g(0.72, 0.85), g(0.85, 0.36)], [g(1.17, 0.95), g(1.38, 0.36)]]) S.push(stick(A, B, 0.035, 0.035, col)); }
+    more.push({ id: 'ceg-racks', rings: [ccw([f.at(0, 0), f.at(f.L, 0), f.at(f.L, 1.8), f.at(0, 1.8)])], base: y0, top: y0 + 2.4, h: 2.4 });
+    const h = edgeOf(at(57, 65.4), at(50, 65.4)), hh = h.n[0] > 0 ? edgeOf(h.b, h.a) : h; planter(S, hh, hh.L / 2, 0, y0, hh.L * 0.9, { hex: '#8f897c', h: 0.45, d: 0.9 }); more.push({ id: 'ceg-hedge', rings: [ccw([hh.at(0.3, -0.5), hh.at(hh.L - 0.3, -0.5), hh.at(hh.L - 0.3, 0.5), hh.at(0.3, 0.5)])], base: y0, top: y0 + 0.9, h: 0.9 });
+  }
+  for (const p of building.passages || []) { const L = Math.hypot(p.bx - p.ax, p.bz - p.az); for (let t = 2; t < L; t += 5) { const x = p.ax + (p.bx - p.ax) * t / L, z = p.az + (p.bz - p.az) * t / L; if (inside([ring], x, z)) S.push(std(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 14).translate(x, y0 + p.clear - 0.06, z), '#fff0cf', 1)); } }
+  const glassMat = gridMaterial({ cell: [1.5, 3.6], glass: [0.96, 0.42], frameHex: '#d6d3cc', glassHex: '#37434c', lit: 0.55 });
   const cubeMat = gridMaterial({ cell: [1.35, 3.85], glass: [0.95, 0.9], frameHex: '#cdd8de', glassHex: '#4a6a86', variety: 0.35, varietyHex: '#8fa9ba', lit: 0.45 });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(CUBE), cubeMat));
-  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
-  return { object: group };
+  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), ...M);
+  return { object: group, solids: more };
 }

@@ -55,7 +55,11 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Traffic** (`src/traffic.js`, `src/vehicles.js`): the real bus lines, on and around campus, and cars on the public
   roads around it. No cars drive on campus. Vehicles keep right, wait at red lights, give way, and stop for people and
   trams; parked cars fill about a quarter of the bays. `tools/traffic.js` runs the traffic and reports collisions and jams.
-- **Trees** (`src/trees.js`, `src/foliage.js`): eight species with bark and leaf sprays drawn at start-up.
+- **Trees** (`src/trees.js`, `src/foliage.js`): eight species with bark and leaf sprays drawn at start-up; in the woods
+  every tree keeps some room around it.
+- **Water** stops you at any height, also in a jump; `tools/swim.js` runs and jumps at it from banks all over campus.
+- **Shop fronts and rooms** (`src/landmarks/detail.js`): interiors you can look into, terraces, flags and signs; used by
+  3mE, Pulse, Industrial Design, Civil Engineering and SW2 (`sw2.js`: SPAR university, Food Station, The Hangout, Café Labs).
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.

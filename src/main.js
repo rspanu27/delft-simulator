@@ -39,7 +39,7 @@ import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
+import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -94,9 +94,9 @@ async function main() {
   for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
   // the grounds of X (sports/courts.js draws the courts themselves)
   for (const a of data.areas) if (GROUNDS.has(a.id)) { a.k = 'court'; if (['w149267263', 'w28326876', 'w28326877', 'w149267264'].includes(a.id)) a.tone = '#6fae58'; if (a.id === 'w737860416') a.tone = '#dcc694'; }
+  data.areas.push({ k: 'paving', id: 'ide-square', rings: IDE_SQUARE }); data.trees.push(-237, -285);
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
   data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
-  data.trees.push(...X_TREES.flatMap(q => inX(...q)));
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
   const streetMap = await streetFile || { xy: [], edges: [], lines: [], zebra: [], signals: [], yield: [], stops: [], lamps: [], bins: [], post: [], cabinets: [], glass: [] };
@@ -160,7 +160,7 @@ async function main() {
   bar(0.68, 'Planting trees and parking bikes'); await tick();
   const plan = planEdge({ edge, ground, isFree, roads, trackDist }), fence = buildEdge({ edge, runs: plan.runs, heightAt, crowd, ground }); scene.add(fence.group);
   data.trees.push(...plan.trees); const eaves = landmarks.byKey.library?.res.spots?.overhang; // no tree grows through the Library's roof slab
-  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 24 : 62, midLod: MOBILE ? 60 : 170, coarse: MOBILE, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
+  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 24 : 62, midLod: MOBILE ? 60 : 170, coarse: MOBILE, space: 5.1, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
   const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist, view: (x, z) => signs.some(({ photo: p }) => { const dx = p.cx - p.x, dz = p.cz - p.z, L = Math.hypot(dx, dz), t = ((x - p.x) * dx + (z - p.z) * dz) / L, o = Math.abs(-(x - p.x) * dz + (z - p.z) * dx) / L; return t > -1 && t < L + 2 && o < Math.max(1.5, t * 0.8 + 1); }) });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors

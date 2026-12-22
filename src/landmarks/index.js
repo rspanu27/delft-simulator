@@ -19,6 +19,7 @@ import pulse from './pulse.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
 import { fellowship, hangar, simona, speedlab, catalysis, physicsSouth, reactor, proton, garage } from './south.js';
+import sw2low from './sw2.js';
 import { tpm, mining, greenhouses, roundTower, pleated, darkBlock, gridTower, flux, nanolab, bouwcampus, ridge } from './campus.js';
 
 export const LANDMARKS = {
@@ -55,6 +56,7 @@ export const LANDMARKS = {
   w238333092: { key: 'balpol3', build: pleated },
   w1239342451: { key: 'balpol4', build: darkBlock },
   w455235679: { key: 'sw2', build: gridTower },
+  w478272029: { key: 'sw2', build: sw2low, part: true },
   w1147063317: { key: 'flux', build: flux },
   w124259673: { key: 'nanolab', build: nanolab },
   w253722355: { key: 'bouwcampus', build: bouwcampus },

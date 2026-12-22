@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { std, walls, cap, band, merge, ccw, offset, stick, skirt, clearGlass, gridMaterial } from './kit.js';
 import { inside, closest } from '../geom.js';
+import { spar } from './sw2.js';
 import { label } from '../label.js';
 
 const ROOF = '#66696b', ring0 = b => ccw(b.rings[0].map(p => [...p])), one = (a, b, y0, y1, hex, o = {}) => walls([a, b], y0, y1, hex, { ...o, skip: p => p === b });
@@ -123,9 +124,11 @@ export function darkBlock({ building, solidMat }) { // Balthasar van der Polweg 
 
 export function gridTower({ building, solidMat }) { // SW2
   const y = building.base, r = ring0(building), S = [], W = [], D = [], F = 2.78, B = 4.2, H = B + F * 21 + 0.6, WHITE = '#efeeea';
-  D.push(walls(offset(r, -0.7), y, y + B, '#24282b', { gridY: y })); S.push(cap([r], y + B, WHITE, true), cap([offset(r, -1)], y + H - 1.2, ROOF), walls(offset(r, -0.45), y + H - 1.2, y + H + 1.6, WHITE, { grid: false, hole: true }), cap([r, offset(r, -0.45)], y + H + 1.6, WHITE)); W.push(walls(r, y + B, y + H + 1.6, WHITE, { gridY: y + B, cell: [F, F], margin: 0.05, blank: 2.2 }));
-  along(offset(r, -0.3), 5.5, (x, z, e) => box(S, x, y + B / 2, z, 0.7, B, 0.6, e.yaw, WHITE)); { const c = r.reduce((m, p) => [m[0] + p[0] / r.length, m[1] + p[1] / r.length], [0, 0]), e = edges(r).reduce((m, q) => (q.L > m.L ? q : m)); box(S, c[0], y + H, c[1], 12, 2.4, 7, e.yaw, '#8b8f92'); }
-  const e = near(r, 176, -132); return { object: done(S, solidMat, [W, gridMaterial({ cell: [F, F], glass: [0.7, 0.72], frameHex: '#33383c', glassHex: '#56656f', variety: 0.17, varietyHex: '#15181b', bars: [2, 1], lit: 0.45, deep: 0.28 })], [D, gridMaterial({ cell: [1.9, B], glass: [0.94, 0.94], frameHex: '#1f2225', glassHex: '#4d616c', lit: 0.8, deep: 0.05 })], sign('SW2', 1.5, e, e.L / 2, 0.06, y + B + 0.02, { color: '#1f2326' })) };
+  const G = [], M = [], solids = [], inn = offset(r, -0.7), sq = near(inn, 176.6, -132), sa = sq.L / 2 - 7, sb = sq.L / 2 + 7; // the side on the square: the SPAR between the columns
+  for (const q of edges(inn)) if (q.a !== sq.a) D.push(one(q.a, q.b, y, y + B, '#24282b', { gridY: y })); D.push(one(sq.a, sq.at(sa), y, y + B, '#24282b', { gridY: y }), one(sq.at(sb), sq.b, y, y + B, '#24282b', { gridY: y })); spar(S, G, M, solids, sq, sa, sb, y);
+  S.push(cap([r], y + B, WHITE, true), cap([offset(r, -1)], y + H - 1.2, ROOF), walls(offset(r, -0.45), y + H - 1.2, y + H + 1.6, WHITE, { grid: false, hole: true }), cap([r, offset(r, -0.45)], y + H + 1.6, WHITE)); W.push(walls(r, y + B, y + H + 1.6, WHITE, { gridY: y + B, cell: [F, F], margin: 0.05, blank: 2.2 }));
+  along(offset(r, -0.3), 5.5, (x, z, e) => { const s = (x - sq.a[0]) * sq.u[0] + (z - sq.a[1]) * sq.u[1]; if (e.n[0] * sq.n[0] + e.n[1] * sq.n[1] < 0.9 || s < sa - 0.2 || s > sb + 0.2) box(S, x, y + B / 2, z, 0.7, B, 0.6, e.yaw, WHITE); }); { const c = r.reduce((m, p) => [m[0] + p[0] / r.length, m[1] + p[1] / r.length], [0, 0]), e = edges(r).reduce((m, q) => (q.L > m.L ? q : m)); box(S, c[0], y + H, c[1], 12, 2.4, 7, e.yaw, '#8b8f92'); }
+  return { object: done(S, solidMat, [W, gridMaterial({ cell: [F, F], glass: [0.7, 0.72], frameHex: '#33383c', glassHex: '#56656f', variety: 0.17, varietyHex: '#15181b', bars: [2, 1], lit: 0.45, deep: 0.28 })], [D, gridMaterial({ cell: [1.9, B], glass: [0.94, 0.94], frameHex: '#1f2225', glassHex: '#4d616c', lit: 0.8, deep: 0.05 })], clearGlass(null, 0, 0, { list: G }), ...M, sign('SW2', 0.72, sq, sq.L - 1.25, 0.08, y + 2.7, { color: '#ffffff', glow: 0.8 })), solids };
 }
 
 export function flux({ building, solidMat }) {

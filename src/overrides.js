@@ -28,10 +28,12 @@ export const TERRACES = { 368935907: 'a' };
 export const BRIDGE_EDGE = { 368935907: 'kerb', 368935905: 'kerb', 868894157: 'parapet' };
 
 // Around X (from the architects' photographs of the building and the mapped paths): the paved terrace of Café X and the
-// pavement at the back door, the plane trees on the forecourt, and the corridor through the building as a route for
+// pavement at the back door, and the corridor through the building as a route for
 // people on foot. Points are in X's own frame (landmarks/x.js: w into the building, v along its front).
 export const X_PAVING = [[[-1.6, 26], [-1.6, 96], [0.6, 96], [0.6, 26]], [[39.9, 58.2], [39.9, 79], [65.4, 79], [65.4, 33.4], [59.5, 33.4], [59.5, 55.4], [56.3, 58.2]], [[50, 80], [50, 91.5], [62, 91.5], [62, 80]]];
-export const X_TREES = [[-11.6, 43.2], [-11.6, 36.2], [-18.8, 40], [-18.4, 31.9]];
+// the square between Industrial Design and Pulse (photos): cobbles all the way, round the grass mound that is on the map
+export const IDE_SQUARE = [[-198, -285, -200, -289.6, -207.7, -310, -214.5, -316.6, -243.5, -310.8, -256.5, -305.3, -263.7, -309.5, -283, -301, -276, -281, -267, -258, -242.6, -268.7, -231.5, -243, -224, -267, -226, -272],
+  [-223.1, -300.7, -220.1, -298.1, -219.8, -294.4, -222.3, -289.8, -231.1, -279.4, -240.1, -279.9, -242.6, -283.1, -242.1, -288.2, -227.7, -300.3]];
 export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
 // buildings whose height the map does not know: the tennis hall beside the clay courts, the small sheds
 export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2,

@@ -66,7 +66,7 @@ export function createPlayer({ camera, dom, world, look }) {
     if (world.crowd) {
       const x = pos.x, z = pos.z; if (ghost.size) { const t = world.crowd.touching(pos.x, pos.z, r, pos.y); for (const c of ghost) if (!t.has(c)) ghost.delete(c); }
       if (world.crowd.pushOut(pos, r, body, ghost) && st.mode === 'bike') st.bikeV *= 0.8;
-      if (world.water(pos.x, pos.z) && pos.y < 0.6 && !world.water(x, z)) { pos.x = x; pos.z = z; }
+      if (world.water(pos.x, pos.z) && !world.water(x, z) && groundAt(pos.x, pos.z, pos.y) < 0.6) { pos.x = x; pos.z = z; }
     }
     for (const b of near(pos.x, pos.z, r)) {
       if (b.walkable || pos.y > b.top - 0.2 || pos.y + 1.8 < (b.minY ?? b.base)) continue;
@@ -231,7 +231,8 @@ export function createPlayer({ camera, dom, world, look }) {
   }
 
   function tryMove(dx, dz, r) {
-    const water = (x, z) => world.water(x, z) && pos.y < 0.6;
+    // open water stops you at any height, also in the middle of a jump: only something to stand on there lets you pass
+    const wet = !!world.water(pos.x, pos.z), water = (x, z) => !wet && world.water(x, z) && groundAt(x, z, pos.y) < 0.6;
     const ok = (x, z) => !water(x, z) && !blockedSurface(x, z, pos.y);
     if (ok(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; return; }
     if (ok(pos.x + dx, pos.z)) { pos.x += dx; if (st.mode === 'bike') st.bikeV *= 0.85; return; }

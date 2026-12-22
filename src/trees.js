@@ -17,7 +17,7 @@ import { toPts, inside, rng, Grid, passageAt } from './geom.js';
 const CELL = 250, FAR = 1600;
 const hashXZ = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-export function buildTrees(data, heightAt, buildings, ground, { nearLod = 60, midLod = 170, step = 6, cell = CELL, coarse = false, clear = () => true } = {}) { // clear(x, z): no road or path there; nearLod 0: no finer set, midLod 0: plain masses everywhere
+export function buildTrees(data, heightAt, buildings, ground, { nearLod = 60, midLod = 170, step = 6, cell = CELL, coarse = false, space = 0, clear = () => true } = {}) { // clear(x, z): no road or path there; nearLod 0: no finer set, midLod 0: plain masses everywhere; space: metres of room around each tree in a wood
   const r = rng(42), pts = [];
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
@@ -28,13 +28,17 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 60, mi
   // clustered scatter: jittered grid, kept where a low-frequency noise field is high (groves) and the ground is free
   const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
   const grove = (x, z) => (Math.sin(x / 37 + ph[0]) + Math.sin(z / 29 + ph[1]) + Math.sin((x + z) / 53 + ph[2])) / 3;
+  // room to grow: in a wood no tree stands closer than about `space` to the next, tighter in the heart of a grove and wider
+  // at its edge, so the crowns touch here and there but you can see (and walk) between the trunks
+  const planted = new Grid(12); if (space) for (const p of pts) planted.add(p, p[0], p[1], p[0], p[1]);
+  const crowded = (x, z) => { const d = space * (1.2 - 0.35 * grove(x, z)); for (const a of [-12, 0, 12]) for (const b of [-12, 0, 12]) for (const p of planted.at(x + a, z + b)) if (Math.hypot(p[0] - x, p[1] - z) < d) return true; return false; };
   const scatter = (ring, step, keep, conifers) => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of ring[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
     for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
       const px = x + r() * step, pz = z + r() * step;
-      if (grove(px, pz) + r() * 0.5 < keep || !inside(ring, px, pz) || !free(px, pz) || !clear(px, pz)) continue;
-      pts.push([px, pz, r() < conifers ? 1 : 0]);
+      if (grove(px, pz) + r() * 0.5 < keep || !inside(ring, px, pz) || !free(px, pz) || !clear(px, pz) || (space && crowded(px, pz))) continue;
+      const p = [px, pz, r() < conifers ? 1 : 0]; pts.push(p); if (space) planted.add(p, px, pz, px, pz);
     }
   };
   for (const a of data.areas) {

@@ -126,7 +126,8 @@ export async function smoke(part) {
       const [x0, z0, x1, z1] = L.rec.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2 + 4, hz = (z1 - z0) / 2 + 4;
       info.approaches = [];
       for (const [ox, oz] of [[-hx, 0], [hx, 0], [0, -hz], [0, hz]]) {
-        place(cx + ox, cz + oz);
+        let k = 1; while (k > 0.5 && T.ground.water(cx + ox * k, cz + oz * k)) k -= 0.01; // start on the bank, not in a canal
+        place(cx + ox * k, cz + oz * k);
         const start = P.pos.clone(), inYaw = Math.atan2(ox, oz);              // facing the centre
         let low = Infinity;
         const walk = (yaw, n) => { st.yaw = st.camYaw = yaw; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
