@@ -36,7 +36,7 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   everybody steers round everybody else and finds another way when a path is blocked (`src/crowd.js`).
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
-  `tools/games.js` plays the games by itself as a check;
+  `tools/games.js` plays the games by itself as a check.
 - **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop, ring, and
   brake for anybody on the track.
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
