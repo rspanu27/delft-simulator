@@ -46,8 +46,11 @@ const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
 const params = new URLSearchParams(location.search);
 const MOBILE = matchMedia('(pointer: coarse)').matches;
-const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = _t(text); };
-const tick = () => new Promise(r => setTimeout(r, 0));
+// the title screen: the tram is the progress bar, and the skyline goes up in the order things are built
+const bar = (p, text) => {
+  $('bar').style.transform = `scaleX(${p})`; $('tram-run').style.transform = `translateX(${p * 100}%)`; const n = Math.round(p * 100); $('pct').textContent = `${n}%`; $('load').setAttribute('aria-valuenow', n);
+  $('title').dataset.stage = p < 0.12 ? 0 : p < 0.45 ? 1 : p < 0.55 ? 2 : p < 0.8 ? 3 : 4; if (text) $('status').textContent = _t(text); };
+const tick = () => new Promise(r => { const go = () => setTimeout(r, 0); if (document.hidden) go(); else { const t = setTimeout(go, 80); requestAnimationFrame(() => { clearTimeout(t); go(); }); } }); // let the screen show it before the next long step
 const fail = msg => { $('status').textContent = msg; $('load').classList.add('error'); throw new Error(msg); };
 const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return { ...d }; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
@@ -105,7 +108,7 @@ async function main() {
   renderer.setPixelRatio(quality().dpr);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
   camera.layers.enable(1); camera.layers.enable(2);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = _t('The graphics context was lost. Tap to reload.'); $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = _t('The graphics context was lost. Tap to reload.'); $('load').classList.remove('hidden'); $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
 
   // ---- world
   bar(0.45, 'Laying out lawns, canals and cycle paths'); await tick();
@@ -477,21 +480,22 @@ async function main() {
   // ---- title, play, pause
   let state = 'title';
   const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
-  const playLabel = () => { $('m-play').textContent = _t(ui.played ? 'Resume' : 'Explore'); $('m-tour').textContent = _t(guide.begun ? 'Go on with the tour' : 'Guided tour'); };
+  let shownAt = -1; const playLabel = () => { const l = k => $(k).querySelector('.l'); l('m-play').textContent = _t(ui.played ? 'Resume' : 'Explore'); l('m-tour').textContent = _t(guide.begun ? 'Go on with the tour' : 'Guided tour'); shownAt = -1; $('m-lang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === document.documentElement.lang)); };
+  $('m-lang').addEventListener('click', e => { const l = e.target.dataset?.l; if (l) { settings.lang = l; save(); applyLang(); } });
   function applyLang() { // every text that is on the screen right now
     setLang(settings.lang); $('keys').innerHTML = KEYS.replace(/<\/span>([a-z]+)/g, (m, w) => `</span>${_t(w)}`); playLabel(); guide.redraw();
     if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap the map to travel there');
     placeAt = streetAt = 0;
   }
   function play() {
-    state = 'play'; closePanels();
+    state = 'play'; closePanels(); document.activeElement?.blur?.(); // or Space would press the menu button again
     $('title').classList.add('gone'); $('hud').classList.remove('hidden'); $('credit').classList.remove('hidden');
     ui.played = true; playLabel();
     if (!MOBILE) lock();
     $('touch').classList.toggle('hidden', !MOBILE);
     if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => { toast(`<b>${_t('Welcome to campus.')}</b><br>${_t(MOBILE ? 'Stick to walk, drag to look, {E} to interact. The {Esc} menu has your journal and help.' : 'Click to look around. {WASD} to walk, {E} to interact, {H} for help.')}`); guide.invite(); }, 600); }
   }
-  function pause() { playLabel(); state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
+  function pause() { playLabel(); state = 'title'; $('credit').classList.add('hidden'); setTimeout(() => { if (!MOBILE && state === 'title') $('m-play').focus({ preventScroll: true }); }, 60); document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
   let created = !firstVisit;
   const customise = () => { fillCustom(); $('c-go').classList.toggle('hidden', state === 'play'); openPanel('panel-custom'); };
   $('m-play').addEventListener('click', () => { if (created) play(); else { created = true; customise(); } });
@@ -504,13 +508,15 @@ async function main() {
   $('m-journal').addEventListener('click', () => openPanel('panel-journal'));
 
   // flyover targets: the landmarks, circled one after another
-  const fly = places.filter(p => !p.area).sort((p, q) => (q.key === 'eemcs') - (p.key === 'eemcs')).map(p => { const rec = landmarks.byKey[p.key].rec; return { x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
+  const fly = places.filter(p => !p.area).sort((p, q) => (q.key === 'eemcs') - (p.key === 'eemcs')).map(p => { const rec = landmarks.byKey[p.key].rec; return { name: p.info.name, x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
   const eem = fly[0]; if (eem) { eem.h = 90; eem.r = 140; }
   let flyT = 0;
-  const flyPos = (f, t) => { const a = t * 0.06 + f.x * 0.01; return [f.x + Math.cos(a) * f.r, Math.max(28, f.h * 0.55 + 18), f.z + Math.sin(a) * f.r]; };
+  const CALM = matchMedia('(prefers-reduced-motion: reduce)'); // then the pictures change, but the camera stands still
+  const flyPos = (f, t) => { const a = (CALM.matches ? 0 : t * 0.06) + f.x * 0.01; return [f.x + Math.cos(a) * f.r, Math.max(28, f.h * 0.55 + 18), f.z + Math.sin(a) * f.r]; };
   function flyover(dt) {
     flyT += dt;
-    const per = 11, i = Math.floor(flyT / per) % fly.length, j = (i + 1) % fly.length, k = THREE.MathUtils.smoothstep((flyT % per) - (per - 2.5), 0, 2.5);
+    const per = 11, i = Math.floor(flyT / per) % fly.length, j = (i + 1) % fly.length, k = CALM.matches ? 0 : THREE.MathUtils.smoothstep((flyT % per) - (per - 2.5), 0, 2.5), at = k > 0.5 ? j : i;
+    if (at !== shownAt) { shownAt = at; $('m-where').querySelector('b').textContent = _t(fly[at].name); }
     const a = flyPos(fly[i], flyT), b = flyPos(fly[j], flyT);
     camera.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
     const tx = fly[i].x + (fly[j].x - fly[i].x) * k, tz = fly[i].z + (fly[j].z - fly[i].z) * k, ty = (fly[i].h + (fly[j].h - fly[i].h) * k) * 0.35;

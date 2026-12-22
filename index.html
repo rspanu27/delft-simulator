@@ -45,7 +45,7 @@
   "./src/geom.js": "./src/geom.js?v=d9076c53de",
   "./src/grass.js": "./src/grass.js?v=0cf4f2b46e",
   "./src/ground.js": "./src/ground.js?v=1d3e33685a",
-  "./src/guide.js": "./src/guide.js?v=4ca13107b9",
+  "./src/guide.js": "./src/guide.js?v=ff8774a2d6",
   "./src/info.js": "./src/info.js?v=e47f897572",
   "./src/label.js": "./src/label.js?v=2ffb170800",
   "./src/landmarks/aerospace.js": "./src/landmarks/aerospace.js?v=060b9eb127",
@@ -66,14 +66,14 @@
   "./src/landmarks/south.js": "./src/landmarks/south.js?v=fd43dc2034",
   "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=f11438f941",
   "./src/landmarks/x.js": "./src/landmarks/x.js?v=af58a52a4b",
-  "./src/lang.js": "./src/lang.js?v=0ffc12b2b7",
+  "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=03f2f68235",
-  "./src/main.js": "./src/main.js?v=6228e9cc0b",
+  "./src/main.js": "./src/main.js?v=530a9b7cde",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=88a0a6c4ef",
-  "./src/nl.js": "./src/nl.js?v=161ff0c36b",
+  "./src/nl.js": "./src/nl.js?v=3aae13729c",
   "./src/outer.js": "./src/outer.js?v=cbd3f6e5ad",
   "./src/overrides.js": "./src/overrides.js?v=b6a1cd60ef",
   "./src/people.js": "./src/people.js?v=e40ae14f90",
@@ -92,7 +92,7 @@
   "./src/surfaces.js": "./src/surfaces.js?v=e5af11e348",
   "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=b109b00ca0",
-  "./src/traffic.js": "./src/traffic.js?v=ec0564fc93",
+  "./src/traffic.js": "./src/traffic.js?v=e6a18c6039",
   "./src/tram.js": "./src/tram.js?v=b84a388ffc",
   "./src/trees.js": "./src/trees.js?v=e92d7d13d1",
   "./src/vehicles.js": "./src/vehicles.js?v=516257e6e6",
@@ -109,26 +109,79 @@
   .hidden { display: none !important; }
   #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, rgb(8 20 40 / .28) 100%); }
 
-  /* ---- title + loading: plain HTML so it paints before any script */
-  #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 calc(56px + var(--safe-b)) calc(64px + var(--safe-l)); background: linear-gradient(90deg, rgb(12 35 64 / .86) 0%, rgb(12 35 64 / .45) 38%, transparent 62%); transition: opacity .7s; z-index: 20; }
-  #title.loading { background: var(--navy); }
-  #title.gone { opacity: 0; pointer-events: none; }
-  #title.dim > *:not(.fine) { visibility: hidden; }
-  #title.dim { background: none; pointer-events: none; }
-  #title h1 { margin: 0; font-size: clamp(44px, 7vw, 92px); line-height: .92; font-weight: 700; letter-spacing: -.02em; }
+  /* ---- title + loading: plain HTML so it paints before any script. The skyline builds itself as the campus loads
+     (transforms only: they keep moving while the page is busy), and the tram is the progress bar. */
+  #title { --ink: #fff; --soft: rgb(255 255 255 / .86); position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 28px; overflow: hidden auto; scrollbar-width: none; color: var(--ink);
+    padding: calc(28px + var(--safe-t)) calc(24px + var(--safe-r)) calc(28px + var(--safe-b)) calc(clamp(28px, 5.5vw, 88px) + var(--safe-l)); transition: opacity .45s ease, visibility 0s; }
+  #title::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 24 46 / .94) 0%, rgb(10 30 56 / .84) 26%, rgb(12 35 64 / .42) 48%, transparent 68%); }
+  #title.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .45s ease, visibility 0s .45s; }
+  #title.dim > * { visibility: hidden; }
+  #title.dim { pointer-events: none; } #title.dim::before { opacity: 0; }
+  #title h1 { margin: 0; font-size: clamp(52px, 7.4vw, 104px); line-height: .9; font-weight: 700; letter-spacing: -.035em; }
   #title h1 span { color: var(--cyan); }
-  #title .tag { margin: 14px 0 28px; max-width: 30em; font-size: 16px; opacity: .78; }
-  #menu { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  #menu button { background: none; border: 0; padding: 4px 0; font-size: 22px; font-weight: 600; opacity: .75; transition: opacity .15s, transform .15s; }
-  #menu button:hover, #menu button:focus-visible { opacity: 1; transform: translateX(6px); outline: none; }
-  #menu button.primary { color: var(--cyan); opacity: 1; font-size: 30px; }
-  #menu button:disabled { opacity: .3; transform: none; cursor: default; }
-  #load { margin-top: 26px; width: min(340px, 70vw); }
-  #load .track { height: 3px; background: rgb(255 255 255 / .15); overflow: hidden; border-radius: 2px; }
-  #bar { height: 100%; background: var(--cyan); transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s; }
-  #status { margin-top: 8px; min-height: 1.4em; font-size: 13px; opacity: .7; }
-  #load.error #status { opacity: 1; color: #ffb4a8; }
-  #title .fine { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); font-size: 11px; opacity: .55; text-align: right; }
+  #title .tag { margin: 18px 0 0; max-width: 27em; font-size: 17px; line-height: 1.5; color: var(--soft); text-wrap: pretty; }
+
+  #menu { display: grid; gap: 10px; width: min(380px, 100%); }
+  #menu button, #m-lang button { border: 0; background: none; color: inherit; touch-action: manipulation; }
+  #menu svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #menu .big { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 22px; border-radius: 14px; font-size: 20px; font-weight: 700; text-align: left; transition: background-color .18s, box-shadow .18s; }
+  #menu .primary { background: var(--cyan); color: #071a30; } #menu .primary svg { fill: currentColor; }
+  #menu .second { min-height: 52px; font-size: 17px; font-weight: 600; background: rgb(24 58 96 / .94); }
+  #menu .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; margin-top: 8px; }
+  #menu .tiles button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; margin-left: -12px; border-radius: 10px; font-size: 16px; font-weight: 500; text-align: left; color: var(--soft); transition: background-color .18s, color .18s; }
+  #menu .tiles button:nth-child(even) { margin-left: 0; }
+  @media (hover: hover) { #menu .primary:hover { background: #2cbde8; } #menu .second:hover { background: #2a5b8f; } #menu .tiles button:hover, #title .fine button:hover { background: rgb(255 255 255 / .1); color: #fff; } }
+  #menu .primary:active { background: #0092bd; } #menu .second:active { background: #14365c; } #menu .tiles button:active { background: rgb(255 255 255 / .26); }
+  #title button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #menu > *, #title .corner { animation: rise .42s cubic-bezier(.2, .8, .2, 1) backwards; } #menu > :nth-child(2) { animation-delay: .06s; } #menu > :nth-child(3) { animation-delay: .12s; } #title .corner { animation-delay: .2s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  #title.loading .corner, #title.loading .fine { visibility: hidden; animation: none; }
+  @media (min-width: 761px) and (min-height: 561px) { #title .low { min-height: 240px; } } /* the title stays put when the menu takes over */
+  #m-lang { position: absolute; top: calc(22px + var(--safe-t)); right: calc(24px + var(--safe-r)); display: flex; padding: 3px; border-radius: 12px; background: rgb(8 24 46 / .78); }
+  #m-lang button { min-width: 48px; min-height: 40px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--soft); } #m-lang button[aria-pressed=true] { background: #fff; color: #0C2340; }
+  #m-where { position: absolute; right: calc(24px + var(--safe-r)); bottom: calc(24px + var(--safe-b)); max-width: 21em; padding: 10px 16px; border-radius: 12px; background: rgb(8 24 46 / .78); text-align: right; }
+  #m-where small { display: block; font-size: 12px; color: var(--soft); } #m-where b { font-size: 17px; }
+  #title .fine { font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .8); }
+  #title .fine button { min-height: 32px; margin: 0 0 2px -8px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+
+  #load { width: min(380px, 100%); min-height: 62px; } #load .now { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+  #status { font-size: 16px; line-height: 1.45; color: var(--soft); } #pct { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #load.error #pct { display: none; } #load.error #status { color: #ffc2b5; }
+
+  #dawn { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(180deg, #0C2340 0%, #103358 38%, #1c5f8c 70%, #5fb0cd 90%); transition: opacity .9s ease, visibility 0s .9s; opacity: 0; visibility: hidden; }
+  #title.loading #dawn { opacity: 1; visibility: visible; transition: none; }
+  #dawn .city { position: absolute; bottom: 84px; left: 50%; width: max(100%, 1080px); height: 62%; transform: translateX(-50%); overflow: hidden; }
+  #dawn .city > * { position: absolute; bottom: 0; left: calc(var(--x) * 1%); width: calc(var(--w) * 1%); transform: translateY(103%); transition: transform 1.3s cubic-bezier(.2, .75, .2, 1); will-change: transform; }
+  #dawn .city > .far { transform: none; opacity: .5; }
+  #dawn svg { display: block; width: 100%; height: auto; }
+  #title[data-stage="1"] .g1, #title[data-stage="2"] :is(.g1, .g2), #title[data-stage="3"] :is(.g1, .g2, .g3), #title[data-stage="4"] :is(.g1, .g2, .g3, .g4) { transform: none !important; }
+  #dawn .land { position: absolute; left: 0; right: 0; bottom: 0; height: 86px; background: linear-gradient(180deg, #5b9440 0 20px, #a9a69e 20px 58px, #24567a 58px); }
+  #dawn .rail { position: absolute; left: 0; right: 0; bottom: 38px; height: 4px; background: #6d6f70; overflow: hidden; }
+  #bar { height: 100%; background: var(--cyan); transform-origin: 0 50%; transform: scaleX(0); transition: transform 1.1s cubic-bezier(.3, .6, .3, 1); }
+  #dawn .run { position: absolute; left: 0; bottom: 38px; width: 100%; transform: translateX(0); transition: transform 1.1s cubic-bezier(.3, .6, .3, 1); will-change: transform; } #dawn .run svg { width: 190px; margin-left: -190px; }
+  #dawn .duck { position: absolute; right: 9%; bottom: 6px; width: 34px; opacity: 0; transition: opacity .6s; } #title[data-stage="4"] .duck { opacity: 1; }
+
+  @media (max-width: 760px) {
+    #title { justify-content: space-between; padding: calc(74px + var(--safe-t)) 22px calc(18px + var(--safe-b)); gap: 16px; }
+    #title .low { margin-top: auto; } #title.loading { gap: 26px; justify-content: flex-start; } #title.loading .low { margin-top: 0; }
+    #title::before { background: linear-gradient(180deg, rgb(8 24 46 / .9) 0%, rgb(9 27 52 / .74) 30%, transparent 44%, transparent 50%, rgb(10 30 56 / .7) 62%, rgb(8 24 46 / .96) 76%); }
+    #title h1 { font-size: clamp(50px, 17vw, 76px); } #title .tag { font-size: 16px; margin-top: 12px; }
+    #menu, #load { width: 100%; } #title .low { display: grid; gap: 10px; }
+    #m-lang { top: calc(14px + var(--safe-t)); right: 16px; } #m-lang button { min-height: 44px; }
+    #m-where { display: none; } #title .fine { line-height: 1.45; } #title .fine button { min-height: 44px; }
+    #dawn .city { bottom: 74px; left: 0; width: 1000px; transform: translateX(-57.5%); } #dawn .run svg { width: 130px; margin-left: -130px; }
+  }
+  @media (max-height: 560px) and (min-width: 561px) { /* a phone on its side: the title left, the menu right */
+    #title { display: grid; grid-template-columns: 1fr minmax(300px, 380px); align-content: center; align-items: center; column-gap: 32px; row-gap: 6px; padding-top: calc(12px + var(--safe-t)); padding-bottom: calc(10px + var(--safe-b)); }
+    #title::before { background: linear-gradient(90deg, rgb(8 24 46 / .84), rgb(8 24 46 / .7) 45%, rgb(8 24 46 / .92)); } #title h1 { font-size: 54px; } #title .tag { margin-top: 8px; font-size: 14px; }
+    #menu { gap: 6px; } #menu .big { min-height: 48px; font-size: 17px; } #menu .tiles { margin-top: 0; } #menu .tiles button { min-height: 44px; } #m-where { display: none; } #m-lang { top: calc(8px + var(--safe-t)); right: auto; left: calc(24px + var(--safe-l)); }
+    #title.loading { grid-template-columns: minmax(0, 40%); justify-content: start; row-gap: 16px; } #title.loading :is(.fine, .tag) { display: none; }
+    #dawn .city { left: auto; right: 0; width: 56%; height: 80%; transform: none; } #dawn .run svg { width: 130px; margin-left: -130px; }
+  }
+  @media (max-width: 760px) and (max-height: 700px) { /* a small phone: everything still fits without scrolling */
+    #title { padding-top: calc(58px + var(--safe-t)); padding-bottom: calc(10px + var(--safe-b)); gap: 10px; } #title h1 { font-size: 50px; } #title .tag { font-size: 15px; line-height: 1.4; margin-top: 8px; } #menu .big { min-height: 52px; } #menu .second { min-height: 48px; } #menu .tiles { margin-top: 2px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #title, #title.gone, #dawn, #dawn .city > *, #dawn .run, #bar, #dawn .duck { transition: none; } #menu > *, #title .corner { animation: none; } #dawn .city > * { transform: none; } }
 
   /* ---- HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
@@ -253,8 +306,6 @@
   #tbtns button.on { background: var(--cyan); }
   #tmenu { position: absolute; left: calc(16px + var(--safe-l)); top: calc(14px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--panel); pointer-events: auto; font-size: 20px; }
   @media (max-width: 760px) {
-    #title { padding: 0 24px calc(40px + var(--safe-b)); background: linear-gradient(0deg, rgb(12 35 64 / .92) 0%, rgb(12 35 64 / .5) 55%, transparent 80%); }
-    #title .fine { position: static; margin-top: 20px; text-align: left; }   /* below the menu, never over it */
     #panel-custom { place-items: end center; background: none; }           /* bottom half: the student shows above */
     #panel-custom > .box { max-height: 54vh; width: 100vw; border-radius: 16px 16px 0 0; padding-bottom: calc(20px + var(--safe-b)); }
     #mini, #compass { width: 120px; height: 120px; top: calc(14px + var(--safe-t)); bottom: auto; }
@@ -267,7 +318,6 @@
     #guide { top: calc(66px + var(--safe-t)); left: 12px; width: calc(100vw - 164px); padding: 10px 12px; font-size: 13px; } #guide h4 { font-size: 15px; } #guide p { margin-bottom: 8px; line-height: 1.4; } #guide .gb { padding: 6px 9px; font-size: 12px; }
     #polaroid { width: 128px; padding: 7px 7px 24px; right: 14px; top: calc(196px + var(--safe-t)); }
     .guiding #toasts { top: auto; bottom: calc(230px + var(--safe-b)); } .guiding.playing #guide { top: calc(120px + var(--safe-t)); }
-    #menu { gap: 4px; } #menu button { font-size: 19px; } #menu button.primary { font-size: 27px; }
   }
 </style>
 </head>
@@ -399,23 +449,44 @@
   </div>
 </div>
 
-<div id="title" class="loading">
-  <h1>Campus<br><span>Delft</span></h1>
-  <div class="tag">An unofficial, walkable TU Delft. Cycle down Mekelpark, climb the letters by the Aula, and mind the geese.</div>
-  <div id="menu" class="hidden">
-    <button id="m-play" class="primary">Explore</button>
-    <button id="m-tour">Guided tour</button>
-    <button id="m-custom">Your student</button>
-    <button id="m-settings">Settings</button>
-    <button id="m-journal">Journal</button>
-    <button id="m-help">How to play</button>
-    <button id="m-credits">About and credits</button>
+<div id="title" class="loading" data-stage="0">
+  <div id="dawn" aria-hidden="true">
+    <div class="city">
+      <div class="far" style="--x:36;--w:34"><svg viewBox="0 0 560 170"><path fill="#2d6f98" d="M0 170v-22h40l14-14 14 14h60v-10l16-14 16 14v10h50V96h6l10-70 4-22 4 22 10 70h6v52h44l14-12 14 12h40v-24h8l9-56 9 56h8v24h60l16-14 16 14h80v22z"/></svg></div>
+      <div class="g2" style="--x:29;--w:21"><svg viewBox="0 0 340 150"><path fill="#5e2f2a" d="M262 20h15l3 90h-21z"/><path fill="#8c4a3c" d="M0 88h340v62H0z"/><path fill="#36475a" d="M0 90l22-34h88l12 16h84l12-16h88l34 34z"/><path fill="#a65a47" d="M134 62h54v88h-54z"/><path fill="#36475a" d="M128 64l33-34 33 34z"/><path fill="#dfe8ea" d="M157 14h8v18h-8z"/><path fill="none" stroke="#f4dca0" stroke-width="10" stroke-dasharray="8 9" d="M12 104H126M12 126H126"/><path fill="none" stroke="#dce8ea" stroke-width="10" stroke-dasharray="8 9" d="M200 104H334M200 126H334"/><path fill="#3a2522" d="M152 124a9 9 0 0118 0v26h-18z"/></svg></div>
+      <div class="g2" style="--x:84;--w:10"><svg viewBox="0 0 160 400"><path fill="#b23b2c" d="M118 12h32v388h-32zM8 16h110v12H8z"/><path fill="#3f6f9c" d="M8 28h110v372H8z"/><path fill="none" stroke="#a9cfe6" stroke-width="8" stroke-dasharray="9 4" d="M15 44H114M15 61H114M15 78H114M15 95H114M15 112H114M15 129H114M15 146H114M15 163H114M15 180H114M15 197H114M15 214H114M15 231H114M15 248H114M15 265H114M15 282H114M15 299H114M15 316H114M15 333H114M15 350H114M15 367H114M15 384H114"/><path fill="none" stroke="#ffe2a0" stroke-width="8" stroke-dasharray="9 17" d="M41 78H94M41 163H94M41 265H94M41 333H94"/><path fill="#8f2d22" d="M118 12h10v388h-10z"/></svg></div>
+      <div class="g2" style="--x:77.5;--w:5.6"><svg viewBox="0 0 90 270"><path fill="#e9eef0" d="M0 0h90v270H0z"/><path fill="#c4d0d6" d="M66 0h24v270H66z"/><path fill="none" stroke="#33566f" stroke-width="8" stroke-dasharray="8 6" d="M8 16H64M8 31H64M8 46H64M8 61H64M8 76H64M8 91H64M8 106H64M8 121H64M8 136H64M8 151H64M8 166H64M8 181H64M8 196H64M8 211H64M8 226H64M8 241H64M8 256H64"/><path fill="none" stroke="#2b475c" stroke-width="8" stroke-dasharray="6 5" d="M71 16H88M71 31H88M71 46H88M71 61H88M71 76H88M71 91H88M71 106H88M71 121H88M71 136H88M71 151H88M71 166H88M71 181H88M71 196H88M71 211H88M71 226H88M71 241H88M71 256H88"/></svg></div>
+      <div class="g3" style="--x:50.5;--w:28"><svg viewBox="0 0 450 250"><path fill="#dce6ea" d="M392 118l40 8v124h-60z"/><path fill="#9fc4d2" d="M398 130l28 6v114h-40z"/><path fill="#6fae49" d="M0 250C120 232 270 176 398 116l-22 134z"/><path fill="#5d9a3c" d="M0 250c140-6 270-30 384-60l-8 60z"/><path stroke="#f3f7f8" stroke-width="3" d="M262 14l-26 82M262 14l-13 82M262 14v82M262 14l13 82M262 14l26 82"/><path fill="#f7f9f9" d="M234 94h56l24 82c-34 14-72 24-106 30z"/><path fill="#cfd9de" d="M272 94h18l24 82-26 10z"/></svg></div>
+      <div class="g3" style="--x:6;--w:24"><svg viewBox="0 0 380 150"><path fill="#2b4a60" d="M96 96h210v54H96z"/><path fill="none" stroke="#f4dca0" stroke-width="34" stroke-dasharray="12 6" d="M102 124H302"/><path fill="#d6cfc0" d="M0 34L380 14l-34 46-50 36H98L40 72z"/><path fill="#b5ad9c" d="M40 72l306-12-50 36H98z"/><path fill="#8f887a" d="M0 34l380-20-6 9L8 42z"/><path fill="#bdb5a5" d="M60 78l24 72h13L82 82zM330 66l-22 84h13l22-86z"/></svg></div>
+      <div class="g1" style="--x:-1;--w:30"><svg viewBox="0 0 480 90"><path fill="#5a4636" d="M18 68h4v22h-4z"/><circle cx="20" cy="56" r="20" fill="#4f8a3a"/><circle cx="29" cy="65" r="14" fill="#4f8a3a"/><path fill="#5a4636" d="M72 73.5h4v16.5h-4z"/><circle cx="74" cy="64.5" r="15" fill="#659f45"/><circle cx="80.75" cy="71.25" r="10.5" fill="#659f45"/><path fill="#5a4636" d="M396 69.1h4v20.9h-4z"/><circle cx="398" cy="57.7" r="19" fill="#4f8a3a"/><circle cx="406.55" cy="66.25" r="13.3" fill="#4f8a3a"/><path fill="#5a4636" d="M444 73.5h4v16.5h-4z"/><circle cx="446" cy="64.5" r="15" fill="#6ba84a"/><circle cx="452.75" cy="71.25" r="10.5" fill="#6ba84a"/><path fill="#5a4636" d="M116.5 78h3v12h-3z"/><ellipse cx="118" cy="45" rx="11.9" ry="35" fill="#3f7a39"/></svg></div>
+      <div class="g1" style="--x:72;--w:29"><svg viewBox="0 0 460 120"><path fill="#5a4636" d="M38 93.6h4v26.4h-4z"/><circle cx="40" cy="79.2" r="24" fill="#5a963f"/><circle cx="50.8" cy="90" r="16.8" fill="#5a963f"/><path fill="#5a4636" d="M94.5 108h3v12h-3z"/><ellipse cx="96" cy="62" rx="16.32" ry="48" fill="#3f7a39"/><path fill="#5a4636" d="M122.5 108h3v12h-3z"/><ellipse cx="124" cy="69" rx="13.94" ry="41" fill="#4a8640"/><path fill="#5a4636" d="M380 95.8h4v24.2h-4z"/><circle cx="382" cy="82.6" r="22" fill="#4f8a3a"/><circle cx="391.9" cy="92.5" r="15.4" fill="#4f8a3a"/><path fill="#5a4636" d="M430 101.3h4v18.7h-4z"/><circle cx="432" cy="91.1" r="17" fill="#6ba84a"/><circle cx="439.65" cy="98.75" r="11.9" fill="#6ba84a"/></svg></div>
+      <div class="g1" style="--x:46;--w:8"><svg viewBox="0 0 130 80"><path fill="#5a4636" d="M28 60.2h4v19.8h-4z"/><circle cx="30" cy="49.4" r="18" fill="#4f8a3a"/><circle cx="38.1" cy="57.5" r="12.6" fill="#4f8a3a"/><path fill="#5a4636" d="M90 62.4h4v17.6h-4z"/><circle cx="92" cy="52.8" r="16" fill="#69a548"/><circle cx="99.2" cy="60" r="11.2" fill="#69a548"/></svg></div>
+    </div>
+    <div class="land"></div><div class="rail"><div id="bar"></div></div><div class="run" id="tram-run"><svg viewBox="0 0 190 40"><path fill="#f3f3ef" d="M4 6h166c10 0 16 10 17 26H4z"/><path fill="#c8202f" d="M4 6h166c3 0 6 1 8 3H4zM174 22h12c1 3 1 6 1 10h-13z"/><path fill="#182733" d="M8 12h152v10H8zM165 11h11c4 3 6 6 8 11h-19z"/><path fill="#c8202f" d="M42 11h13v21H42zM104 11h13v21h-13z"/><path fill="#9cc9dc" d="M44 13h9v11h-9zM106 13h9v11h-9z"/><path fill="#33393d" d="M4 32h183v3H4zM18 35h18v3H18zM78 35h18v3H78zM142 35h18v3h-18z"/></svg></div><svg class="duck" viewBox="0 0 34 24"><path fill="#ffd24a" d="M3 13c5 1 8 0 12-3 1-6 11-8 13-1l5 2-5 2c1 7-6 11-13 11C8 24 3 20 3 13z"/><circle cx="24" cy="7.500" r="1.300" fill="#22262a"/></svg>
   </div>
-  <div id="load"><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
-  <div class="fine">Unofficial fan project, not affiliated with TU Delft<br>Map data &copy; OpenStreetMap contributors</div>
+  <div class="head">
+    <h1>Campus<br><span>Delft</span></h1>
+    <div class="tag">An unofficial, walkable TU Delft. Cycle down Mekelpark, climb the letters by the Aula, and mind the geese.</div>
+  </div>
+  <div class="low">
+    <div id="load" role="progressbar" aria-label="Loading the campus" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="now"><span id="status" aria-live="polite">Loading</span><span id="pct">0%</span></div></div>
+    <nav id="menu" class="hidden" aria-label="Main menu">
+      <button id="m-play" class="big primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span class="l">Explore</span></button>
+      <button id="m-tour" class="big second"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.500"/><circle cx="18" cy="5" r="2.500"/><path d="M8.500 19H15a3.500 3.500 0 000-7H9a3.500 3.500 0 010-7h6.500"/></svg><span class="l">Guided tour</span></button>
+      <div class="tiles">
+        <button id="m-custom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c1-4.500 4-6.500 7.500-6.500s6.500 2 7.500 6.500"/></svg><span class="l">Your student</span></button>
+        <button id="m-journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500A1.500 1.500 0 016.500 3H19v15H6.500A1.500 1.500 0 005 19.500 1.500 1.500 0 006.500 21H19M9 7.500h6"/></svg><span class="l">Journal</span></button>
+        <button id="m-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="l">Settings</span></button>
+        <button id="m-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 115 .7c0 1.700-2.500 2-2.500 3.700M12 17v.01"/></svg><span class="l">How to play</span></button>
+      </div>
+    </nav>
+  </div>
+  <div class="fine"><button id="m-credits" class="corner"><span class="l">About and credits</span></button><div class="note">Unofficial fan project, not affiliated with TU Delft<br>Map data &copy; OpenStreetMap contributors</div></div>
+  <div id="m-lang" class="corner" role="group" aria-label="Language"><button data-l="en" lang="en" aria-label="English">EN</button><button data-l="nl" lang="nl" aria-label="Nederlands">NL</button></div>
+  <div id="m-where" class="corner"><small class="l">Now showing</small><b></b></div>
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=6228e9cc0b"></script>
+<script type="module" src="src/main.js?v=530a9b7cde"></script>
 </body>
 </html>

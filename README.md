@@ -52,9 +52,9 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   brake for anybody on the track. Board one at a stop, look out of the window and get off at another.
 - **Streets** (`src/street.js`, `src/surfaces.js`): pavements, zebra crossings, give-way teeth, stop lines, parking
   bays, manholes, traffic lights, signs, bus stops, bins and letter boxes, from OSM (`data/streets.json`).
-- **Traffic** (`src/traffic.js`, `src/vehicles.js`): cars and the real bus lines on the real street network. They keep
-  right, wait at red lights, give way, and stop for people and trams; parked cars fill about half the bays.
-  `tools/traffic.js` runs the traffic by itself and reports collisions and jams.
+- **Traffic** (`src/traffic.js`, `src/vehicles.js`): the real bus lines, on and around campus, and cars on the public
+  roads around it. No cars drive on campus. Vehicles keep right, wait at red lights, give way, and stop for people and
+  trams; parked cars fill about a quarter of the bays. `tools/traffic.js` runs the traffic and reports collisions and jams.
 - **Trees** (`src/trees.js`, `src/foliage.js`): eight species with bark and leaf sprays drawn at start-up.
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still

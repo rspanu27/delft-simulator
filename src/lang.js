@@ -20,11 +20,11 @@ export function _t(text, vars = null) {
 }
 
 // ---- the page itself
-const SEL = 'h2, h3, p, label, button, .tag, .fine, .k, .hint, .help-grid > span, .legend span, .legend b', orig = new Map(), attrs = [];
+const SEL = 'h2, h3, p, label, button, .tag, .note, .l, .k, .hint, .help-grid > span, .legend span, .legend b', orig = new Map(), attrs = [];
 const tidy = s => s.replace(/\s+/g, ' ').trim();
 export function pageTexts() { // every fixed text of index.html, once
   if (!orig.size) {
-    for (const el of document.querySelectorAll(SEL)) { if (el.id === 'm-play' || el.parentElement.closest('p, .fine, .tag, button') || /^(c-rows|j-|i-)/.test(el.id)) continue; const h = tidy(el.innerHTML); if (/[A-Za-z]{2}/.test(h.replace(/<[^>]*>/g, ''))) orig.set(el, h); }
+    for (const el of document.querySelectorAll(SEL)) { if (el.closest('#m-play, #m-lang') || el.querySelector('svg, .l') || (el.parentElement.closest('p, .note, .tag, button') && !el.classList.contains('l')) || /^(c-rows|j-|i-)/.test(el.id)) continue; const h = tidy(el.innerHTML); if (/[A-Za-z]{2}/.test(h.replace(/<[^>]*>/g, ''))) orig.set(el, h); }
     for (const el of document.querySelectorAll('[title], [placeholder], [aria-label]')) for (const a of ['title', 'placeholder', 'aria-label']) if (el.hasAttribute(a)) attrs.push([el, a, el.getAttribute(a)]);
   }
   return [...orig.values(), ...attrs.map(a => a[2])];
