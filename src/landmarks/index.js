@@ -9,7 +9,7 @@ import eemcs from './eemcs.js';
 import library from './library.js';
 import aula from './aula.js';
 import echo from './echo.js';
-import x, { makeX } from './x.js';
+import x, { culture } from './x.js';
 import ide from './ide.js';
 import citg from './citg.js';
 import skybridge from './skybridge.js';
@@ -25,7 +25,7 @@ export const LANDMARKS = {
   w44383989: { key: 'aula', build: aula },
   w886526035: { key: 'echo', build: echo },
   w779656995: { key: 'x', build: x },
-  w44385979: { key: 'x', build: makeX(14), part: true },
+  w44385979: { key: 'x', build: culture, part: true },
   w775124204: { key: 'ide', build: ide },
   w253721837: { key: 'citg', build: citg },
   w968533578: { key: 'citg', build: skybridge, part: true },

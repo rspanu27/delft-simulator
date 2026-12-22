@@ -4,7 +4,7 @@
 // for the whole ring.
 import { toPts } from './geom.js';
 
-const COST = { cycle: 0.85, road: 1.0, path: 1.15 }; // a bike is fastest on cycle paths; steps are not ridden
+const COST = { cycle: 0.85, road: 1.0, path: 1.15, hall: 1.6 }; // a bike is fastest on cycle paths; steps are not ridden; hall: indoors, on foot
 
 export function buildRouter(data) {
   const key = (x, z) => `${Math.round(x * 4)},${Math.round(z * 4)}`; // shared OSM nodes have identical coordinates
@@ -40,19 +40,24 @@ export function buildRouter(data) {
       link(i, s.a, d + t * L * s.c); link(i, s.b, d + (1 - t) * L * s.c);
     }
   }
-  const nearest = (x, z) => { let best = -1, bd = Infinity; for (let i = 0; i < xy.length; i++) { const d = (xy[i][0] - x) ** 2 + (xy[i][1] - z) ** 2; if (d < bd && adj[i]) { bd = d; best = i; } } return best; };
+  const nearest = (x, z, ok = null) => {
+    if (ok) return xy.map(([a, b], i) => [(a - x) ** 2 + (b - z) ** 2, i]).filter(([d, i]) => d < 3600 && adj[i]).sort((a, b) => a[0] - b[0]).slice(0, 30).find(([, i]) => ok(i))?.[1] ?? -1;
+    let best = -1, bd = Infinity; for (let i = 0; i < xy.length; i++) { const d = (xy[i][0] - x) ** 2 + (xy[i][1] - z) ** 2; if (d < bd && adj[i]) { bd = d; best = i; } } return best;
+  };
 
-  // Dijkstra with a binary heap
-  function route(from, to) {
-    const s = nearest(...from), t = nearest(...to);
-    if (s < 0 || t < 0) return [from, to];
+  // Dijkstra with a binary heap. avoid [{ x, z, r }]: blocked spots, streets passing them become
+  // very expensive. reach(x0, z0, x1, z1): can one walk straight there? (for the way onto the network)
+  function route(from, to, avoid = null, reach = null) {
+    const block = (a, b) => { let c = 0; for (const o of avoid || []) { const [ax, az] = xy[a], dx = xy[b][0] - ax, dz = xy[b][1] - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.z - az) * dz) / L2)); if (Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r) c += 400; } return c; };
+    const s = reach ? nearest(...from, i => reach(...from, ...xy[i])) : nearest(...from), t = nearest(...to);
+    if (s < 0 || t < 0) return reach ? null : [from, to];
     const dist = new Float64Array(xy.length).fill(Infinity), prev = new Int32Array(xy.length).fill(-1), heap = [[0, s]];
     dist[s] = 0;
     const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     while (heap.length) {
       const [d, u] = pop(); if (u === t) break; if (d > dist[u]) continue;
-      for (const [v, w] of adj[u] || []) if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push([d + w, v]); }
+      for (const [v, w0] of adj[u] || []) { if (d + w0 >= dist[v]) continue; const w = w0 + block(u, v); if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push([d + w, v]); } }
     }
     if (!isFinite(dist[t])) return [from, to];
     const path = []; for (let u = t; u !== -1; u = prev[u]) path.push(xy[u]);

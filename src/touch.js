@@ -31,6 +31,7 @@ export function installTouch({ player, dom, actions }) {
   const wave = document.getElementById('t-wave');
   return {
     setE(label) { document.getElementById('t-e').textContent = label || 'Use'; },
+    setJump(label) { const b = document.getElementById('t-jump'); if (b.textContent !== label) b.textContent = label; b.classList.toggle('on', label !== 'Jump'); }, // in a game it plays the ball
     setWave(label) { if (wave.textContent !== label) wave.textContent = label; },   // 'Photo' while on the letters
   };
 }

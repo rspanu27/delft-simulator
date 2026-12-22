@@ -21,7 +21,7 @@ const tube = (a, b, r = 0.022) => {
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
   return g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
 };
-const wheel = () => [tag(new THREE.TorusGeometry(R, 0.03, 4, 14).rotateY(Math.PI / 2), '#1c1c1e', 0),
+const wheel = (seg = 14) => [tag(new THREE.TorusGeometry(R, 0.03, seg > 14 ? 6 : 4, seg).rotateY(Math.PI / 2), '#1c1c1e', 0),
   tag(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 6).rotateZ(Math.PI / 2), '#9a9a9a', 0),
   ...[0, 1, 2].map(k => tag(new THREE.BoxGeometry(0.008, R * 2, 0.008).rotateX(k * Math.PI / 3), '#b8b8b8', 0))];
 
@@ -59,7 +59,7 @@ export function rideBike(frameColor = '#1f1f22') {
   // colour the frame: vertex colours are white where aTint = 1
   const col = frame.geometry.attributes.color, t = frame.geometry.attributes.aTint, c = new THREE.Color(frameColor);
   for (let i = 0; i < col.count; i++) if (t.getX(i) > 0.5) col.setXYZ(i, c.r, c.g, c.b);
-  const wf = new THREE.Mesh(mergeGeometries(wheel()), frame.material), wr = wf.clone();
+  const wf = new THREE.Mesh(mergeGeometries(wheel(30)), frame.material), wr = wf.clone();
   wf.position.set(0, R, -WB); wr.position.set(0, R, WB);
   const crank = new THREE.Mesh(mergeGeometries([tag(new THREE.BoxGeometry(0.02, 0.34, 0.03), '#333', 0),
     tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(0.06, 0.17, 0), '#222', 0), tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(-0.06, -0.17, 0), '#222', 0)]), frame.material);

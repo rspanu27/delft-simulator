@@ -4,12 +4,13 @@
 // red fronts and a red skirt.
 // Data: OSM railway=tram ways, platforms and stops (baked by tools/fetch_campus.py).
 //
-// The trams run along chains built by joining the track ways end to end; they dwell at each stop, ring the bell when
-// someone is on the track ahead, and push the player out of the way (gently) rather than run them over.
+// The trams run along chains built by joining the track ways end to end and dwell at each stop. The driver watches the
+// track: anybody on it (you, another player, a student, a bike you left there) makes the tram brake, ring its bell and
+// wait until the way is clear. The carriages are solid (crowd.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint, prep } from './look.js';
-import { toPts, closest, inside } from './geom.js';
+import { toPts, closest, Grid } from './geom.js';
 
 const GAUGE = 1.435, WIRE = 5.8;
 const P = (g, c, glow = 0) => paint(prep(g), c, glow);
@@ -79,10 +80,17 @@ function tramModule(len, front) { // one carriage, facing -z, length len; `front
   return mergeGeometries(p);
 }
 
+// distance to the nearest tram track (up to about 8 m; 99 further away)
+export function trackFinder(data) {
+  const g = new Grid(8);
+  for (const t of data.tram || []) { const w = toPts(t.p); for (let i = 1; i < w.length; i++) { const [a, b] = [w[i - 1], w[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k < n; k++) { const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], q = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n]; g.add([...p, ...q], Math.min(p[0], q[0]) - 8, Math.min(p[1], q[1]) - 8, Math.max(p[0], q[0]) + 8, Math.max(p[1], q[1]) + 8); } } }
+  return (x, z) => { let d = 99 * 99; for (const s of g.at(x, z)) d = Math.min(d, closest(x, z, s[0], s[1], s[2], s[3])[2]); return Math.sqrt(d); };
+}
+
 export function buildTram({ data, heightAt, ground, audio }) {
-  const group = new THREE.Group(), mat = solidMaterial(), parts = [];
+  const group = new THREE.Group(), mat = solidMaterial(), parts = [], solids = []; // solids: poles and shelters, for crowd.js
   const ways = (data.tram || []).map(t => toPts(t.p)).filter(w => w.length >= 2);
-  if (!ways.length) return { group, update() {}, push() {}, stats: { tracks: 0 } };
+  if (!ways.length) return { group, update() {}, trams: [], boxes: [], solids: [], stats: { tracks: 0 } };
   // track bed, rails, wire
   for (const w of ways) {
     parts.push(ribbon(w, 3.1, 0.025, 0, '#aaa69e'));
@@ -103,6 +111,7 @@ export function buildTram({ data, heightAt, ground, audio }) {
           const x = ax + ux * t - uz * 2.4 * sd, z = az + uz * t + ux * 2.4 * sd;
           if (near(x, z, 2.0) || ground.water(x, z)) continue;
           const yaw = Math.atan2(-uz * sd, ux * sd); // the arm reaches from the pole over the track
+          solids.push({ ax: x, az: z, bx: x, bz: z, r: 0.14, h: 7 });
           parts.push(P(new THREE.CylinderGeometry(0.11, 0.14, 7.2, 8).translate(x, 3.6, z), '#7d8287'));
           parts.push(P(new THREE.BoxGeometry(0.08, 0.08, 2.6).translate(0, 0, -1.3).rotateY(yaw).translate(x, WIRE + 0.6, z), '#7d8287'));
           parts.push(P(new THREE.BoxGeometry(0.04, 0.6, 0.04).translate(0, -0.3, 0).rotateY(yaw).translate(x - uz * 2.4 * -sd, WIRE + 0.6, z + ux * 2.4 * -sd), '#5b5f63'));
@@ -132,6 +141,11 @@ export function buildTram({ data, heightAt, ground, audio }) {
       P(new THREE.BoxGeometry(1.8, 0.06, 0.4).translate(0, 0.75, 0.55 * sd), '#6d6a66'),
       P(new THREE.BoxGeometry(1.3, 2.0, 0.1).translate(2.6, 1.3, 0), '#1d2a3a'), P(new THREE.BoxGeometry(1.15, 1.75, 0.12).translate(2.6, 1.35, 0), '#e8d7a6', 0.8)];
     parts.push(mergeGeometries(sh).rotateY(yaw + Math.PI / 2).translate(sx, 0.3, sz));
+    { // the shelter's back and end walls, and the map case
+      const g = yaw + Math.PI / 2, w = (lx, lz) => [sx + lx * Math.cos(g) + lz * Math.sin(g), sz - lx * Math.sin(g) + lz * Math.cos(g)];
+      for (const [p, q, r] of [[[-1.78, 0.8 * sd], [1.78, 0.8 * sd], 0.05], [[-1.78, -0.75], [-1.78, 0.75], 0.05], [[1.78, -0.75], [1.78, 0.75], 0.05], [[1.98, 0], [3.22, 0], 0.08], [[-0.85, 0.55 * sd], [0.85, 0.55 * sd], 0.2]]) { const a = w(...p), b = w(...q); solids.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h: r === 0.2 ? 0.8 : 2.6 }); }
+      solids.push({ ax: cx + ux * 6, az: cz + uz * 6, bx: cx + ux * 6, bz: cz + uz * 6, r: 0.06, h: 3 });
+    }
     parts.push(P(new THREE.CylinderGeometry(0.05, 0.05, 3, 6).translate(cx + ux * 6, 1.8, cz + uz * 6), '#555a5f'));
     parts.push(P(new THREE.BoxGeometry(0.7, 0.7, 0.06).rotateY(yaw).translate(cx + ux * 6, 3.1, cz + uz * 6), '#f2d64b'));
   }
@@ -151,19 +165,43 @@ export function buildTram({ data, heightAt, ground, audio }) {
     at2.sort((a, b) => a - b);
     return { c, meshes, s: (k * 0.45 + 0.1) * c.L, v: 0, dwell: 0, stops: at2, bellT: 0 };
   });
-  const len = N * MOD + (N - 1) * 0.3;
-  function update(dt, player) {
+  const len = N * MOD + (N - 1) * 0.3, HALF = 1.275, NOSE = 0.75, boxes = trams.flatMap(T => T.meshes.map((m, i) => ({ x: 0, z: 0, yaw: 0, hw: HALF + 0.03, hl: MOD / 2 + (i === 0 || i === N - 1 ? NOSE : 0.17), v: 0, end: i === 0 || i === N - 1, T, i })));
+  // how far the track ahead is free: metres from the nose to the first person (or bike left on the rails), and who
+  function clearAhead(T, crowd, far) {
+    let gap = Infinity, who = null; const [hx, hz] = at(T.c, T.s);
+    const near = crowd.bodies.filter(b => b.on && Math.hypot(b.x - hx, b.z - hz) < far + 12);
+    if (!near.length && !crowd.loose?.length) return { gap, who };
+    for (let s = Math.max(0, T.s - 0.6); s < Math.min(T.c.L, T.s + NOSE + far); s += 0.75) {
+      const [x, z] = at(T.c, s), g = s - T.s - NOSE;
+      for (const b of near) {
+        const m = HALF + b.r + 0.07; let d = Infinity; for (const o of b.parts || [[0, 0]]) d = Math.min(d, Math.hypot(b.x + o[0] - x, b.z + o[1] - z)); if (d > m) continue;
+        // somebody crossing briskly who will be off the track well before the tram gets there
+        const v = Math.hypot(b.vx, b.vz); if (b.kind === 'npc' && v > 0.7 && g > 9 && T.v > 0.5 && (g - 7) / T.v > (m + 1.6) / v) continue;
+        if (g - b.r < gap) { gap = g - b.r; who = b; }
+      }
+      for (const c of crowd.loose || []) if (!c.gone() && closest(x, z, c.ax, c.az, c.bx, c.bz)[2] < (HALF + 0.2) ** 2 && g - 0.3 < gap) { gap = g - 0.3; who = c; }
+      if (gap < Infinity && s - T.s > gap + 3) break;
+    }
+    return { gap, who };
+  }
+  function update(dt, player, crowd) {
     for (const T of trams) {
-      // speed: cruise 9 m/s, slow into stops, wait 12 s, ring if someone is on the track ahead
+      // cruise at 9 m/s, slow into stops, wait 12 s there; brake for anybody on the track and wait until it is clear
       const next = T.stops.find(s => s > T.s + 0.5), toStop = next !== undefined ? next - T.s : Infinity;
       let want = Math.min(9, Math.sqrt(Math.max(0, 2 * 0.9 * (toStop - 0.5))) + 0.6);
-      const [hx, hz] = at(T.c, T.s), ahead = at(T.c, T.s + 14);
-      const pd = Math.hypot(player.pos.x - ahead[0], player.pos.z - ahead[1]);
-      if (pd < 9) { want = Math.min(want, 2); T.bellT -= dt; if (T.bellT < 0) { audio?.call('tram', Math.hypot(player.pos.x - hx, player.pos.z - hz)); T.bellT = 2.5; } }
+      const { gap, who } = crowd ? clearAhead(T, crowd, 48) : { gap: Infinity };
       if (T.dwell > 0) { T.dwell -= dt; want = 0; }
       else if (toStop < 0.8 && T.v < 1) { T.dwell = 12; T.s = next + 0.6; }
-      T.v += (want - T.v) * Math.min(1, dt * (want > T.v ? 0.5 : 1.5));
-      T.s += T.v * dt;
+      let brake = 1.2; T.blocked = gap < 45 ? who : null;
+      if (gap < Infinity) {
+        const v = Math.sqrt(2 * 1.25 * Math.max(0, gap - 2.6)); // a smooth stop, nose 2.6 m short of them
+        if (v < want) { want = v; if (T.v > v + 0.6) brake = Math.min(9, Math.max(1.5, T.v * T.v / (2 * Math.max(0.4, gap - 1.4)))); }
+        if (gap < 26 && T.v + (T.held || 0) > 0.4) { T.bellT -= dt; if (T.bellT < 0) { const [hx, hz] = at(T.c, T.s); audio?.call('tram', Math.hypot(player.pos.x - hx, player.pos.z - hz)); T.bellT = T.v > 0.5 ? 1.6 : 6; } }
+      }
+      T.held = gap < 4 && T.dwell <= 0 ? (T.held || 0) + dt : 0;
+      T.v += Math.max(-brake * dt, Math.min(0.9 * dt, want - T.v));
+      T.v = Math.max(0, Math.min(T.v, Math.sqrt(2 * 9 * Math.max(0, gap - 0.45)))); // whatever happens: never into somebody
+      T.s += Math.min(T.v * dt, Math.max(0, gap - 0.4));
       if (T.s > T.c.L + 5) { T.s = -len; T.v = 6; }
       // carriages follow the track, each one placed by arc length so the tram bends through curves
       T.meshes.forEach((m, i) => {
@@ -172,18 +210,8 @@ export function buildTram({ data, heightAt, ground, audio }) {
         m.visible = s > -MOD && s < T.c.L + MOD;
       });
     }
+    for (const b of boxes) { const m = b.T.meshes[b.i]; b.x = m.visible ? m.position.x : 1e7; b.z = m.position.z; b.yaw = m.rotation.y - (b.i === N - 1 ? Math.PI : 0); b.v = b.T.v; }
+    crowd?.setBoxes(boxes);
   }
-  // keep the player out of the carriages
-  function push(pos) {
-    for (const T of trams) for (const m of T.meshes) {
-      if (!m.visible) continue;
-      const dx = pos.x - m.position.x, dz = pos.z - m.position.z, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
-      const lx = dx * c - dz * s, lz = dx * s + dz * c; // into the carriage's frame (x across, z along)
-      if (Math.abs(lx) < 1.7 && Math.abs(lz) < MOD / 2 + 0.2 && pos.y < 3.4) {
-        const nx = (lx < 0 ? -1.7 : 1.7) - lx;
-        pos.x += nx * c; pos.z -= nx * s;
-      }
-    }
-  }
-  return { group, update, push, routes, stats: { tracks: ways.length, trams: trams.length, platforms: (data.platforms || []).length } };
+  return { group, update, routes, trams, boxes, solids, stats: { tracks: ways.length, trams: trams.length, platforms: (data.platforms || []).length } };
 }

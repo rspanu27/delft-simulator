@@ -34,7 +34,8 @@ export const PLACES = {
     name: 'X', full: 'X, sports and culture centre',
     lines: [
       'X is where TU Delft students do sports, music, theatre and art.',
-      'Look for the giant yellow X marks on the walls.',
+      'Walk in through the front: the long hall inside, the Playground, runs straight through to the courts behind.',
+      'Out there you can join a game of tennis, beach volleyball or football.',
     ],
   },
   ide: {

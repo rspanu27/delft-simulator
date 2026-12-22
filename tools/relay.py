@@ -72,6 +72,8 @@ async def handle(r, w):
             elif m.get('t') == 's':
                 p['last'] = {k: m.get(k) for k in ('t', 'x', 'y', 'z', 'yaw', 'm', 'w', 'b')}
                 await broadcast({**p['last'], 'id': pid}, pid)
+            elif m.get('t') == 'e' and m.get('e') == 'sport' and isinstance(m.get('d'), dict):
+                await broadcast({'t': 'e', 'id': pid, 'e': 'sport', 'd': m['d']}, pid)
             elif m.get('t') == 'e' and m.get('e') == 'wave':
                 await broadcast({'t': 'e', 'id': pid, 'e': 'wave'}, pid)
     except Exception:

@@ -12,10 +12,9 @@ export function createMap({ data, field, mini, big }) {
   const ring = r => { c.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) c.lineTo(X(p[0]), Z(p[1])); c.closePath(); };
   const line = pts => { c.moveTo(X(pts[0][0]), Z(pts[0][1])); for (const q of pts) c.lineTo(X(q[0]), Z(q[1])); };
   c.fillStyle = '#a9c08a'; c.fillRect(0, 0, W, D);
-  const col = { grass: '#93bd6c', park: '#8fbb68', wood: '#6f9d55', pitch: '#86bf61', paving: '#d7d1c4', water: '#6aa3b3' };
-  for (const k of ['grass', 'park', 'wood', 'pitch', 'paving', 'water']) {
-    c.fillStyle = col[k];
-    for (const a of data.areas) if (a.k === k) { c.beginPath(); a.rings.map(toPts).forEach(ring); c.fill('evenodd'); }
+  const col = { grass: '#93bd6c', park: '#8fbb68', wood: '#6f9d55', pitch: '#86bf61', court: '#c98a63', paving: '#d7d1c4', water: '#6aa3b3' };
+  for (const k of ['grass', 'park', 'wood', 'pitch', 'court', 'paving', 'water']) {
+    for (const a of data.areas) if (a.k === k) { c.fillStyle = a.tone || col[k]; c.beginPath(); a.rings.map(toPts).forEach(ring); c.fill('evenodd'); }
   }
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = col.water;

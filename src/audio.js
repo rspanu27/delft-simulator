@@ -42,6 +42,12 @@ export function createAudio() {
     bell: () => { voice('sine', 2200, 2180, 0.6, 0.2, 2200, 1); voice('sine', 2950, 2930, 0.5, 0.1, 2950, 1, 0.01); },
     shutter: () => { noise(0.05, 0.5, 1500); noise(0.07, 0.4, 1200, 0.09); },
     tram: k => { voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1); voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1, 0.3); },
+    racket: k => { voice('triangle', 420, 190, 0.07, 0.5 * k, 500, 1.5); noise(0.035, 0.35 * k, 1800); },
+    bounce: k => { voice('sine', 190, 90, 0.07, 0.35 * k, 160, 1); },
+    volley: k => { voice('sine', 260, 130, 0.08, 0.55 * k, 220, 1); noise(0.04, 0.2 * k, 900); },
+    kick: k => { voice('sine', 150, 62, 0.11, 0.8 * k, 110, 0.8); noise(0.03, 0.25 * k, 1200); },
+    whistle: k => { voice('square', 2350, 2300, 0.28, 0.06 * k, 2350, 6); voice('square', 2480, 2420, 0.28, 0.05 * k, 2480, 6); },
+    net: k => noise(0.12, 0.2 * k, 700, 0, 'bandpass'),
     ding: () => { voice('sine', 880, 880, 0.25, 0.15, 880, 1); voice('sine', 1320, 1320, 0.35, 0.12, 1320, 1, 0.12); },
   };
   return {

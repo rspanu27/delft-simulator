@@ -31,7 +31,14 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, Applied Sciences, Aerospace, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
 - **Life:** ~320 ducks and geese (`src/animals.js`), ~800 parked and rideable bikes, street lamps, benches.
-- **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop and ring.
+- **People:** students who walk, cycle, talk and sit about (`src/people.js`), each a skinned figure built from a look
+  (`src/character.js`) and moved by a skeleton that places its feet (`src/rig.js`). People and things are solid;
+  everybody steers round everybody else and finds another way when a path is blocked (`src/crowd.js`).
+- **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
+  (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
+  `tools/games.js` plays the games by itself as a check;
+- **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop, ring, and
+  brake for anybody on the track.
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.

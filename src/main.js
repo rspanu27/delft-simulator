@@ -9,7 +9,8 @@ import { buildBuildings } from './buildings.js';
 import { buildTrees } from './trees.js';
 import { buildProps } from './props.js';
 import { buildSign } from './sign.js';
-import { buildTram } from './tram.js';
+import { buildTram, trackFinder } from './tram.js';
+import { createCrowd } from './crowd.js';
 import { buildBridges } from './bridges.js';
 import { buildRouter } from './route.js';
 import { buildPeople } from './people.js';
@@ -26,10 +27,13 @@ import { installTouch } from './touch.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
-import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, defaultLook, randomLook } from './character.js';
+import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, HEIGHTS, BEARDS, EXTRAS, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
 import { solidMaterial, U } from './look.js';
-import { REMOVE_AREAS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE } from './overrides.js';
+import { buildCourts, GROUNDS } from './sports/courts.js';
+import { createSports } from './sports/index.js';
+import { at as inX, local as toX, HALL } from './landmarks/x.js';
+import { REMOVE_AREAS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -73,6 +77,12 @@ async function main() {
   const data = await load(params.get('data') || 'tudelft');
   data.areas = data.areas.filter(a => !REMOVE_AREAS.has(a.id));
   for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
+  // the grounds of X (sports/courts.js draws the courts themselves)
+  for (const a of data.areas) if (GROUNDS.has(a.id)) { a.k = 'court'; if (['w149267263', 'w28326876', 'w28326877', 'w149267264'].includes(a.id)) a.tone = '#6fae58'; if (a.id === 'w737860416') a.tone = '#dcc694'; }
+  for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
+  data.trees.push(...X_TREES.flatMap(q => inX(...q)));
+  data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
+  for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -99,9 +109,11 @@ async function main() {
   };
   landmarks.solids.forEach(addSolid);
   const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
+  // everybody and everything that takes up room, and how people get past each other
+  const crowd = createCrowd({ isFree, trackDist: trackFinder(data) });
   const banks = buildBanks({ data, ground, heightAt, isFree, reeds: MOBILE ? 0.5 : 1 });
   scene.add(banks);
-  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz)) return [px, pz]; } return [x, z]; };
+  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz) && !crowd.hit(px, pz, 0.45)) return [px, pz]; } return [x, z]; };
 
   // the TU Delft letters: in front of the Aula, and behind Echo
   const signs = [], signMat = solidMaterial();
@@ -126,7 +138,7 @@ async function main() {
 
   bar(0.68, 'Planting trees and parking bikes'); await tick();
   const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 0 : 90 });
-  const props = buildProps({ data, heightAt, buildings, ground });
+  const props = buildProps({ data, heightAt, buildings, ground, crowd });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
   for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
@@ -138,14 +150,16 @@ async function main() {
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain);
-  scene.add(buildLights({ lamps: props.lamps, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
+  const courts = buildCourts({ heightAt, crowd, coarse: MOBILE });
+  scene.add(courts.group);
+  scene.add(buildLights({ lamps: props.lamps, floods: courts.lights, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
   const grass = buildGrass({ ground, count: MOBILE ? 8000 : 26000, radius: MOBILE ? 22 : 36 });
   scene.add(grass.mesh);
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
   scene.add(animals.group);
   const tram = buildTram({ data, heightAt, ground, audio });
-  scene.add(tram.group);
+  scene.add(tram.group); tram.solids.forEach(crowd.solid);
   const bridges = buildBridges({ data, ground });
   scene.add(bridges.group);
   const surfaces = buildSurfaces({ data, heightAt });
@@ -158,7 +172,7 @@ async function main() {
   const bounds = [field.x0 + 60, field.z0 + 60, field.x0 + field.W - 60, field.z0 + field.D - 60];
   U.uBounds.value.set(...bounds);
   let edgeToastAt = -1e9;
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, bounds,
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, bounds, crowd,
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast('<b>The edge of the map.</b><br>Campus is the other way: turn back to keep exploring.'); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
@@ -226,7 +240,7 @@ async function main() {
     trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
     trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
   ].filter(Boolean);
-  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, isFree, tram: (data.tram || []).map(t => toPts(t.p)), count: MOBILE ? 8 : 22 });
+  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree, count: MOBILE ? 9 : 26, fine: !MOBILE });
   scene.add(people.group);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
@@ -236,10 +250,12 @@ async function main() {
   const map = createMap({ data, field, mini: $('mini').querySelector('canvas'), big: $('bigmap') });
   const mpUrl = params.get('mp') || CFG.multiplayer;
   const net = createNet({
-    url: mpUrl, scene, camera, labels: $('names'),
+    url: mpUrl, scene, camera, labels: $('names'), crowd,
     getSelf: () => ({ name: look.name, look, pos: player.pos, yaw: player.yaw, mode: player.mode, wave: player.state.waveT > 0, bikeColor: player.bikeColor }),
+    onEvent: m => { if (m.e === 'sport') sports.remote(m); },
     onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = `${n} online`; },
   });
+  const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host });
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
@@ -260,7 +276,8 @@ async function main() {
   $('mini').addEventListener('click', () => openPanel('panel-map'));
 
   // customise
-  const rows = [['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Hairstyle', 'hairStyle', HAIR_STYLES], ['Top', 'top', CLOTHES], ['Top style', 'topStyle', TOP_STYLES], ['Trousers', 'bottom', CLOTHES], ['Shoes', 'shoes', CLOTHES]];
+  const rows = [['Build', 'build', BUILDS], ['Height', 'height', HEIGHTS], ['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Hairstyle', 'hairStyle', HAIR_STYLES], ['Beard', 'beard', BEARDS], ['Top', 'top', CLOTHES], ['Top style', 'topStyle', TOP_STYLES],
+    ['Trousers', 'bottom', CLOTHES], ['Trouser style', 'bottomStyle', BOTTOM_STYLES], ['Shoes', 'shoes', CLOTHES], ['Extra', 'extra', EXTRAS]];
   function fillCustom() {
     $('c-name').value = look.name || '';
     $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${label}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${v}</button>`).join('')}</div>`).join('');
@@ -347,8 +364,8 @@ async function main() {
   // ---- interactions
   let riding = null, inter = null;
   function findInteraction() {
-    const m = player.mode, p = player.pos;
-    if (m === 'bike') return { label: 'Get off the bike', act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
+    const m = player.mode, p = player.pos, game = sports.interaction(); if (sports.playing) return game;
+    if (m === 'bike') return { label: 'Get off the bike', act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true, moved: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
     if (m === 'sign') return { label: 'Climb down', act: () => player.stand() };
     if (m === 'sit' || m === 'sitGround' || m === 'lie') return { label: 'Stand up', act: () => player.stand() };
     if (m !== 'walk') return null;
@@ -363,7 +380,7 @@ async function main() {
       consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(MOBILE ? 'Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : 'WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
     }
     for (const s of props.seats) if (!s.busy) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
-    if (best) return best;
+    if (best) return best; if (game) return game;
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
     return canSharedBike() ? { label: 'Get a bike', act: sharedBike } : null;
   }
@@ -376,7 +393,7 @@ async function main() {
     if (!ui.toldShared) { toast(MOBILE ? '<b>Shared bike.</b> Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : '<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
-  const sit = () => { if (state !== 'play') return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
+  const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
   const wave = () => { if (state !== 'play') return; player.wave(); net.emit('wave'); };
   let photoReq = false;
   addEventListener('keydown', e => {
@@ -395,8 +412,10 @@ async function main() {
     else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast('Time trial cancelled.'); }
   });
   const lock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ } };
+  canvas.addEventListener('mousedown', e => { if (state === 'play' && e.button === 0 && !MOBILE && document.pointerLockElement === canvas) sports.press(); });
   canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
   const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else wave(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
+  sports.onHint = h => touch?.setJump(h);
   $('prompt').addEventListener('click', () => { if (MOBILE) interact(); });     // phones: the prompt itself is a button
   if (MOBILE) document.body.classList.add('touch');
 
@@ -476,6 +495,7 @@ async function main() {
       inter = findInteraction();
       const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
       $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">Tap</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
+      if (!sports.playing) touch?.setJump('Jump');
       touch?.setWave(player.mode === 'sign' ? 'Photo' : 'Wave');   // on the letters the Wave button takes the photo
       $('time').textContent = clock(env.state.hour);
       $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
@@ -499,10 +519,10 @@ async function main() {
     audio.weather(env.state.w.rain);
     hissT -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
-    tram.update(dt, player);
+    tram.update(dt, player, crowd);
     if (state === 'play' && !anyPanel()) player.update(dt);
     else if (state === 'play') player.update(0.0001);
-    tram.push(player.pos);
+    sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, env.state.hour, state === 'play');
     animals.update(dt, player);
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
@@ -573,7 +593,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, banks, net, props, animals, ground, tram, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

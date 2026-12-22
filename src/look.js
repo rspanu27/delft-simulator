@@ -16,7 +16,7 @@ export const palette = {
   roof: '#7d8186', roofPitched: '#5a4a44', roofTile: '#8b4e3c', trim: '#ece9e2', base: '#8f897f',
   glass: '#4f5f69', red: '#c8452f',
   // ground
-  ground: '#8aa565', grass: '#6a9843', park: '#66943f', wood: '#5f8f42', pitch: '#6aaa45',
+  ground: '#8aa565', grass: '#6a9843', park: '#66943f', wood: '#5f8f42', pitch: '#6aaa45', court: '#8a8f5c',
   water: '#3f7a7c', bank: '#6f6a5f', path: '#cdc6b8', road: '#62656a', cycle: '#b0574a', steps: '#bfb8aa',
   paving: '#c3bcae', sand: '#d8c9a3',
   // trees
@@ -67,6 +67,7 @@ export const U = {
   uGlowDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },   // always the real sun, also after sunset (uSunDir turns into the moon)
   uCloudTex: { value: null }, uCloudShadow: { value: 0 }, uCloudLit: { value: lin('#ffffff') }, uCloudShade: { value: lin('#b4c2d4') },
   uLampMap: { value: null }, uLampRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamps: { value: 0 }, // street light (lights.js)
+  uHall: { value: new THREE.Vector4(0, 0, 1, 0) }, uHallBox: { value: new THREE.Vector4(1e6, 1e6, 0, 0) }, // the corridor of X (landmarks/x.js): origin and axis, and w0, w1, v0, v1
   uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the playable area (x0, z0, x1, z1): beyond it, mist
 };
 
@@ -117,7 +118,17 @@ vec3 lampLight(vec3 albedo, vec3 n, vec3 wp) {
   return albedo * vec3(1.0, 0.8, 0.54) * (l * l * uLamps * 1.75 * (0.45 + 0.5 * max(n.y, 0.0)) * (1.0 - smoothstep(3.0, 9.0, wp.y)));
 }
 // everything together: sun or shade, plus the lamps
-vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) { return twoTone(albedo, n, sunShadow(wp, n)) + lampLight(albedo, n, wp); }`;
+// Indoors (one box, the corridor of X): an even light from above, day and night, plus the sun that falls through the roof.
+uniform vec4 uHall, uHallBox;
+vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) {
+  vec2 d = wp.xz - uHall.xy; float w = dot(d, uHall.zw), v = dot(d, vec2(uHall.w, -uHall.z));
+  if (w > uHallBox.x && w < uHallBox.y && v > uHallBox.z && v < uHallBox.w && wp.y < 9.9) {
+    float day = 1.0 - uNight, up = n.y * 0.5 + 0.5;
+    vec3 l = mix(vec3(0.6, 0.62, 0.66), vec3(0.96, 0.96, 0.95), up * 0.75 + 0.25 * smoothstep(0.0, 6.0, wp.y)) * mix(vec3(0.86, 0.8, 0.7), vec3(1.0), day) * mix(0.9, 1.0, abs(dot(n, vec3(uHall.w, 0.0, -uHall.z))));
+    return albedo * (l * (1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.5, wp.y)) * (1.0 - up)) + uSunTint * 0.4 * day * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
+  }
+  return twoTone(albedo, n, sunShadow(wp, n)) + lampLight(albedo, n, wp);
+}`;
 
 // Fog to the horizon colour (distance + analytic height fog), slightly desaturating.
 // Windows. room(): what you see through a pane, a box of a room behind it (walls, ceiling with lamps, floor), traced
@@ -175,6 +186,7 @@ export function solidMaterial(opts = {}) {
     side: opts.side ?? THREE.FrontSide,
     defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0, CONCRETE: opts.concrete ? 1 : 0 },
     vertexShader: /* glsl */`
+      #include <skinning_pars_vertex>
       varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
       uniform float uTime, uWind;
       #if HAS_TINT_ATTR
@@ -185,6 +197,12 @@ export function solidMaterial(opts = {}) {
       #endif
       void main() {
         mat4 m = modelMatrix;
+        vec3 pos0 = position, nrm0 = normal;
+        #ifdef USE_SKINNING // people: the skeleton moves the skin (rig.js)
+        mat4 sk = skinWeight.x * getBoneMatrix(skinIndex.x) + skinWeight.y * getBoneMatrix(skinIndex.y);
+        sk = bindMatrixInverse * sk * bindMatrix;
+        pos0 = (sk * vec4(position, 1.0)).xyz; nrm0 = mat3(sk) * normal;
+        #endif
         #ifdef USE_INSTANCING
         m = m * instanceMatrix;
         #endif
@@ -203,14 +221,14 @@ export function solidMaterial(opts = {}) {
         #if HAS_GLOW
         vGlow = aGlow;
         #endif
-        vec4 wp = m * vec4(position, 1.0);
+        vec4 wp = m * vec4(pos0, 1.0);
         if (uWind > 0.0) { // gentle sway for crowns: grows with height above the trunk, slow gusts in world space
           float h = max(position.y - 2.5, 0.0);
           float g = sin(uTime * 0.9 + wp.x * 0.05 + wp.z * 0.04) * 0.5 + sin(uTime * 2.3 + wp.x * 0.3) * 0.15;
           wp.x += g * h * 0.03 * uWind; wp.z += g * h * 0.02 * uWind;
         }
         vWorld = wp.xyz;
-        vN = normalize(mat3(m) * normal);
+        vN = normalize(mat3(m) * nrm0);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}

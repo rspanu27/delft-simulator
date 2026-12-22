@@ -35,4 +35,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     print(f'serving {os.path.abspath(ROOT)} at http://127.0.0.1:{PORT}/')
+    http.server.ThreadingHTTPServer.request_queue_size = 128  # a page asks for all its modules at once
     http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Handler, directory=ROOT)).serve_forever()

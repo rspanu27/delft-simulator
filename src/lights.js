@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { U } from './look.js';
 
-export function buildLights({ lamps, rings, field, coarse }) {
+export function buildLights({ lamps, rings, field, coarse, floods = [] }) { // floods { x, z, r, k }: sports-ground lights, a wide even pool
   const s = coarse ? 0.5 : 1, W = Math.ceil(field.W * s), H = Math.ceil(field.D * s);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d', { willReadFrequently: true }), X = x => (x - field.x0) * s, Z = z => (z - field.z0) * s;
@@ -23,6 +23,10 @@ export function buildLights({ lamps, rings, field, coarse }) {
     const g = ctx.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), R * s);
     for (let i = 0; i <= 10; i++) { const r = i / 10 * R, v = Math.sqrt((1 + r * r / 25) ** -1.5 * (1 - (r / R) ** 2)); g.addColorStop(i / 10, `rgba(255,255,255,${(v * 0.95).toFixed(3)})`); }
     ctx.fillStyle = g; ctx.fillRect(X(x) - R * s, Z(z) - R * s, 2 * R * s, 2 * R * s);
+  }
+  for (const { x, z, r, k } of floods) {
+    const g = ctx.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r * s); for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, `rgba(255,255,255,${(k * 0.62 * (1 - t * t) ** 1.5).toFixed(3)})`); }
+    ctx.fillStyle = g; ctx.fillRect(X(x) - r * s, Z(z) - r * s, 2 * r * s, 2 * r * s);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, W, H); // dark past the edge
   const px = ctx.getImageData(0, 0, W, H).data, d = new Uint8Array(W * H);

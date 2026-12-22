@@ -22,6 +22,15 @@ export const TERRACES = { 368935907: 'a' };
 // causeway). From street-level photos of both, taken from Mekelweg.
 export const BRIDGE_EDGE = { 368935907: 'kerb', 368935905: 'kerb', 868894157: 'parapet' };
 
+// Around X (from the architects' photographs of the building and the mapped paths): the paved terrace of Café X and the
+// pavement at the back door, the plane trees on the forecourt, and the corridor through the building as a route for
+// people on foot. Points are in X's own frame (landmarks/x.js: w into the building, v along its front).
+export const X_PAVING = [[[-1.6, 26], [-1.6, 96], [0.6, 96], [0.6, 26]], [[39.9, 58.2], [39.9, 79], [65.4, 79], [65.4, 33.4], [59.5, 33.4], [59.5, 55.4], [56.3, 58.2]], [[50, 80], [50, 91.5], [62, 91.5], [62, 80]]];
+export const X_TREES = [[-11.6, 43.2], [-11.6, 36.2], [-18.8, 40], [-18.4, 31.9]];
+export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
+// buildings whose height the map does not know: the tennis hall beside the clay courts, the small sheds
+export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2 };
+
 // Paving style of paths and paved areas: the 3mE causeway and forecourt are purple-brown clay brick.
 export const PATH_STYLE = { 868894157: 'brick', 724759524: 'brick', 461183275: 'brick' };
 export const AREA_STYLE = { w346083932: 'brick', w200770524: 'brick' };

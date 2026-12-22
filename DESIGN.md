@@ -89,6 +89,7 @@ the user's own street-level photos of the 3mE and IDE approaches:
 - The 3mE causeway: purple-brown brick, low yellow-brick parapets with a stone coping, benches facing in; the
   entrance with a canopy, four roof statues and the white tower behind. The IDE walkway: grey tiles, a low concrete
   kerb and no railing, broad terraces down to the water at the IDE end (no boulders).
-- Characters: faces with eyes, brows, nose, mouth and ears; hair that frames the face instead of covering it.
+- Characters: one smooth skinned body per person, shaped by build, height, hair, clothes and extras; faces with eyes
+  that blink, brows, nose, mouth and ears. Feet are planted, never slide; every change of pose cross-fades.
 - Trees: lumpier crowns with leaf clusters, finer crowns close up. Buildings: window reveals, sills, mullions,
   blinds, sky reflections, wall grain and brick coursing.

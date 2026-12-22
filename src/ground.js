@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { palette } from './look.js';
 import { toPts, rng } from './geom.js';
 
-const LAND = ['grass', 'park', 'wood', 'pitch', 'paving'];
+const LAND = ['grass', 'park', 'wood', 'pitch', 'court', 'paving']; // court: a sports ground with its own surface (sports/courts.js)
 
 function shapes(data) {
   const water = data.areas.filter(a => a.k === 'water').map(a => a.rings.map(toPts));
@@ -28,7 +28,7 @@ function paintAll(ctx, data, field, s, mode) {
 
   // land cover
   for (const k of LAND) {
-    if (mode === 'mask' && !['pitch', 'paving'].includes(k)) continue;
+    if (mode === 'mask' && !['pitch', 'court', 'paving'].includes(k)) continue;
     if (mode === 'grass' && !['grass', 'park', 'pitch'].includes(k)) continue;
     ctx.fillStyle = mode === 'color' ? palette[k] : mode === 'mask' ? '#f00' : '#fff';
     for (const a of data.areas) if (a.k === k) { ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd'); }
@@ -36,6 +36,7 @@ function paintAll(ctx, data, field, s, mode) {
   const tram = (data.tram || []).map(t => toPts(t.p));
   if (mode === 'grass') { // paths, tram tracks and water are not lawn
     ctx.fillStyle = ctx.strokeStyle = '#000';
+    for (const a of data.areas) if (a.k === 'court' || a.k === 'paving') { ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd'); }
     for (const t of tram) { ctx.lineWidth = 4 * s; ctx.beginPath(); line(t); ctx.stroke(); }
     for (const a of water) { ctx.beginPath(); a.forEach(ring); ctx.fill('evenodd'); }
     for (const w of ways) { ctx.lineWidth = (w.w + 1) * s; ctx.beginPath(); line(toPts(w.p)); ctx.stroke(); }

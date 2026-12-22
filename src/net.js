@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { createCharacter } from './character.js';
 import { rideBike } from './bike.js';
+import { strideOf } from './rig.js';
 
 const clean = s => String(s || '').replace(/[^\p{L}\p{N} _.\-']/gu, '').slice(0, 18).trim();
 
-export function createNet({ url, scene, camera, labels, getSelf, onStatus, onEvent }) {
+export function createNet({ url, scene, camera, labels, getSelf, crowd, onStatus, onEvent }) {
   const peers = new Map();
   let ws = null, id = null, sendT = 0, retry = 1, closed = false, lastSent = '';
 
@@ -30,12 +31,12 @@ export function createNet({ url, scene, camera, labels, getSelf, onStatus, onEve
       const char = createCharacter();
       const label = document.createElement('div'); label.className = 'name-tag'; labels.appendChild(label);
       p = { id: pid, char, label, rig: new THREE.Group(), buf: [], name: 'Student', mode: 'walk', bike: null, phase: 0, wave: 0, t: 0 };
-      p.rig.add(char.root); scene.add(p.rig);
+      p.rig.add(char.root); scene.add(p.rig); p.body = crowd?.body({ kind: 'peer', on: false, r: 0.33 });
       peers.set(pid, p);
     }
     return p;
   }
-  function drop(p) { scene.remove(p.rig); p.label.remove(); }
+  function drop(p) { scene.remove(p.rig); p.label.remove(); p.char.dispose(); if (p.body) crowd.drop(p.body); }
   function handle(m) {
     if (m.t === 'welcome') { id = m.id; onStatus?.('online', m.count); }
     else if (m.t === 'hello' || m.t === 'join') { if (m.id === id) return; const p = peer(m.id); p.name = clean(m.name) || 'Student'; p.label.textContent = p.name; if (m.look) p.char.setLook(m.look); }
@@ -70,11 +71,14 @@ export function createNet({ url, scene, camera, labels, getSelf, onStatus, onEve
       p.rig.rotation.y = a.yaw + Math.atan2(Math.sin(c.yaw - a.yaw), Math.cos(c.yaw - a.yaw)) * k;
       if (c.mode === 'bike' && !p.bike) { p.bike = rideBike(c.b || '#1f1f22'); p.rig.add(p.bike.group); }
       if (c.mode !== 'bike' && p.bike) { p.rig.remove(p.bike.group); p.bike = null; }
-      p.t += dt; p.phase = (p.phase + moved / 2.7) % 1; p.dist = (p.dist || 0) + moved;
+      p.t += dt; p.v = (p.v || 0) + (Math.min(12, moved / Math.max(dt, 1e-3)) - (p.v || 0)) * Math.min(1, dt * 8); p.phase = (p.phase + moved / strideOf(Math.max(0.4, p.v))) % 1; p.dist = (p.dist || 0) + moved;
+      if (p.body) Object.assign(p.body, { on: true, x, y, z, vx: p.v * -Math.sin(p.rig.rotation.y), vz: p.v * -Math.cos(p.rig.rotation.y), r: p.bike ? 0.42 : 0.33 });
+      if (p.act) { p.act.u += dt / p.act.time; if (p.act.u >= 1) p.act = null; }
       if (p.bike) p.bike.spin(p.dist);
       p.wave = Math.max(0, p.wave - dt);
       const mode = c.mode === 'sign' ? 'sitHigh' : c.mode === 'walk' ? 'walk' : c.mode;
-      p.char.pose({ mode, phase: p.phase, k: Math.min(1, moved / dt / 2.9), run: THREE.MathUtils.clamp((moved / dt - 2.9) / 3.3, 0, 1), t: p.t, wave: c.w || p.wave > 0 ? 1 : 0, crank: p.dist / 0.34 / 2.4 / (Math.PI * 2) });
+      p.waveK = (p.waveK || 0) + ((c.w || p.wave > 0 ? 1 : 0) - (p.waveK || 0)) * Math.min(1, dt * 8);
+      p.char.pose({ mode, phase: p.phase, speed: p.v, t: p.t, wave: p.waveK, halt: p.bike && p.v < 0.4 ? 1 : 0, act: p.act, crank: p.dist / 0.34 / 2.4 / (Math.PI * 2) }, dt);
       // name tag
       v.set(x, y + 2.15, z).project(camera);
       const vis = showNames && v.z < 1 && camera.position.distanceTo(p.rig.position) < 70;
@@ -84,7 +88,7 @@ export function createNet({ url, scene, camera, labels, getSelf, onStatus, onEve
   }
   return {
     connect, update, peers,
-    emit(e) { send({ t: 'e', e }); },
+    emit(e, d) { send(d ? { t: 'e', e, d } : { t: 'e', e }); },
     rename(name, look) { send({ t: 'hello', name: clean(name) || 'Student', look }); },
     close() { closed = true; ws?.close(); },
     get online() { return ws?.readyState === 1; },

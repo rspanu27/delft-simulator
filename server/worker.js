@@ -4,9 +4,9 @@
 // Protocol (all JSON):
 //   client -> server  { t: 'hello', name, look }            once, and again when the player changes look or name
 //                     { t: 's', x, y, z, yaw, m, w, b }      position and pose, ~10 per second
-//                     { t: 'e', e: 'wave' }                  a one-off event
+//                     { t: 'e', e: 'wave' | 'sport', d? }    a one-off event (sport: a hit, a point, a kick)
 //   server -> client  { t: 'welcome', id, count }, { t: 'join' | 'hello', id, name, look }, { t: 's', id, ... },
-//                     { t: 'e', id, e }, { t: 'leave', id }, { t: 'count', count }
+//                     { t: 'e', id, e, d? }, { t: 'leave', id }, { t: 'count', count }
 // Limits: 64 players per room, messages over 1 KB dropped, at most ~30 messages per second per player.
 // Deploy: see server/README.md (free Cloudflare account, `npx wrangler deploy`).
 
@@ -60,6 +60,9 @@ export class Campus {
       const n = v => (Number.isFinite(v) ? Math.max(-5000, Math.min(5000, v)) : 0);
       p.last = { t: 's', x: n(m.x), y: n(m.y), z: n(m.z), yaw: n(m.yaw), m: String(m.m || 'walk').slice(0, 10), w: m.w ? 1 : 0, b: /^#[0-9a-f]{6}$/i.test(m.b) ? m.b : '#1f1f22' };
       this.broadcast({ ...p.last, id: p.id }, p);
+    } else if (m.t === 'e' && m.e === 'sport' && m.d && typeof m.d === 'object') { // a hit, a point, a kick: only short words, numbers and short lists of numbers
+      const d = {}; for (const [k, v] of Object.entries(m.d).slice(0, 8)) if (/^[a-z]{1,2}$/.test(k)) { if (typeof v === 'string' && /^[a-z0-9]{1,12}$/i.test(v)) d[k] = v; else if (Number.isFinite(v)) d[k] = v; else if (Array.isArray(v) && v.length <= 6 && v.every(Number.isFinite)) d[k] = v; }
+      this.broadcast({ t: 'e', id: p.id, e: 'sport', d }, p);
     } else if (m.t === 'e' && m.e === 'wave') {
       this.broadcast({ t: 'e', id: p.id, e: 'wave' }, p);
     }

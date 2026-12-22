@@ -44,7 +44,7 @@ function lampGeo() {
   ]);
 }
 
-export function buildProps({ data, heightAt, buildings, ground }) {
+export function buildProps({ data, heightAt, buildings, ground, crowd }) {
   const r = rng(7), group = new THREE.Group(), mat = solidMaterial();
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const freeAt = (x, z) => !inBuilding(x, z) && !ground.water(x, z);
@@ -96,6 +96,9 @@ export function buildProps({ data, heightAt, buildings, ground }) {
       for (const s of [-1, 1]) seats.push({ x: x - Math.sin(yaw) * 0.65 * s, z: z - Math.cos(yaw) * 0.65 * s, yaw: yaw + (s > 0 ? Math.PI : 0), kind: 'picnic' });
     }
   }
+  const line = (x, z, yaw, half, r, h, off = 0) => { const ux = Math.cos(yaw), uz = -Math.sin(yaw), ox = Math.sin(yaw) * off, oz = Math.cos(yaw) * off; return crowd?.solid({ ax: x - ux * half + ox, az: z - uz * half + oz, bx: x + ux * half + ox, bz: z + uz * half + oz, r, h }); };
+  for (const b of benches) line(b.x, b.z, b.yaw, 0.78, 0.2, 0.9);
+  for (const p of picnics) line(p.x, p.z, p.yaw, 0.6, 0.62, 0.8);
   place(benchGeo(), benches, 260);
   place(picnicGeo(), picnics, 260);
 
@@ -140,7 +143,7 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   // only the bikes near the camera are drawn: update() packs them into the mesh again when the camera has moved or a
   // bike was taken, parked or added
   const BIKE_FAR = 170, packed = { x: 1e9, z: 1e9 };
-  const setBike = (i, show = true) => { bikes[i].hidden = !show; packed.x = 1e9; };
+  const setBike = (i, show = true) => { bikes[i].hidden = !show; packed.x = 1e9; if (show && bikes[i].moved) stand(bikes[i]); };
   function update(cam) {
     for (const m of chunks) m.visible = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius < m.userData.far;
     if (Math.hypot(cam.x - packed.x, cam.z - packed.z) < 10) return;
@@ -153,7 +156,9 @@ export function buildProps({ data, heightAt, buildings, ground }) {
     }
     bikeMesh.count = n; bikeMesh.instanceMatrix.needsUpdate = true; if (bikeMesh.instanceColor) bikeMesh.instanceColor.needsUpdate = true;
   }
-  bikes.forEach((b, i) => { b.i = i; bikeGrid.add(b, b.x, b.z, b.x, b.z); });
+  // a parked bike is as solid as a bike; the capsule moves with it when it is parked somewhere else
+  const stand = b => { if (!crowd) return; const s = seg(b), c = crowd.solid({ ax: s[0], az: s[1], bx: s[2], bz: s[3], r: 0.13, h: 1.05, gone: () => b.solid !== c || !!b.hidden }); b.solid = c; if (b.moved) (crowd.loose ||= []).push(c); };
+  bikes.forEach((b, i) => { b.i = i; bikeGrid.add(b, b.x, b.z, b.x, b.z); stand(b); });
   bikeMesh.setColorAt(0, col.set('#ffffff')); // the shader needs the colour attribute from the first frame
   bikeMesh.frustumCulled = false; bikeMesh.count = 0;
   group.add(bikeMesh);
@@ -161,7 +166,7 @@ export function buildProps({ data, heightAt, buildings, ground }) {
     const b = { x, z, yaw, color, parked: true, i: bikes.length };
     if (!fits(b)) return null;
     bikes.push(b); spacing.add(b, x, z, x, z);
-    setBike(b.i); bikeGrid.add(b, x, z, x, z); return b;
+    setBike(b.i); bikeGrid.add(b, x, z, x, z); stand(b); return b;
   };
 
   // ---- street lamps along roads and wide paths, every ~30 m, on alternating sides
@@ -184,6 +189,7 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   // thin out lamps that ended up within 12 m of each other (parallel paths)
   const lampGrid = new Grid(12), kept = [];
   for (const l of lamps) { if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
+  for (const l of kept) crowd?.post(l.x, l.z, 0.09, 5);
   place(lampGeo(), kept, 520);
 
   return { group, update, bikes, bikeGrid, bikeMesh, setBike, addBike, seats, lamps: kept, nearestPath,
