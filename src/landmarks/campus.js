@@ -13,6 +13,7 @@
 //   The Ridge: no photo found; six storeys of brick with French balconies is a guess.
 import * as THREE from 'three';
 import { std, walls, cap, band, merge, ccw, offset, stick, skirt, clearGlass, gridMaterial } from './kit.js';
+import { inside, closest } from '../geom.js';
 import { label } from '../label.js';
 
 const ROOF = '#66696b', ring0 = b => ccw(b.rings[0].map(p => [...p])), one = (a, b, y0, y1, hex, o = {}) => walls([a, b], y0, y1, hex, { ...o, skip: p => p === b });
@@ -47,7 +48,10 @@ export function mining({ building, solidMat }) {
   S.push(...band(outer, y, y + 0.9, 0.08, '#4b4441'), ...band(outer, y + 5.75, y + 5.98, 0.05, STONE), ...band(outer, y + EAVE - 0.35, y + EAVE + 0.1, 0.4, STONE));
   // slate slopes from the eaves to a flat top; the outline without its small steps, so the slopes stay clean
   const plain = (r, eps) => { const keep = (a, b) => { let best = 0, k = -1; for (let i = a + 1; i < b; i++) { const p = r[i], A = r[a], B = r[b % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, d = Math.abs((B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0])) / L; if (d > best) { best = d; k = i; } } return best > eps ? [...keep(a, k), ...keep(k, b)] : [r[a]]; }; let far = 0; r.forEach((p, i) => { if (Math.hypot(p[0] - r[0][0], p[1] - r[0][1]) > Math.hypot(r[far][0] - r[0][0], r[far][1] - r[0][1])) far = i; }); return [...keep(0, far), ...keep(far, r.length)]; };
-  const O = plain(outer, 1.2), top = offset(O, -4.6), C = courts.map(r => plain(r, 3.5)), ctop = C.map(r => offset(r, 3.2));
+  const inset = (r, d) => offset(r, -d).map((q, i) => { // where the outline is too narrow for that, stop in the middle: the flat top must not reach past the eaves
+    let best = 0, f = 0; for (let k = 1; k <= 20; k++) { const x = r[i][0] + (q[0] - r[i][0]) * k / 20, z = r[i][1] + (q[1] - r[i][1]) * k / 20; if (!inside([r], x, z)) break; const c = Math.min(...r.map((p, j) => closest(x, z, ...p, ...r[(j + 1) % r.length])[2])); if (c > best + 1e-6) { best = c; f = k / 20; } }
+    return [r[i][0] + (q[0] - r[i][0]) * f, r[i][1] + (q[1] - r[i][1]) * f]; });
+  const O = plain(outer, 1.2), top = inset(O, 4.6), C = courts.map(r => plain(r, 3.5)), ctop = C.map(r => offset(r, 3.2));
   S.push(cap([outer, ...courts], y + EAVE + 0.02, SLATE), cap([offset(O, -0.2), ...courts], y + EAVE + 0.04, '#b5a993', true), skirt(top, y + TOP, offset(O, -0.2), y + EAVE + 0.06, SLATE, false), cap([top, ...ctop], y + TOP, '#5b6066')); C.forEach((r, i) => S.push(skirt(offset(r, 0.2), y + EAVE + 0.06, ctop[i], y + TOP, SLATE, false)));
   // glass over the two courts
   const glass = clearGlass(null, 0, 0, { list: courts.map(r => cap([offset(r, 0.3)], y + EAVE - 0.6, '#a9c4c6')) }); for (const r of courts) for (const e of edges(r)) if (e.L > 8) for (let s = 1.5; s < e.L; s += 3) { const [x, z] = e.at(s, -0.6), [x2, z2] = e.at(s, -5); S.push(stick([x, y + EAVE - 0.5, z], [x2, y + EAVE - 0.5, z2], 0.08, 0.14, '#e6e8e6', [e.u[0], 0, e.u[1]])); } courts.forEach(r => S.push(cap([r], y + 0.05, '#b9b3a7')));

@@ -13,10 +13,10 @@ free plan covers it for a campus-sized audience. Up to 64 players share one room
    npx wrangler deploy
    ```
 
-3. Wrangler prints a URL like `https://campus-delft-relay.<your-subdomain>.workers.dev`. In `index.html` set:
+3. Wrangler prints a URL like `https://delft-simulator-relay.<your-subdomain>.workers.dev`. In `index.html` set:
 
    ```js
-   window.CAMPUS_CONFIG = { multiplayer: 'wss://campus-delft-relay.<your-subdomain>.workers.dev' };
+   window.CAMPUS_CONFIG = { multiplayer: 'wss://delft-simulator-relay.<your-subdomain>.workers.dev' };
    ```
 
 4. Redeploy the site. The clock chip shows "N online" when connected.

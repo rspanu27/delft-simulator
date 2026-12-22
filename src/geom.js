@@ -113,8 +113,8 @@ export function corridorQuad(p, ext = 0.4) {
 export function passageAt(rec, x, z) {
   if (!rec.passages) return 0;
   for (const p of rec.passages) {
-    const c = closest(x, z, p.ax, p.az, p.bx, p.bz);
-    if (c[2] < p.hw * p.hw) return p.clear;
+    const dx = p.bx - p.ax, dz = p.bz - p.az, L = Math.hypot(dx, dz) || 1, s = ((x - p.ax) * dx + (z - p.az) * dz) / L; // the same shape as corridorQuad: what you see is where you can walk
+    if (s > -0.4 && s < L + 0.4 && Math.abs((x - p.ax) * dz - (z - p.az) * dx) / L < p.hw) return p.clear;
   }
   return 0;
 }
@@ -139,25 +139,40 @@ export function wallPieces(ring, passages) {
   return out;
 }
 
-// Inside a building: the two side walls and the ceiling of each passage, clipped to the footprint.
-// sides: { a, b } wound so that walls() style "outward" (dz, -dx) faces into the corridor.
-export function passageInteriors(rings, passages) {
+// The convex polygon of a clipped by the convex quad q (wound as corridorQuad winds it).
+function clipToQuad(a, q) {
+  let s = 0; for (let i = 0; i < 4; i++) { const u = q[i], v = q[(i + 1) % 4]; s += u[0] * v[1] - v[0] * u[1]; }
+  for (let i = 0; i < 4 && a.length; i++) {
+    const u = q[i], v = q[(i + 1) % 4], side = p => ((v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])) * Math.sign(s), out = [];
+    for (let k = 0; k < a.length; k++) {
+      const m = a[k], n = a[(k + 1) % a.length], dm = side(m), dn = side(n);
+      if (dm >= 0) out.push(m);
+      if ((dm > 0 && dn < 0) || (dm < 0 && dn > 0)) { const t = dm / (dm - dn); out.push([m[0] + (n[0] - m[0]) * t, m[1] + (n[1] - m[1]) * t]); }
+    }
+    a = out;
+  }
+  return a.length > 2 ? a : [];
+}
+
+// Inside a building: the walls and the ceiling around its passages, cut to the footprint. The corridors together are one
+// open space: its walls are the corridor edges that lie inside the building and in no other corridor, so there is
+// always solid building behind them and one face each is enough.
+// sides: { a, b } wound so that walls() style "outward" (dz, -dx) faces into the corridor. ceil: convex polygons.
+// triangles: the footprint cut into triangles ([[x, z] x 3]).
+export function passageInteriors(rings, passages, triangles) {
   const out = [];
   for (const p of passages || []) {
     const q = corridorQuad(p, 0.4), parts = { clear: p.clear, sides: [], ceil: [] };
-    // side lines: q0->q1 (left of the path) and q2->q3 (right)
-    for (const [s, e] of [[q[0], q[1]], [q[2], q[3]]]) for (const [t0, t1] of clipToPolygon(rings, s[0], s[1], e[0], e[1])) {
-      const A = [s[0] + (e[0] - s[0]) * t0, s[1] + (e[1] - s[1]) * t0], B = [s[0] + (e[0] - s[0]) * t1, s[1] + (e[1] - s[1]) * t1];
-      parts.sides.push({ a: A, b: B });
+    const others = passages.filter(o => o !== p).map(o => corridorQuad({ ...o, hw: o.hw - 0.01 }, 0.39));
+    for (let k = 0; k < 4; k++) {
+      const s = q[k], e = q[(k + 1) % 4], at = t => [s[0] + (e[0] - s[0]) * t, s[1] + (e[1] - s[1]) * t], len = Math.hypot(e[0] - s[0], e[1] - s[1]);
+      for (const [t0, t1] of clipToPolygon(rings, s[0], s[1], e[0], e[1])) {
+        const cuts = others.map(o => clipConvex(s[0], s[1], e[0], e[1], o)).filter(c => c && c[1] - c[0] > 1e-4).sort((x, y) => x[0] - y[0]);
+        let from = t0;
+        for (const [c0, c1] of [...cuts, [t1, t1]]) { const to = Math.min(c0, t1); if ((to - from) * len > 0.02) parts.sides.push({ a: at(from), b: at(to) }); from = Math.max(from, c1); }
+      }
     }
-    // ceiling: the corridor's centre line clipped to the footprint, widened back to the corridor
-    const L = Math.hypot(p.bx - p.ax, p.bz - p.az) || 1, ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L;
-    const ax = p.ax - ux * 0.4, az = p.az - uz * 0.4, bx = p.bx + ux * 0.4, bz = p.bz + uz * 0.4, nx = -uz * p.hw, nz = ux * p.hw;
-    for (const [t0, t1] of clipToPolygon(rings, ax, az, bx, bz)) {
-      const s0 = Math.max(0, t0 - 0.05), s1 = Math.min(1, t1 + 0.05);
-      const A = [ax + (bx - ax) * s0, az + (bz - az) * s0], B = [ax + (bx - ax) * s1, az + (bz - az) * s1];
-      parts.ceil.push([[A[0] + nx, A[1] + nz], [B[0] + nx, B[1] + nz], [B[0] - nx, B[1] - nz], [A[0] - nx, A[1] - nz]]);
-    }
+    for (const t of triangles) { const c = clipToQuad(t, q); if (c.length) parts.ceil.push(c); }
     if (parts.sides.length || parts.ceil.length) out.push(parts);
   }
   return out;

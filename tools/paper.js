@@ -1,0 +1,70 @@
+// tools/paper.js: look for walls that are thin as paper, the way a player would meet them. From eye height, every few
+// metres along the paths, rays go out in all directions. What the first thing they meet looks like:
+//   back:  the back of a face that is only drawn from the front. The player looks straight through it into nothing.
+//   paper: a face with another one right behind it (under `thin` metres), looking the other way: a sheet.
+//   const A = await import('/tools/paper.js'); A.look()                    all of campus, share k of n: look({ k: 0, n: 4 })
+//   A.look({ at: [[x, z], ...], rays: 2000 })                              from these places
+let cache = null;
+const C = 4;
+function world() { // every triangle of the buildings, landmarks and street things, in a grid (instanced things are left out)
+  if (cache) return cache;
+  const T = window.toolkit, V = T.camera.position.constructor, tris = [], grid = new Map(), a = new V(), b = new V(), c = new V(), e1 = new V(), e2 = new V(), n = new V();
+  const skip = new Set([T.people.group, T.trees.group, T.traffic.group, T.animals?.group, T.ground?.group].filter(Boolean));
+  T.scene.updateMatrixWorld(true);
+  (function walk(o, name) {
+    if (skip.has(o) || !o.visible) return; name = o.name || name;
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.material.transparent && o.geometry.attributes.normal && !o.geometry.isInstancedBufferGeometry) {
+      const g = o.geometry, P = g.attributes.position, I = g.index, m = o.matrixWorld, N = I ? I.count : P.count, at = i => (I ? I.getX(i) : i);
+      for (let i = 0; i < N; i += 3) {
+        a.fromBufferAttribute(P, at(i)).applyMatrix4(m); b.fromBufferAttribute(P, at(i + 1)).applyMatrix4(m); c.fromBufferAttribute(P, at(i + 2)).applyMatrix4(m);
+        if (Math.max(a.y, b.y, c.y) < 0.45) continue; // the ground and what lies on it
+        const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z); if (x1 - x0 > 400 || z1 - z0 > 400) continue; // the sky
+        e1.subVectors(b, a); e2.subVectors(c, a); n.crossVectors(e1, e2); if (n.length() < 1e-6) continue; n.normalize();
+        const t = { p: [a.x, a.y, a.z, e1.x, e1.y, e1.z, e2.x, e2.y, e2.z], n: [n.x, n.y, n.z], name, q: 0, dbl: o.material.side === 2 }; tris.push(t);
+        for (let x = Math.floor(x0 / C); x <= Math.floor(x1 / C); x++) for (let z = Math.floor(z0 / C); z <= Math.floor(z1 / C); z++) { const k = x * 100003 + z; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(t); }
+      }
+    }
+    for (const k of o.children) walk(k, name);
+  })(T.scene, '');
+  return (cache = { tris, grid });
+}
+const hit = (o, d, t) => { // Moller-Trumbore, both sides
+  const p = t.p, px = d[1] * p[8] - d[2] * p[7], py = d[2] * p[6] - d[0] * p[8], pz = d[0] * p[7] - d[1] * p[6], det = p[3] * px + p[4] * py + p[5] * pz; if (det < 1e-9 && det > -1e-9) return -1;
+  const f = 1 / det, sx = o[0] - p[0], sy = o[1] - p[1], sz = o[2] - p[2], u = f * (sx * px + sy * py + sz * pz); if (u < -1e-5 || u > 1.00001) return -1;
+  const qx = sy * p[5] - sz * p[4], qy = sz * p[3] - sx * p[5], qz = sx * p[4] - sy * p[3], v = f * (d[0] * qx + d[1] * qy + d[2] * qz); if (v < -1e-5 || u + v > 1.00001) return -1;
+  return f * (p[6] * qx + p[7] * qy + p[8] * qz);
+};
+let Q = 0;
+function cast(grid, o, d, reach) { // all hits, near to far, cell by cell (stops one cell after the first)
+  Q++; const h = Math.hypot(d[0], d[2]) || 1e-9, out = []; let x = Math.floor(o[0] / C), z = Math.floor(o[2] / C), s = 0, first = Infinity;
+  const sx = Math.sign(d[0]) || 1, sz = Math.sign(d[2]) || 1, dx = Math.abs(C / (d[0] || 1e-9)), dz = Math.abs(C / (d[2] || 1e-9)); let tx = ((x + (sx > 0)) * C - o[0]) / (d[0] || 1e-9 * sx), tz = ((z + (sz > 0)) * C - o[2]) / (d[2] || 1e-9 * sz); void h;
+  while (s < reach && s < first + 1.5) {
+    for (const t of grid.get(x * 100003 + z) || []) { if (t.q === Q) continue; t.q = Q; const k = hit(o, d, t); if (k > 0.001 && k < reach) { out.push([k, t]); if (k < first) first = k; } }
+    if (tx < tz) { s = tx; tx += dx; x += sx; } else { s = tz; tz += dz; z += sz; }
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+export function look({ k = 0, n = 1, at = null, step = 9, rays = 500, thin = 0.05, reach = 60, eye = 1.65 } = {}) {
+  const T = window.toolkit, { grid, tris } = world(), t0 = performance.now(), from = [], seen = new Set(), out = new Map(), count = { back: 0, paper: 0 };
+  if (at) from.push(...at); else for (const p of T.data.paths) { const q = p.p; for (let i = 2; i < q.length; i += 2) { const L = Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); for (let s = 0; s < L; s += step) { const x = q[i - 2] + (q[i] - q[i - 2]) * s / L, z = q[i - 1] + (q[i + 1] - q[i - 1]) * s / L, c = Math.round(x / step) * 10007 + Math.round(z / step); if (seen.has(c) || !T.edge.inside(x, z) || !T.isFree(x, z)) continue; seen.add(c); from.push([x, z]); } } }
+  const rings = new Map(); for (const b of T.data.buildings) if (!b.mh) { const q = b.rings[0]; for (let i = 0; i < q.length; i += 2) for (const [u, v] of [[-1, -1], [0, 0], [1, 1], [-1, 1], [1, -1]]) { const c = `${Math.floor(q[i] / 64) + u},${Math.floor(q[i + 1] / 64) + v}`; if (!rings.has(c)) rings.set(c, new Set()); rings.get(c).add(q); } }
+  const within = (q, x, z) => { let r = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) r = !r; return r; };
+  const indoors = (x, z) => [...(rings.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) || [])].some(q => within(q, x, z));
+  let places = 0, cut = 0;
+  for (let i = k; i < from.length; i += n) {
+    if (performance.now() - t0 > 40000) { cut = from.length - i; break; }
+    const [x, z] = from[i], o = [x, T.heightAt(x, z) + eye, z]; places++; let own = at ? 1 : 0; // indoors only counts in a passage: something overhead, open to the sides
+    if (!own) { const u = cast(grid, o, [0.001, 1, 0.001], 60)[0]; if (u && u[1].n[1] > 0.1) continue; } // under a roof seen from inside: not a place to stand
+    if (!own && indoors(x, z)) { let open = 0; for (let j = 0; j < 12; j++) { const H = cast(grid, o, [Math.cos(j * 0.5236), 0, Math.sin(j * 0.5236)], 12), f = H[0]; if (f && f[1].n[0] * Math.cos(j * 0.5236) + f[1].n[2] * Math.sin(j * 0.5236) > 0) open = -99; } if (open < 0) continue; }
+    if (!own && [0, 1, 2, 3, 4, 5, 6, 7].some(j => cast(grid, o, [Math.cos(j * 0.785), 0, Math.sin(j * 0.785)], 0.7).length)) continue; // nobody stands that close
+    for (let r = 0; r < rays; r++) { // evenly over the sphere, from a little below the horizon up
+      const y = -0.12 + 1.05 * (r + 0.5) / rays, w = Math.sqrt(Math.max(0, 1 - y * y)), a = r * 2.399963, d = [Math.cos(a) * w, y, Math.sin(a) * w], H = cast(grid, o, d, reach); if (!H.length) continue;
+      const [s, t] = H[0], f = t.n[0] * d[0] + t.n[1] * d[1] + t.n[2] * d[2]; let kind = null;
+      if (t.dbl) continue; if (f > 0.02) { if (!H.some(([u, v]) => u - s < 0.02 && v.n[0] * d[0] + v.n[1] * d[1] + v.n[2] * d[2] < 0)) kind = 'back'; }
+      else if (f < -0.15) { const b = H.find(([u, v]) => u > s && v.n[0] * d[0] + v.n[1] * d[1] + v.n[2] * d[2] > 0); if (b && (b[0] - s) * -f < thin && Math.min(Math.hypot(t.p[3], t.p[4], t.p[5]), Math.hypot(t.p[6], t.p[7], t.p[8]), Math.hypot(t.p[6] - t.p[3], t.p[7] - t.p[4], t.p[8] - t.p[5])) > 0.45 && !H.some(([u, v]) => u > s && u < b[0] + 0.05 && v !== b[1] && v.n[0] * d[0] + v.n[1] * d[1] + v.n[2] * d[2] < 0)) kind = 'paper'; }
+      if (!kind) continue; count[kind]++;
+      const hx = o[0] + d[0] * s, hy = o[1] + d[1] * s, hz = o[2] + d[2] * s, key = `${kind}|${t.name}|${Math.round(hx / 8)}|${Math.round(hz / 8)}`, e = out.get(key) || { kind, mesh: t.name.replace('landmark:', ''), n: 0, hit: [hx, hy, hz].map(v => +v.toFixed(1)), eye: [x, z].map(v => +v.toFixed(1)), nrm: t.n.map(v => +v.toFixed(1)) }; e.n++; out.set(key, e);
+    }
+  }
+  return { tris: tris.length, places, cut, ms: Math.round(performance.now() - t0), count, list: [...out.values()].sort((a, b) => b.n - a.n) };
+}

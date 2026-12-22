@@ -96,15 +96,14 @@ function walls(B, r, y0, y1, base, top, col, kind, style, passages = null) {
   }
 }
 
-// The inside of each passage: two side walls and a ceiling at the headroom.
+// The inside of each passage: its walls and a ceiling at the headroom.
 function passages(B, rings, list, foot, base, col) {
-  const dark = col.map(c => c * 0.72);
-  for (const p of passageInteriors(rings, list)) {
+  const dark = col.map(c => c * 0.72), V = THREE.Vector2, R = rings.map(r => r.map(p => new V(p[0], p[1]))), all = R.flat();
+  const triangles = THREE.ShapeUtils.triangulateShape(R[0], R.slice(1)).map(f => f.map(i => [all[i].x, all[i].y]));
+  for (const p of passageInteriors(rings, list, triangles)) {
     const yc = base + p.clear;
-    for (const s of p.sides) { // face into the corridor: walls() faces (dz, -dx) of a->b, so draw both ways
-      walls(B, [s.a, s.b], foot, yc, base, 0, dark, 2, NO_STYLE);  // a two-point ring: a->b and b->a, both faces
-    }
-    for (const q of p.ceil) B.quad([[q[0][0], yc, q[0][1]]], [[q[1][0], yc, q[1][1]]], [[q[2][0], yc, q[2][1]]], [[q[3][0], yc, q[3][1]]], [0, -1, 0], dark.map(c => c * 0.8));
+    for (const { a, b } of p.sides) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); B.quad([[a[0], foot, a[1]], [0, foot - base]], [[b[0], foot, b[1]], [L, foot - base]], [[b[0], yc, b[1]], [L, yc - base]], [[a[0], yc, a[1]], [0, yc - base]], outward(a, b), dark, [0, 2], NO_STYLE); }
+    for (const c of p.ceil) for (let i = 2; i < c.length; i++) B.tri([c[0], c[i - 1], c[i]].map(q => [[q[0], yc, q[1]]]), [0, -1, 0], dark.map(v => v * 0.8));
   }
 }
 
@@ -135,12 +134,19 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, ends = 0
   const at = (s, t, y) => [cx + ux * s - uz * t, eave + y, cz + uz * s + ux * t];
   const half = shape === 'gabled' ? L : shape === 'pyramidal' ? 0 : Math.max(0, L - W);
   const ridge = rise * (W / (W0 / 2)); // the overhang continues the slope down past the eave line
-  const yE = rise - ridge;
+  const yE = rise - ridge, board = rgb(palette.trim, 0.8);
   const face = (a, b, c, d) => { // planar quad (or triangle when c == d), normal from its corners
     const e1 = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), e2 = new THREE.Vector3(...c).sub(new THREE.Vector3(...a));
     let n = e1.cross(e2).normalize(); if (n.y < 0) n.negate();
     B.tri([[a], [b], [c]], n.toArray(), roofCol);
     if (c !== d) B.tri([[a], [c], [d]], n.toArray(), roofCol);
+    if (lite) return;
+    // the roof is a slab: the same plane again 16 cm lower, looking down, and a board along the edge
+    const low = p => [p[0], p[1] - 0.16, p[2]], under = n.clone().negate().toArray();
+    B.tri([[low(a)], [low(b)], [low(c)]], under, board); if (c !== d) B.tri([[low(a)], [low(c)], [low(d)]], under, board);
+    const edge = (p, q, m) => B.quad([low(p)], [low(q)], [q], [p], m, board), out = new THREE.Vector3(n.x, 0, n.z).normalize(), dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz) || 1;
+    edge(a, b, out.toArray());
+    if (shape === 'gabled' && ends > 0) { edge(a, d, [-dx / len, 0, -dz / len]); edge(b, c, [dx / len, 0, dz / len]); }
   };
   const r0 = at(-half, 0, rise), r1 = at(half, 0, rise);
   face(at(-L, -W, yE), at(L, -W, yE), r1, r0);
@@ -153,6 +159,36 @@ function pitchedRoof(B, box, shape, eave, rise, wallCol, roofCol, base, ends = 0
   } else {
     face(at(L, -W, yE), at(L, W, yE), r1, r1);
     face(at(-L, W, yE), at(-L, -W, yE), r0, r0);
+  }
+}
+
+// The same roof over a footprint that is not a rectangle (an L, a house with an extension): the roof planes of the whole
+// rectangle, but only above the footprint and its overhang, and walls that rise to meet them.
+function fittedRoof(B, ring, box, shape, eave, rise, wallCol, roofCol, base, ends = 0.4) {
+  const [cx, cz, ux, uz, L0, W0] = box, W = W0 / 2, L = L0 / 2, board = rgb(palette.trim, 0.8), run = shape === 'pyramidal' ? L : Math.min(W, L);
+  const local = p => [(p[0] - cx) * ux + (p[1] - cz) * uz, -(p[0] - cx) * uz + (p[1] - cz) * ux];
+  // each plane: height = k - a s - b t (s along the ridge, t across)
+  const planes = [[rise, 0, rise / W], [rise, 0, -rise / W]]; if (shape !== 'gabled') planes.push([rise * L / run, rise / run, 0], [rise * L / run, -rise / run, 0]);
+  const of = (q, p) => { const [s, t] = local(p); return q[0] - q[1] * s - q[2] * t; }, top = p => Math.min(...planes.map(q => of(q, p)));
+  const split = (a, b) => { // where the lowest plane changes along a -> b
+    const ts = [0, 1]; for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) { const d0 = of(planes[i], a) - of(planes[j], a), d1 = of(planes[i], b) - of(planes[j], b); if (d0 * d1 < 0) ts.push(d0 / (d0 - d1)); }
+    return ts.sort((x, y) => x - y).map(t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); };
+  const n = ring.length, line = ring.map((a, i) => { const b = ring[(i + 1) % n], o = outward(a, b), along = Math.abs(o[0] * ux + o[2] * uz) > 0.7, d = along ? ends : 0.4; return { x: a[0] + o[0] * d, z: a[1] + o[2] * d, dx: b[0] - a[0], dz: b[1] - a[1], o }; });
+  const wide = line.map((q, i) => { // the overhanging outline: neighbouring edges, moved out, meet again
+    const p = line[(i - 1 + n) % n], den = p.dx * q.dz - p.dz * q.dx, lp = Math.hypot(p.dx, p.dz), lq = Math.hypot(q.dx, q.dz); if (Math.abs(den) < 0.15 * lp * lq) return [q.x, q.z];
+    const t = ((q.x - p.x) * q.dz - (q.z - p.z) * q.dx) / den; return [p.x + p.dx * t, p.z + p.dz * t]; });
+  for (let i = 0; i < n; i++) {
+    const w = split(ring[i], ring[(i + 1) % n]), o = outward(ring[i], ring[(i + 1) % n]);
+    for (let k = 1; k < w.length; k++) { const [a, b] = [w[k - 1], w[k]], ya = Math.max(eave, eave + top(a)), yb = Math.max(eave, eave + top(b)); if (ya - eave < 0.02 && yb - eave < 0.02) continue; B.quad([[a[0], eave, a[1]], [0, eave - base]], [[b[0], eave, b[1]], [0, eave - base]], [[b[0], yb, b[1]], [0, yb - base]], [[a[0], ya, a[1]], [0, ya - base]], o, wallCol, [0, 2]); }
+    const e = split(wide[i], wide[(i + 1) % n]);
+    for (let k = 1; k < e.length; k++) { const [a, b] = [e[k - 1], e[k]], ya = eave + top(a), yb = eave + top(b); B.quad([[a[0], ya - 0.16, a[1]]], [[b[0], yb - 0.16, b[1]]], [[b[0], yb, b[1]]], [[a[0], ya, a[1]]], o, board); }
+  }
+  const V = THREE.Vector2, tri = THREE.ShapeUtils.triangulateShape(wide.map(p => new V(p[0], p[1])), []);
+  for (const f of tri) for (const q of planes) {
+    let c = f.map(i => wide[i]);
+    for (const r of planes) if (r !== q) { const out = []; for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length], da = of(r, a) - of(q, a), db = of(r, b) - of(q, b); if (da >= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } c = out; }
+    const nx = q[1] * ux - q[2] * uz, nz = q[1] * uz + q[2] * ux, l = Math.hypot(nx, 1, nz), up = [nx / l, 1 / l, nz / l], v = (p, d) => [[p[0], eave + of(q, p) - d, p[1]]];
+    for (let k = 2; k < c.length; k++) { B.tri([v(c[0], 0), v(c[k - 1], 0), v(c[k], 0)], up, roofCol); B.tri([v(c[0], 0.16), v(c[k - 1], 0.16), v(c[k], 0.16)], up.map(m => -m), board); }
   }
 }
 
@@ -191,15 +227,17 @@ function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, i
     for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style, P);
     if (!lite && small && hash(id + 'ch') < 0.6 && shape !== 'pyramidal') { // a brick chimney through the ridge
       const [cx, cz, ux, uz, L] = box, s = (shape === 'gabled' ? L * 0.36 : Math.max(0, (L - box[5]) * 0.4)) * (hash((house?.row || id) + 'cs') < 0.5 ? -1 : 1);
-      block(B, cx + ux * s, cz + uz * s, ux, uz, 0.35, 0.28, top - 0.6, top + 0.9, rgb('#8d5a48', 0.85 + j * 0.2), rgb('#5c5650'));
+      if (insideRings(rings, cx + ux * s, cz + uz * s)) block(B, cx + ux * s, cz + uz * s, ux, uz, 0.35, 0.28, top - 0.6, top + 0.9, rgb('#8d5a48', 0.85 + j * 0.2), rgb('#5c5650'));
     }
-    if (!lite && house?.row && hash(id + 'd') < 0.4 && box[4] > 4) { // a flat-roofed dormer, on the street or the garden side
+    if (!lite && house?.row && hash(id + 'd') < 0.4 && box[4] > 4 && area(outer) / box[6] > 0.9) { // a flat-roofed dormer, on the street or the garden side
       const [cx, cz, ux, uz, , W] = box, g = hash(id + 'ds') < 0.5 ? -1 : 1, t = g * W * 0.27, y = top - rise * 0.86, w = 0.9 + hash(id + 'dw') * 0.5;
       const x = cx - uz * t, z = cz + ux * t; block(B, x, z, ux, uz, w, W * 0.12, y, top - rise * 0.22, rgb(palette.trim, 0.96), rgb(palette.roof));
       const p = (s, yy) => [x + ux * s - uz * g * (W * 0.12 + 0.03), yy, z + uz * s + ux * g * (W * 0.12 + 0.03)], y0 = y + rise * 0.3, y1 = top - rise * 0.29, n = [-uz * g, 0, ux * g];
       for (const [a, b] of [[-w + 0.12, -0.05], [0.05, w - 0.12]]) B.quad([p(a, y0)], [p(b, y0)], [p(b, y1)], [p(a, y1)], n, rgb('#39434c'));
     }
-    pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(seed + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + (house?.row ? hash(seed) : j) * 0.2), base, inRow ? 0 : 0.4);
+    const fit = !lite && area(outer) / box[6] < 0.97;
+    if (fit) fittedRoof(B, outer, box, shape, eave, rise, wall, rgb(hash(seed + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + (house?.row ? hash(seed) : j) * 0.2), base, inRow ? 0 : 0.4);
+    else pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(seed + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + (house?.row ? hash(seed) : j) * 0.2), base, inRow ? 0 : 0.4);
   } else if (!lite && Math.abs(area(outer)) > 80) { // flat roof with a 0.7 m parapet
     const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
     for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style, P);

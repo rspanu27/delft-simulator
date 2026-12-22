@@ -98,13 +98,15 @@ export function walls(ring, y0, y1, hex, { grid = true, gridY = y0, uOffset = 0,
   return tris(P, N, UV, hex);
 }
 
-// The inside of each passage through a landmark: side walls (both faces) and a ceiling.
+// The inside of each passage through a landmark: its walls and a ceiling.
 export function passageParts(rings, list, foot, base, hex) {
-  const out = [];
-  for (const p of passageInteriors(rings, list || [])) {
+  const out = []; if (!list?.length) return out;
+  const R = rings.map(r => r.map(p => new THREE.Vector2(p[0], p[1]))), all = R.flat();
+  const triangles = THREE.ShapeUtils.triangulateShape(R[0], R.slice(1)).map(f => f.map(i => [all[i].x, all[i].y]));
+  for (const p of passageInteriors(rings, list, triangles)) {
     const yc = base + p.clear;
-    for (const s of p.sides) { out.push(walls([s.a, s.b], foot, yc, hex, { grid: false }), walls([s.b, s.a], foot, yc, hex, { grid: false })); }
-    for (const q of p.ceil) out.push(cap([q], yc, '#6f6b65', true));
+    for (const { a, b } of p.sides) { const n = outward(a, b); out.push(tris([a, b, b, a, b, a].flatMap((q, i) => [q[0], i < 2 || i === 3 ? foot : yc, q[1]]), Array(6).fill(n).flat(), Array(12).fill(NOGRID), hex)); }
+    for (const c of p.ceil) out.push(cap([c], yc, '#6f6b65', true));
   }
   return out;
 }

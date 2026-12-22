@@ -1,4 +1,4 @@
-// main.js: Campus Delft. Loads the baked campus, builds the world in stages while the HTML loading bar moves, runs
+// main.js: Delft Simulator. Loads the baked campus, builds the world in stages while the HTML loading bar moves, runs
 // the title flyover, then the game: player, bikes, ducks and geese, landmarks, challenges, multiplayer, UI.
 import * as THREE from 'three';
 import { makeHeightField, buildTerrain } from './terrain.js';
@@ -82,7 +82,7 @@ async function load(name) {
 
 async function main() {
   const canvas = $('view');
-  if (!canvas.getContext('webgl2')) fail(_t('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.'));
+  if (!canvas.getContext('webgl2')) fail(_t('Delft Simulator needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.'));
   bar(0.02, 'Fetching the campus map');
   const cityFile = fetch('data/outer.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
   const streetFile = fetch('data/streets.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // traffic and street furniture
@@ -655,7 +655,7 @@ async function main() {
       $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 60); audio.call('shutter');
       document.getElementById('polaroid')?.remove();
       const el = document.createElement('div'); el.id = 'polaroid';
-      const name = `campus-delft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+      const name = `delft-simulator-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
       el.innerHTML = `<img src="${url}" alt="${_t('Your photo')}"><a href="${url}" download="${name}">${_t('Save photo')}</a> &middot; <a href="#" data-x>${_t('Close')}</a>`;
       el.querySelector('[data-x]').addEventListener('click', e => { e.preventDefault(); el.remove(); });
       document.body.appendChild(el);

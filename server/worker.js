@@ -1,4 +1,4 @@
-// server/worker.js: the multiplayer relay for Campus Delft, a Cloudflare Worker with one Durable Object ("Campus")
+// server/worker.js: the multiplayer relay for Delft Simulator, a Cloudflare Worker with one Durable Object ("Campus")
 // that holds every connected player's WebSocket and relays small JSON messages between them.
 //
 // Protocol (all JSON):
@@ -16,7 +16,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/health') return new Response('ok');
-    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Campus Delft relay: connect with a WebSocket.', { status: 426 });
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Delft Simulator relay: connect with a WebSocket.', { status: 426 });
     const room = env.CAMPUS.get(env.CAMPUS.idFromName('main'));
     return room.fetch(req);
   },

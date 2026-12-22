@@ -18,7 +18,21 @@ export default function threeme({ building, solidMat }) {
   // labs and halls: the whole outline at 11 m
   // (not where the outline runs along a tall wing or round its stair tower: those are drawn below)
   const tall = (building.parts || []).filter(p => (p.h || 0) >= 15).map(p => frame(ccw(p.rings[0].map(q => [...q]))));
-  const skip = (a, b) => tall.some(F => { const [s, t] = F.local((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return Math.abs(t) < F.W / 2 + 0.9 && Math.abs(s) < F.L / 2 + 0.9 || Math.abs(t) < 3.2 && Math.abs(s) < F.L / 2 + 5; });
+  const east = F => (F.world(F.L / 2, 0)[0] > F.world(-F.L / 2, 0)[0] ? 1 : -1); // the water end, where the stair tower stands
+  const skip = (a, b) => tall.some(F => {
+    const [s0, t0] = F.local(...a), [s1, t1] = F.local(...b), s = (s0 + s1) / 2, t = (t0 + t1) / 2, across = Math.abs(t1 - t0) > Math.abs(s1 - s0);
+    return Math.abs(t) < F.W / 2 + (across ? 0.05 : 0.9) && Math.abs(s) < F.L / 2 + (across ? 0.9 : 0.05) || Math.abs(t) < 3.2 && s * east(F) > 0 && Math.abs(s) < F.L / 2 + 5; });
+  // cut the outline where a wing begins, so that only the stretch behind the wing is left out
+  for (const [q, r] of rings.entries()) rings[q] = r.flatMap((a, i) => {
+    const b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), cuts = [];
+    for (const F of tall) {
+      const [s0, t0] = F.local(...a), [s1, t1] = F.local(...b), W = F.W / 2, H = F.L / 2;
+      for (const [u0, u1, v0, v1, lim, far] of [[t0, t1, s0, s1, W, H], [s0, s1, t0, t1, H, W]]) for (const e of [-lim, lim]) {
+        const k = (e - u0) / (u1 - u0); if (k * L > 0.3 && (1 - k) * L > 0.3 && Math.abs(v0 + (v1 - v0) * k) < far + 0.9) cuts.push(k);
+      }
+    }
+    return [a, ...cuts.sort((x, y) => x - y).filter((k, n, all) => !n || (k - all[n - 1]) * L > 0.05).map(k => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k])];
+  });
   for (const [i, r] of rings.entries()) G.push(walls(r, y0, y0 + 11, SAND, { gridY: y0 + 0.1, passages: pass, cell: CELL, margin: 0.8, blank: 5, hole: i > 0, skip }));
   S.push(cap(rings, y0 + 11, '#8d8b86'));
   for (const [i, r] of rings.entries()) S.push(walls(i ? r : offset(r, 0.15), y0 + (i ? 11 : 10.6), y0 + 11.6, WHITE, { grid: false, hole: i > 0, skip }), walls(i ? r : offset(r, -0.2), y0 + 11, y0 + 11.6, WHITE, { grid: false, hole: i === 0, skip }));
@@ -50,8 +64,7 @@ export default function threeme({ building, solidMat }) {
     }
     S.push(cap([r], y0 + h, '#8d8b86'));
     S.push(...band(r, y0 + h - 0.4, y0 + h + 0.6, 0.25, WHITE));
-    const east = F.world(F.L / 2, 0)[0] > F.world(-F.L / 2, 0)[0] ? 1 : -1;
-    const [cx, cz] = F.world(east * (F.L / 2 + 1.6), 0), R = 2.3, H = h + 3.0;
+    const [cx, cz] = F.world(east(F) * (F.L / 2 + 1.6), 0), R = 2.3, H = h + 3.0;
     S.push(std(new THREE.CylinderGeometry(R, R, H, 20, 1, true).translate(cx, y0 + H / 2, cz), '#8fa3ab'));
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; S.push(std(new THREE.BoxGeometry(0.08, H, 0.08).translate(cx + Math.cos(a) * (R + 0.03), y0 + H / 2, cz + Math.sin(a) * (R + 0.03)), '#e8e8e4')); }
     for (let y = 3.6; y < H; y += 3.6) S.push(std(new THREE.TorusGeometry(R + 0.02, 0.05, 3, 20).rotateX(Math.PI / 2).translate(cx, y0 + y, cz), '#e8e8e4'));

@@ -1,4 +1,4 @@
-# Campus Delft: design
+# Delft Simulator: design
 
 An unofficial, walkable, stylised 1:1 TU Delft campus in the browser. Every later phase checks against this file.
 
@@ -67,7 +67,7 @@ An unofficial, walkable, stylised 1:1 TU Delft campus in the browser. Every late
 
 ## Name
 
-"Campus Delft" (working title, easy to change in `index.html`). Clearly unofficial: no TU Delft seal or logo in the
+"Delft Simulator" (the name shows in `index.html`). Clearly unofficial: no TU Delft seal or logo in the
 UI; the physical letter signs are modelled as campus landmarks.
 
 ## Assumptions to confirm with the user

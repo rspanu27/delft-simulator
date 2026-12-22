@@ -130,7 +130,7 @@ export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse =
       parts.push(ribbon(w, 0.09, 0.055, s * GAUGE / 2, '#8d9094'));
       parts.push(ribbon(w, 0.05, 0.045, s * (GAUGE / 2 + 0.12), '#7c7a74'));
     }
-    parts.push(ribbon(w, 0.04, WIRE, 0, '#2a2c2e'));
+    for (let i = 1; i < w.length; i++) { const [a, b] = [w[i - 1], w[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 0.01) parts.push(P(new THREE.BoxGeometry(0.045, 0.045, L + 0.02).rotateY(Math.atan2(b[0] - a[0], b[1] - a[1])).translate((a[0] + b[0]) / 2, WIRE, (a[1] + b[1]) / 2), '#2a2c2e')); } // the overhead wire
   }
   // catenary poles: every ~32 m beside each track, never between two tracks that are close together
   const near = (x, z, r) => ways.some(w => w.some((p, i) => i && closest(x, z, ...w[i - 1], ...p)[2] < r * r));
@@ -154,6 +154,7 @@ export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse =
     }
   }
   // platforms: raised paving with a white tactile edge, a glass shelter, a stop sign
+  const glass = [];
   for (const pf of data.platforms || []) {
     const ring = toPts(pf.rings[0]);
     let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length;
@@ -172,22 +173,26 @@ export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse =
       const ok = o => [-3.3, -1.9, 0, 1.9, 6].every(l => [0, 1.75].every(b => !roads?.on(cx + ux * (o + l) - uz * b * sd, cz + uz * (o + l) + ux * b * sd, 0.15))), o = [0, 2, -2, 4, -4, 6, -6, 8, -8, 11, -11, 14, -14].find(o => Math.abs(o) < best.L / 2 - 4 && ok(o));
       if (o === undefined) continue; cx += ux * o; cz += uz * o; }
     const sx = cx - uz * 0.9 * sd, sz = cz + ux * 0.9 * sd;
-    const sh = [P(new THREE.BoxGeometry(3.6, 0.12, 1.7).translate(0, 2.62, 0), '#2e3338'),
-      P(new THREE.BoxGeometry(3.6, 2.3, 0.05).translate(0, 1.45, 0.8 * bk), '#9fb4bd'),
-      P(new THREE.BoxGeometry(0.05, 2.3, 1.6).translate(-1.78, 1.45, 0), '#9fb4bd'), P(new THREE.BoxGeometry(0.05, 2.3, 1.6).translate(1.78, 1.45, 0), '#9fb4bd'),
-      P(new THREE.BoxGeometry(1.8, 0.06, 0.4).translate(0, 0.75, 0.55 * bk), '#6d6a66'),
-      P(new THREE.BoxGeometry(1.3, 2.0, 0.1).translate(2.6, 1.3, 0), '#1d2a3a'), P(new THREE.BoxGeometry(1.15, 1.75, 0.12).translate(2.6, 1.35, 0), '#e8d7a6', 0.8)];
-    parts.push(mergeGeometries(sh).rotateY(yaw + Math.PI / 2).translate(sx, 0.3, sz));
+    // it stands on the platform on four posts; the glass hangs in a frame of rails between them, 12 cm off the paving
+    const D = '#2e3338', bar = (w, h, d, x, y, z, hex = D, glow) => P(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, glow), zb = 0.8 * bk, zf = -0.8 * bk;
+    const sh = [bar(3.8, 0.14, 1.9, 0, 2.63, 0), bar(3.7, 0.05, 1.8, 0, 2.725, 0, '#4a5157'),
+      ...[-1.78, 1.78].flatMap(x => [zb, zf].flatMap(z => [bar(0.09, 2.58, 0.09, x, 1.28, z), bar(0.2, 0.03, 0.2, x, 0.015, z)])), bar(0.07, 2.58, 0.07, 0, 1.28, zb),
+      ...[0.15, 2.3].flatMap(y => [bar(3.5, 0.06, 0.06, 0, y, zb), bar(0.06, 0.06, 1.52, -1.78, y, 0), bar(0.06, 0.06, 1.52, 1.78, y, 0)]),
+      bar(1.8, 0.06, 0.4, 0, 0.47, 0.5 * bk, '#8a6a48'), ...[-0.75, 0.75].map(x => bar(0.06, 0.44, 0.34, x, 0.22, 0.5 * bk)),
+      bar(1.3, 2.0, 0.14, 2.75, 1.3, 0, '#1d2a3a'), bar(1.12, 1.72, 0.17, 2.75, 1.34, 0, '#e8d7a6', 0.8), ...[2.2, 3.3].map(x => bar(0.1, 2.3, 0.1, x, 1.15, 0, '#1d2a3a'))];
+    const pane = [bar(3.5, 2.1, 0.02, 0, 1.225, zb), bar(0.02, 2.1, 1.5, -1.78, 1.225, 0), bar(0.02, 2.1, 1.5, 1.78, 1.225, 0)];
+    glass.push(P(mergeGeometries(pane.map(g => (g.index ? g.toNonIndexed() : g))).rotateY(yaw + Math.PI / 2).translate(sx, 0.3, sz), '#a9c4c6'));
+    parts.push(mergeGeometries(sh.map(g => (g.index ? g.toNonIndexed() : g))).rotateY(yaw + Math.PI / 2).translate(sx, 0.3, sz));
     { // the shelter's back and end walls, and the map case
       const g = yaw + Math.PI / 2, w = (lx, lz) => [sx + lx * Math.cos(g) + lz * Math.sin(g), sz - lx * Math.sin(g) + lz * Math.cos(g)];
-      for (const [p, q, r] of [[[-1.78, 0.8 * bk], [1.78, 0.8 * bk], 0.05], [[-1.78, -0.75], [-1.78, 0.75], 0.05], [[1.78, -0.75], [1.78, 0.75], 0.05], [[1.98, 0], [3.22, 0], 0.08], [[-0.85, 0.55 * bk], [0.85, 0.55 * bk], 0.2]]) { const a = w(...p), b = w(...q); solids.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h: r === 0.2 ? 0.8 : 2.6 }); }
+      for (const [p, q, r] of [[[-1.78, 0.8 * bk], [1.78, 0.8 * bk], 0.05], [[-1.78, -0.75], [-1.78, 0.75], 0.05], [[1.78, -0.75], [1.78, 0.75], 0.05], [[2.13, 0], [3.37, 0], 0.08], [[-0.85, 0.55 * bk], [0.85, 0.55 * bk], 0.2]]) { const a = w(...p), b = w(...q); solids.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h: r === 0.2 ? 0.8 : 2.6 }); }
       solids.push({ ax: cx + ux * 6, az: cz + uz * 6, bx: cx + ux * 6, bz: cz + uz * 6, r: 0.06, h: 3 });
     }
     parts.push(P(new THREE.CylinderGeometry(0.05, 0.05, 3, 6).translate(cx + ux * 6, 1.8, cz + uz * 6), '#555a5f'));
     parts.push(P(new THREE.BoxGeometry(0.7, 0.7, 0.06).rotateY(yaw).translate(cx + ux * 6, 3.1, cz + uz * 6), '#f2d64b'));
   }
   const geo = mergeGeometries(parts.map(g => (g.index ? g.toNonIndexed() : g)));
-  group.add(new THREE.Mesh(geo, mat));
+  group.add(new THREE.Mesh(geo, mat)); if (glass.length) group.add(clearGlass(null, 0, 0, { list: glass }));
 
   // the trams
   const routes = chains(ways).filter(c => c.L > 150).slice(0, 2);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Campus Delft</title>
+<title>Delft Simulator</title>
 <meta name="description" content="An unofficial, walkable 3D TU Delft campus in your browser: walk, cycle, sit on the letters, mind the geese.">
 <meta name="theme-color" content="#0C2340">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -11,16 +11,16 @@
 <link rel="apple-touch-icon" href="media/icon-180.png">
 <link rel="canonical" href="https://rspanu27.github.io/tudelft-simulator/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Campus Delft">
+<meta property="og:site_name" content="Delft Simulator">
 <meta property="og:url" content="https://rspanu27.github.io/tudelft-simulator/">
-<meta property="og:title" content="Campus Delft: walk the TU Delft campus in your browser">
+<meta property="og:title" content="Delft Simulator: walk the TU Delft campus in your browser">
 <meta property="og:description" content="Walk or cycle the whole campus at real size, climb the Library roof, play tennis behind X, mind the geese. Free, no install. Unofficial.">
 <meta property="og:image" content="https://rspanu27.github.io/tudelft-simulator/media/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The TU Delft Library in the game: a white cone on a sloping grass roof, with the campus behind it">
 <meta name="twitter:card" content="summary_large_image">
-<script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://campus-delft-relay.<you>.workers.dev' (server/README.md) */ };</script>
+<script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://delft-simulator-relay.<you>.workers.dev' (server/README.md) */ };</script>
 <script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message))); addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));</script>
 <script type="importmap">
 {
@@ -32,7 +32,7 @@
   "./src/banks.js": "./src/banks.js?v=6fd0d8173e",
   "./src/bike.js": "./src/bike.js?v=7b33d9f637",
   "./src/bridges.js": "./src/bridges.js?v=053e08f2f4",
-  "./src/buildings.js": "./src/buildings.js?v=5854266e69",
+  "./src/buildings.js": "./src/buildings.js?v=4efb0aa149",
   "./src/challenges.js": "./src/challenges.js?v=c327d4bc43",
   "./src/character.js": "./src/character.js?v=75efb6a9c3",
   "./src/clouds.js": "./src/clouds.js?v=e61f399095",
@@ -42,7 +42,7 @@
   "./src/edgeline.js": "./src/edgeline.js?v=1638e198c3",
   "./src/env.js": "./src/env.js?v=16ecf797e2",
   "./src/foliage.js": "./src/foliage.js?v=3135965874",
-  "./src/geom.js": "./src/geom.js?v=d9076c53de",
+  "./src/geom.js": "./src/geom.js?v=797d193795",
   "./src/grass.js": "./src/grass.js?v=0cf4f2b46e",
   "./src/ground.js": "./src/ground.js?v=1d3e33685a",
   "./src/guide.js": "./src/guide.js?v=ff8774a2d6",
@@ -52,28 +52,28 @@
   "./src/landmarks/appsci.js": "./src/landmarks/appsci.js?v=f962ff3a3f",
   "./src/landmarks/aula.js": "./src/landmarks/aula.js?v=d5555cc6f5",
   "./src/landmarks/bkcity.js": "./src/landmarks/bkcity.js?v=2d734bada4",
-  "./src/landmarks/campus.js": "./src/landmarks/campus.js?v=03cb469382",
-  "./src/landmarks/citg.js": "./src/landmarks/citg.js?v=8e22a89d27",
+  "./src/landmarks/campus.js": "./src/landmarks/campus.js?v=e38475632e",
+  "./src/landmarks/citg.js": "./src/landmarks/citg.js?v=fc67ee6c80",
   "./src/landmarks/echo.js": "./src/landmarks/echo.js?v=4e7905e616",
   "./src/landmarks/eemcs.js": "./src/landmarks/eemcs.js?v=8a46635530",
   "./src/landmarks/ide.js": "./src/landmarks/ide.js?v=f016b0af5f",
   "./src/landmarks/index.js": "./src/landmarks/index.js?v=4162b24a24",
-  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=27bfcf8cea",
+  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=21277a4112",
   "./src/landmarks/library.js": "./src/landmarks/library.js?v=21429be14f",
   "./src/landmarks/parted.js": "./src/landmarks/parted.js?v=e125b3ad16",
   "./src/landmarks/pulse.js": "./src/landmarks/pulse.js?v=8e7d25bfa3",
   "./src/landmarks/skybridge.js": "./src/landmarks/skybridge.js?v=07d9f6751e",
   "./src/landmarks/south.js": "./src/landmarks/south.js?v=fd43dc2034",
-  "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=f11438f941",
+  "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=2a48f0c689",
   "./src/landmarks/x.js": "./src/landmarks/x.js?v=af58a52a4b",
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=03f2f68235",
-  "./src/main.js": "./src/main.js?v=530a9b7cde",
+  "./src/main.js": "./src/main.js?v=8552407294",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=88a0a6c4ef",
-  "./src/nl.js": "./src/nl.js?v=3aae13729c",
+  "./src/nl.js": "./src/nl.js?v=d3a31fa2e1",
   "./src/outer.js": "./src/outer.js?v=cbd3f6e5ad",
   "./src/overrides.js": "./src/overrides.js?v=b6a1cd60ef",
   "./src/people.js": "./src/people.js?v=e40ae14f90",
@@ -93,7 +93,7 @@
   "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=b109b00ca0",
   "./src/traffic.js": "./src/traffic.js?v=e6a18c6039",
-  "./src/tram.js": "./src/tram.js?v=b84a388ffc",
+  "./src/tram.js": "./src/tram.js?v=41c674e319",
   "./src/trees.js": "./src/trees.js?v=e92d7d13d1",
   "./src/vehicles.js": "./src/vehicles.js?v=516257e6e6",
   "./src/water.js": "./src/water.js?v=35cacb068c"
@@ -422,7 +422,7 @@
 
 <div id="panel-credits" class="panel hidden"><div class="box">
   <button class="close" data-close>&times;</button>
-  <h2>About Campus Delft</h2>
+  <h2>About Delft Simulator</h2>
   <p>A free fan project: the TU Delft campus at real size, to walk and cycle through in a browser. It is unofficial, and not affiliated with or endorsed by TU Delft.</p>
   <h3>Map</h3>
   <p>Buildings, paths, canals and trees come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, &copy; its contributors, under the Open Database License. Something wrong on the map? It can be put right there by anyone.</p>
@@ -465,7 +465,7 @@
     <div class="land"></div><div class="rail"><div id="bar"></div></div><div class="run" id="tram-run"><svg viewBox="0 0 190 40"><path fill="#f3f3ef" d="M4 6h166c10 0 16 10 17 26H4z"/><path fill="#c8202f" d="M4 6h166c3 0 6 1 8 3H4zM174 22h12c1 3 1 6 1 10h-13z"/><path fill="#182733" d="M8 12h152v10H8zM165 11h11c4 3 6 6 8 11h-19z"/><path fill="#c8202f" d="M42 11h13v21H42zM104 11h13v21h-13z"/><path fill="#9cc9dc" d="M44 13h9v11h-9zM106 13h9v11h-9z"/><path fill="#33393d" d="M4 32h183v3H4zM18 35h18v3H18zM78 35h18v3H78zM142 35h18v3h-18z"/></svg></div><svg class="duck" viewBox="0 0 34 24"><path fill="#ffd24a" d="M3 13c5 1 8 0 12-3 1-6 11-8 13-1l5 2-5 2c1 7-6 11-13 11C8 24 3 20 3 13z"/><circle cx="24" cy="7.500" r="1.300" fill="#22262a"/></svg>
   </div>
   <div class="head">
-    <h1>Campus<br><span>Delft</span></h1>
+    <h1>Delft<br><span>Simulator</span></h1>
     <div class="tag">An unofficial, walkable TU Delft. Cycle down Mekelpark, climb the letters by the Aula, and mind the geese.</div>
   </div>
   <div class="low">
@@ -487,6 +487,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=530a9b7cde"></script>
+<script type="module" src="src/main.js?v=8552407294"></script>
 </body>
 </html>

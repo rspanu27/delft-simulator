@@ -1,4 +1,4 @@
-# Campus Delft
+# Delft Simulator
 
 An unofficial, walkable, stylised 1:1 TU Delft campus in the browser. Walk or cycle down Mekelpark, climb the
 TU Delft letters in front of the Aula for the graduation photo, walk up the Library roof, sit on a bench or lie in the
@@ -59,6 +59,8 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.
+- **No paper walls:** `look()` in `tools/paper.js` looks around from every path and lists walls that are thin as a sheet
+  or can be seen through from behind.
 - **Building parts:** where OSM maps a building in parts (`building:part`), each part gets its own height.
 - **Bridges** (`src/bridges.js`): railings, deck edges and fascias wherever a mapped bridge crosses water.
 - **Corrections** from people on campus live in `src/overrides.js`.

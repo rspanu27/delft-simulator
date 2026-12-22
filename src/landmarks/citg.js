@@ -17,7 +17,9 @@ export default function citg({ building, solidMat }) {
   const y0 = building.base, ring = ccw(building.rings[0].map(p => [...p])), S = [], G = []; let CUBE = [];
   const slab = ccw([at(-22, 72.2), at(168, 72.2), at(168, 94.4), at(-22, 94.4)]);
   const north = offset(NORTH, 0.15);
-  const pass = { list: building.passages, base: y0 };
+  const ways = (building.passages || []).map(p => { // the slab stands out past the footprint, so the ways through it run on 2.5 m
+    const L = Math.hypot(p.bx - p.ax, p.bz - p.az), dx = (p.bx - p.ax) / L * 2.5, dz = (p.bz - p.az) / L * 2.5; return { ...p, ax: p.ax - dx, az: p.az - dz, bx: p.bx + dx, bz: p.bz + dz }; });
+  const pass = { list: ways, base: y0 };
   const block = (r, h) => {
     G.push(walls(r, y0, y0 + h, SPANDREL, { gridY: y0 + 0.3, passages: pass, cell: [1.5, 3.6], margin: 0.1 }));
     S.push(cap([r], y0 + h, '#8b8b88'));
@@ -77,7 +79,7 @@ export default function citg({ building, solidMat }) {
       S.push(...band(r, y0 + y + 0.95, y0 + y + 1.02, 0.9, '#e2c23a', false), ...band(r, y0 + y + 0.5, y0 + y + 0.55, 0.9, '#e2c23a', false));
     }
   }
-  S.push(...passageParts([ring], building.passages, y0 - 0.3, y0, '#8a8178'));
+  for (const r of [ring, slab]) S.push(...passageParts([r], ways, y0 - 0.3, y0, '#8a8178'));
   // the open ground floor where Stevinweg runs under the slab: a row of columns either side
   for (const p of building.passages || []) {
     const L = Math.hypot(p.bx - p.ax, p.bz - p.az), ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L;
