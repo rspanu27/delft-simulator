@@ -1,5 +1,5 @@
 // sign.js: the big "TU Delft" letters (one in front of the Aula, one behind Echo). From the photo: thick near-black
-// letters with a cyan "U", the flame standing on the T, all on a long pale concrete plinth over the cobbles.
+// letters with a cyan "U", one flame standing on the T on four pins, all on a long pale concrete plinth over the cobbles.
 // Built in local space (letters along +x, readable from +z), then placed and turned to face `yaw`.
 // Returns the mesh, collision solids, and seats on top of the letters (students sit up there for photos).
 import * as THREE from 'three';
@@ -35,17 +35,19 @@ const LETTERS = {
       [s, 0.4], [s, XH - 0.36], [0.92, XH - 0.36], [0.92, XH], [s, XH], [s, H - 0.2], [0, H - 0.2], [0, XH], [-0.28, XH], [-0.28, XH - 0.36], [0, XH - 0.36]])] }; },
 };
 
-// the flame: a tilted, two-tongued flame drawn with curves
+// The flame, traced from a photo of the real sign: one body leaning to the right, on a slim leg and a foot. Origin at the
+// top left corner of the T. Each run is a smooth curve through its points; where two runs meet there is a sharp corner.
+const FLAME = [
+  [[0.41, 0.215], [0.377, 0.45], [0.42, 0.78], [0.595, 1.07], [0.975, 1.33], [1.42, 1.49], [1.7, 1.62], [1.85, 1.77]],  // the back, up to the tip
+  [[1.85, 1.77], [1.74, 1.6], [1.53, 1.43], [1.32, 1.24], [1.24, 1.08], [1.24, 0.95], [1.31, 0.85], [1.43, 0.84], [1.55, 0.91], [1.63, 0.985]], // the bay, to the lower tongue
+  [[1.63, 0.985], [1.58, 0.78], [1.47, 0.55], [1.31, 0.32], [1.15, 0.1]], [[1.15, 0.1], [0.83, 0.12]],                  // down to the foot
+  [[0.83, 0.12], [0.98, 0.21], [1.07, 0.34], [1.12, 0.52], [1.138, 0.71]],                                             // up between the foot and the middle
+  [[1.138, 0.71], [1.07, 0.61], [0.97, 0.535], [0.87, 0.51], [0.81, 0.58], [0.795, 0.7], [0.84, 0.79], [0.925, 0.94], [0.98, 1.097]], // round the middle
+  [[0.98, 1.097], [0.81, 0.89], [0.63, 0.73], [0.53, 0.53], [0.505, 0.205]]];                                           // down the leg
 function flame() {
-  const s = new THREE.Shape();
-  s.moveTo(0.1, 0);
-  s.bezierCurveTo(0.9, 0.05, 1.45, 0.45, 1.25, 1.05);
-  s.bezierCurveTo(1.15, 1.35, 0.95, 1.5, 0.75, 1.62);
-  s.bezierCurveTo(0.95, 1.3, 0.85, 1.0, 0.55, 0.85);
-  s.bezierCurveTo(0.7, 1.15, 0.55, 1.4, 0.25, 1.55);
-  s.bezierCurveTo(0.45, 1.2, 0.2, 0.95, 0.0, 0.7);
-  s.bezierCurveTo(-0.15, 0.45, -0.1, 0.1, 0.1, 0);
-  return s;
+  const s = new THREE.Shape(); s.moveTo(...FLAME[0][0]);
+  for (const run of FLAME) if (run.length < 3) s.lineTo(...run[1]); else s.splineThru(run.slice(1).map(p => new THREE.Vector2(...p)));
+  s.closePath(); return s;
 }
 
 // The "TU Delft" letters as merge-ready parts, readable from +z, standing on y = y0, starting at x = 0.
@@ -63,9 +65,12 @@ export function wordmark({ ink = INK, accent = CYAN, depth = DEPTH, y0 = BASE, w
     placed.push({ k, x0: ox, x1: ox + L.w, top });
     cx = ox + L.w + gaps[k];
   }
-  if (withFlame) parts.push(paint(prep(new THREE.ExtrudeGeometry(flame(), { depth: depth * 0.8, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1, curveSegments: 10 })
-    .translate(0.08, y0 + H, -depth * 0.4)), ink));
-  return { parts, placed, total: cx, height: H + 1.62 };
+  if (withFlame) {
+    const d = depth * 0.8, fl = new THREE.ExtrudeGeometry(flame(), { depth: d, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1, curveSegments: 5 });
+    parts.push(paint(prep(fl.translate(0, y0 + H, -d / 2)), ink));
+    for (const [px, py] of [[0.455, 0.23], [1.0, 0.13]]) for (const pz of [-d * 0.32, d * 0.32]) parts.push(paint(prep(new THREE.CylinderGeometry(0.02, 0.02, py + 0.02, 8).translate(px, y0 + H + py / 2, pz)), '#9aa1a6')); // it stands on four steel pins
+  }
+  return { parts, placed, total: cx, height: H + 1.77 };
 }
 
 export function buildSign({ x, z, yaw, base = 0 }) {
@@ -92,12 +97,13 @@ export function buildSign({ x, z, yaw, base = 0 }) {
   for (const p of placed) {
     const x0 = p.x0 - total / 2, x1 = p.x1 - total / 2;
     solids.push({ id: `sign-${p.k}`, rings: [ccw(rect(x0 + 0.05, x1 - 0.05, -DEPTH / 2, DEPTH / 2))], base, top: base + BASE + p.top, h: p.top + BASE, platform: true });
-    if (p.k !== 'e') {
-      const mid = (x0 + x1) / 2 + (p.k === 'U' ? -(x1 - x0) / 2 + S / 2 : p.k === 'D' ? -0.3 : p.k === 'f' ? -0.3 : 0);
+    if (p.k !== 'e' && p.k !== 'T') { // the flame takes up the whole T, and leans over the near arm of the U
+      const mid = (x0 + x1) / 2 + (p.k === 'U' ? (x1 - x0) / 2 - S / 2 : p.k === 'D' ? -0.3 : p.k === 'f' ? -0.3 : 0);
       const [wx, wz] = toWorld(mid, 0.05);
       seats.push({ x: wx, z: wz, y: base + BASE + p.top, yaw, letter: p.k });
     }
   }
+  { const x0 = -total / 2, y = base + BASE + H; solids.push({ id: 'sign-flame', rings: [ccw(rect(x0 + 0.4, x0 + 1.6, -DEPTH * 0.4, DEPTH * 0.4))], base, minY: y + 0.1, top: y + 1.77, h: BASE + H + 1.77 }); }
   const [fx, fz] = toWorld(0, 14); // where the photographer stands
   return { geo, seats, solids, photo: { x: fx, z: fz, y: base + 1.6 }, center: [x, z], yaw, width: pw };
 }
