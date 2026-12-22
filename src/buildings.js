@@ -312,7 +312,7 @@ function buildingMaterial() {
             emis = vec3(1.0, 0.78, 0.48) * lit * mix(on * ww * wh / (bay * fh), glass, detail) * uNight * 1.3;
           }
         }
-        gl_FragColor = vec4(fog(twoTone(col, n, sunShadow(vWorld, n)), vWorld) + emis, 1.0);
+        gl_FragColor = vec4(fog(lightAt(col, n, vWorld), vWorld) + emis, 1.0);
         #include <colorspace_fragment>
       }`,
   });

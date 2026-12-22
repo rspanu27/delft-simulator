@@ -129,7 +129,7 @@ export function buildSurfaces({ data, heightAt }) {
         }
         c *= 1.0 - 0.22 * uWet * (1.0 - g1 * 0.5);        // rain darkens, unevenly
         vec3 n = vec3(0.0, 1.0, 0.0);
-        gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
+        gl_FragColor = vec4(fog(lightAt(c, n, vWorld), vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
     side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, // a constant nudge only: a slope-scaled one swells at grazing angles and paints over wheels

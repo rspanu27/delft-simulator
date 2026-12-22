@@ -219,7 +219,7 @@ export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex 
           float on = uPi > 0.5 ? max(piMask(id), step(0.97, h21(id * 3.1 + 7.0)) * 0.35) : step(1.0 - uLit, h21(id * 3.1 + 7.0));
           emis = vec3(1.0, 0.8, 0.52) * on * mix(uGlassF.x * uGlassF.y, glass, detail) * uNight * 1.25;
         }
-        vec3 o = fog(twoTone(col, n, sunShadow(vWorld, n)), vWorld) + emis + vGlow * uNight * vec3(1.0, 0.8, 0.5);
+        vec3 o = fog(lightAt(col, n, vWorld), vWorld) + emis + vGlow * uNight * vec3(1.0, 0.8, 0.5);
         gl_FragColor = vec4(o, 1.0);
         #include <colorspace_fragment>
       }`,

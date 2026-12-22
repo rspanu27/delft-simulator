@@ -62,7 +62,7 @@ export function buildGrass({ ground, count = 9000, radius = 42 }) {
         c *= 0.82 + 0.36 * patchy;
         c = mix(c, uDry, step(0.93, vRand) * smoothstep(0.3, 1.0, vH) * 0.8); // a few dry blades
         vec3 n = vec3(0.0, 1.0, 0.0);
-        vec3 col = twoTone(c, n, sunShadow(vWorld, n));
+        vec3 col = lightAt(c, n, vWorld);
         // backlight: blades glow when you look toward the sun through them
         vec3 v = normalize(vWorld - cameraPosition);
         col += c * uSunTint * 0.35 * vH * pow(max(dot(v, uSunDir), 0.0), 3.0) * (1.0 - uNight);

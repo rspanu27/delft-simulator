@@ -28,7 +28,7 @@ function lawnMaterial() {
         c *= 1.0 + 0.06 * sign(sin(vWorld.x * 0.42 + vWorld.z * 0.18));                 // mowing stripes
         c *= 1.0 - 0.18 * (fine - 0.5) * (1.0 - smoothstep(6.0, 30.0, d));
         vec3 n = normalize(vN);
-        gl_FragColor = vec4(fog(twoTone(c, n, sunShadow(vWorld, n)), vWorld), 1.0);
+        gl_FragColor = vec4(fog(lightAt(c, n, vWorld), vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -69,10 +69,16 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
-  const place = (geo, list) => {
-    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
-    list.forEach((p, i) => { q.setFromAxisAngle(up, p.yaw); m4.compose(v.set(p.x, heightAt(p.x, p.z), p.z), q, one); mesh.setMatrixAt(i, m4); });
-    mesh.count = list.length; mesh.computeBoundingSphere(); group.add(mesh); return mesh;
+  // one mesh per 200 m cell, drawn only within `far` metres of the camera (update())
+  const chunks = [];
+  const place = (geo, list, far) => {
+    const cells = new Map();
+    for (const p of list) { const k = `${Math.floor(p.x / 200)},${Math.floor(p.z / 200)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(p); }
+    for (const c of cells.values()) {
+      const mesh = new THREE.InstancedMesh(geo, mat, c.length);
+      c.forEach((p, i) => { q.setFromAxisAngle(up, p.yaw); m4.compose(v.set(p.x, heightAt(p.x, p.z), p.z), q, one); mesh.setMatrixAt(i, m4); });
+      mesh.computeBoundingSphere(); mesh.userData.far = far; group.add(mesh); chunks.push(mesh);
+    }
   };
 
   // ---- benches and picnic tables: face the nearest path
@@ -90,8 +96,8 @@ export function buildProps({ data, heightAt, buildings, ground }) {
       for (const s of [-1, 1]) seats.push({ x: x - Math.sin(yaw) * 0.65 * s, z: z - Math.cos(yaw) * 0.65 * s, yaw: yaw + (s > 0 ? Math.PI : 0), kind: 'picnic' });
     }
   }
-  place(benchGeo(), benches);
-  place(picnicGeo(), picnics);
+  place(benchGeo(), benches, 260);
+  place(picnicGeo(), picnics, 260);
 
   // ---- bike racks with parked bikes. No two parked bikes may overlap: each is a 1.7 m segment, kept 0.45 m apart.
   const bikes = [], racks = [], spacing = new Grid(4);
@@ -127,25 +133,34 @@ export function buildProps({ data, heightAt, buildings, ground }) {
     const bx = b.x + Math.cos(b.yaw) * 1.6, bz = b.z - Math.sin(b.yaw) * 1.6;
     park({ x: bx, z: bz, yaw: b.yaw + (r() - 0.5), color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
   }
-  place(rackGeo(), racks);
+  place(rackGeo(), racks, 160);
 
   const bikeMesh = new THREE.InstancedMesh(parkedGeometry(), bikeMaterial, bikes.length + 64);
   const bikeGrid = new Grid(12), col = new THREE.Color();
-  const setBike = (i, show = true) => {
-    const b = bikes[i];
-    q.setFromAxisAngle(up, b.yaw);
-    m4.compose(v.set(b.x, heightAt(b.x, b.z), b.z), q, show ? one : v.clone().set(0, 0, 0));
-    if (!show) m4.makeScale(0, 0, 0);
-    bikeMesh.setMatrixAt(i, m4); bikeMesh.instanceMatrix.needsUpdate = true;
-  };
-  bikes.forEach((b, i) => { b.i = i; setBike(i); bikeMesh.setColorAt(i, col.set(b.color)); bikeGrid.add(b, b.x, b.z, b.x, b.z); });
-  bikeMesh.count = bikes.length; bikeMesh.computeBoundingSphere();
-  bikeMesh.boundingSphere.radius = 1e5; // bikes move around; never cull the whole set by a stale sphere
+  // only the bikes near the camera are drawn: update() packs them into the mesh again when the camera has moved or a
+  // bike was taken, parked or added
+  const BIKE_FAR = 170, packed = { x: 1e9, z: 1e9 };
+  const setBike = (i, show = true) => { bikes[i].hidden = !show; packed.x = 1e9; };
+  function update(cam) {
+    for (const m of chunks) m.visible = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius < m.userData.far;
+    if (Math.hypot(cam.x - packed.x, cam.z - packed.z) < 10) return;
+    packed.x = cam.x; packed.z = cam.z;
+    let n = 0;
+    for (const b of bikes) {
+      if (b.hidden || Math.hypot(b.x - cam.x, b.z - cam.z) > BIKE_FAR || n >= bikeMesh.instanceMatrix.count) continue;
+      q.setFromAxisAngle(up, b.yaw); m4.compose(v.set(b.x, heightAt(b.x, b.z), b.z), q, one);
+      bikeMesh.setMatrixAt(n, m4); bikeMesh.setColorAt(n++, col.set(b.color));
+    }
+    bikeMesh.count = n; bikeMesh.instanceMatrix.needsUpdate = true; if (bikeMesh.instanceColor) bikeMesh.instanceColor.needsUpdate = true;
+  }
+  bikes.forEach((b, i) => { b.i = i; bikeGrid.add(b, b.x, b.z, b.x, b.z); });
+  bikeMesh.setColorAt(0, col.set('#ffffff')); // the shader needs the colour attribute from the first frame
+  bikeMesh.frustumCulled = false; bikeMesh.count = 0;
   group.add(bikeMesh);
   const addBike = (x, z, yaw, color) => {
     const b = { x, z, yaw, color, parked: true, i: bikes.length };
     if (!fits(b)) return null;
-    bikes.push(b); spacing.add(b, x, z, x, z); bikeMesh.count = bikes.length; bikeMesh.setColorAt(b.i, col.set(color)); bikeMesh.instanceColor.needsUpdate = true;
+    bikes.push(b); spacing.add(b, x, z, x, z);
     setBike(b.i); bikeGrid.add(b, x, z, x, z); return b;
   };
 
@@ -169,8 +184,8 @@ export function buildProps({ data, heightAt, buildings, ground }) {
   // thin out lamps that ended up within 12 m of each other (parallel paths)
   const lampGrid = new Grid(12), kept = [];
   for (const l of lamps) { if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
-  place(lampGeo(), kept);
+  place(lampGeo(), kept, 520);
 
-  return { group, bikes, bikeGrid, bikeMesh, setBike, addBike, seats, lamps: kept, nearestPath,
+  return { group, update, bikes, bikeGrid, bikeMesh, setBike, addBike, seats, lamps: kept, nearestPath,
     stats: { benches: benches.length, picnics: picnics.length, racks: racks.length, bikes: bikes.length, lamps: kept.length } };
 }

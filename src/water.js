@@ -55,6 +55,7 @@ export function buildWater(field) {
   const mirror = new THREE.Matrix4().makeTranslation(0, WATER_Y, 0).multiply(new THREE.Matrix4().makeScale(1, -1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -WATER_Y, 0));
   const flipX = new THREE.Matrix4().makeScale(-1, 1, 1), clear = new THREE.Color();
   let frame = 0;
+  mesh.userData.rt = rt; // for debugging: look at what the mirror saw
   mesh.userData.reflect = (renderer, scene, camera, on) => {
     mat.uniforms.uReflOn.value = 0;
     if (!on || camera.position.y < WATER_Y + 0.2) return;
@@ -64,11 +65,12 @@ export function buildWater(field) {
     if (frame++ % 2) return;                              // every other frame; the texture holds in between
     const w = Math.max(64, Math.round(size.x / 3)), h = Math.max(64, Math.round(size.y / 3));
     if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
+    camera.updateMatrixWorld();                           // this frame's view, not the last one drawn
     mc.copy(camera); mc.far = Math.min(camera.far, 600); mc.updateProjectionMatrix();
     mc.matrixAutoUpdate = false; mc.matrixWorldAutoUpdate = false;
     mc.projectionMatrix.premultiply(flipX); mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert();
     mc.matrixWorld.multiplyMatrices(mirror, camera.matrixWorld); mc.matrixWorldInverse.copy(mc.matrixWorld).invert();
-    mc.layers.set(0);
+    mc.layers.set(0); mc.layers.enable(2);
     const prev = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(); renderer.getClearColor(clear);
     renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear();
     renderer.render(scene, mc);

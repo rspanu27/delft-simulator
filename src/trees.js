@@ -51,7 +51,7 @@ function prototypes(D = 1) {
   };
   const blob = (r, x, y, z, sy = 0.85, c = new THREE.Vector3(0, 4.2, 0)) => {
     const g = [part(lumpy(r, D, sy).translate(x, y, z), white, 1, c)];
-    for (let k = 0; k < 3; k++) { // small clusters poking out of the mass
+    if (D > 0) for (let k = 0; k < 3; k++) { // small clusters poking out of the mass
       const a = hashXZ(x * 7 + k, z * 3 - k) * Math.PI * 2, e = (hashXZ(y + k * 5, x - k) - 0.3) * 1.2;
       g.push(part(lumpy(r * 0.45, D - 1, 1).translate(x + Math.cos(a) * Math.cos(e) * r * 0.85, y + Math.sin(e) * r * 0.8 * sy, z + Math.sin(a) * Math.cos(e) * r * 0.85), white, 1, c));
     }
@@ -72,7 +72,7 @@ function prototypes(D = 1) {
   return [round, tall, wide, conifer];
 }
 
-export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90 } = {}) { // nearLod: finer crowns within this distance (0: never)
+export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, midLod = 280 } = {}) { // nearLod: finer crowns within this distance (0: never); past midLod: plain lumps
   const r = rng(42), pts = [];
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
@@ -96,7 +96,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90 } =
   }
 
   // one InstancedMesh per prototype per cell
-  const protos = prototypes(1), near = prototypes(2), material = solidMaterial({ tintAttr: true, glow: false, wind: 1 }), cells = new Map();
+  const protos = prototypes(1), near = prototypes(2), distant = prototypes(0), material = solidMaterial({ tintAttr: true, glow: false, wind: 1 }), cells = new Map();
   const trunks = new Grid(8);
   for (const p of pts) {
     const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;
@@ -109,7 +109,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90 } =
   for (const lists of cells.values()) lists.forEach((list, kind) => {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(protos[kind], material, list.length);
-    mesh.userData.lods = [protos[kind], near[kind]]; // coarse far away, finer crowns close up
+    mesh.userData.lods = [distant[kind], protos[kind], near[kind]]; // plain lumps in the distance, finer crowns close up
     list.forEach(([x, z], i) => {
       const s = 0.75 + r() * 0.55;
       trunks.add([x, z, 0.3 * s], x, z, x, z);
@@ -127,7 +127,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90 } =
     for (const m of group.children) {
       const d = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius;
       m.visible = d < far;
-      m.geometry = m.userData.lods[d < nearLod ? 1 : 0];
+      m.geometry = m.userData.lods[d < nearLod ? 2 : d < midLod ? 1 : 0];
     }
   };
   return { group, update, trunks, points: pts, stats: { trees: pts.length, drawCalls: group.children.length, triangles } };

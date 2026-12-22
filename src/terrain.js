@@ -85,7 +85,7 @@ export function buildTerrain(field, groundTex) {
         albedo = mix(albedo, albedo * vec3(0.82, 0.92, 0.85), green * smoothstep(0.45, 0.2, big) * 0.6);   // lusher, darker
         albedo *= 1.0 - green * 0.16 * (fine - 0.5) * (1.0 - smoothstep(8.0, 35.0, d));
         vec3 n = normalize(vN);
-        gl_FragColor = vec4(fog(twoTone(albedo, n, sunShadow(vWorld, n)), vWorld), 1.0);
+        gl_FragColor = vec4(fog(lightAt(albedo, n, vWorld), vWorld), 1.0);
         #include <colorspace_fragment>
       }`,
   });

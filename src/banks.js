@@ -15,7 +15,7 @@ const STEP = 3;                 // edge pieces at most this long (metres)
 const WALL = '#a7a59e', COPING = '#cfccc4', EARTH = '#4d4a38', GRASSY = '#5c7a37';
 
 export function buildBanks({ data, ground, heightAt, isFree = () => true, reeds = 1 }) {
-  const W = ground.water, hard = [], soft = [], reed = [];
+  const W = ground.water, hard = [], soft = [], reed = new Map(); let clumps = 0;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -54,19 +54,21 @@ export function buildBanks({ data, ground, heightAt, isFree = () => true, reeds 
         if (patch > 0.35) for (let t = s0; t < s1; t += 1.3 / reeds) {
           if (rnd() < 0.35) continue;
           const o = 0.35 + rnd() * 0.6, x = ax + tx * t - nx * o, z = az + tz * t - nz * o;
-          if (W(x, z)) reed.push(clump(x, z, 1.4 + rnd() * 0.8));
+          if (W(x, z)) { const cell = `${Math.floor(x / 150)},${Math.floor(z / 150)}`; if (!reed.has(cell)) reed.set(cell, []); reed.get(cell).push(clump(x, z, 1.4 + rnd() * 0.8)); clumps++; }
         }
       }
     }
   }
 
-  // shortcut: one merged mesh per kind, no culling by distance; fine at a few thousand pieces, split by area if it grows
+  // the walls and slopes are one mesh each; the reeds (most of the triangles) one per 150 m cell, drawn when near
   const group = new THREE.Group(), mat = solidMaterial({ glow: false }), reedMat = solidMaterial({ glow: false, side: THREE.DoubleSide });
   if (hard.length) group.add(new THREE.Mesh(merge(hard), mat));
   if (soft.length) group.add(new THREE.Mesh(merge(soft), mat));
-  if (reed.length) { const m = new THREE.Mesh(merge(reed), reedMat); m.castShadow = false; group.add(m); }
+  const beds = [...reed.values()].map(c => new THREE.Mesh(merge(c), reedMat));
+  for (const m of beds) { m.geometry.computeBoundingSphere(); group.add(m); }
+  group.userData.update = cam => { for (const m of beds) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam) - s.radius < 260; } };
   group.traverse(o => { if (o.isMesh) o.layers.set(1); });   // receive the sun shadow, never cast it
-  group.userData.stats = { hard: hard.length, soft: soft.length, reeds: reed.length };
+  group.userData.stats = { hard: hard.length, soft: soft.length, reeds: clumps };
   return group;
 
   // a quay: a vertical wall face over the water from the ground down past the water line, and a light coping on top

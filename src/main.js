@@ -15,6 +15,7 @@ import { buildRouter } from './route.js';
 import { buildPeople } from './people.js';
 import { buildGrass } from './grass.js';
 import { buildAnimals } from './animals.js';
+import { buildLights } from './lights.js';
 import { createEnv, WEATHER } from './env.js';
 import { createPlayer } from './player.js';
 import { createAudio } from './audio.js';
@@ -77,7 +78,7 @@ async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(quality().dpr);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
-  camera.layers.enable(1);
+  camera.layers.enable(1); camera.layers.enable(2);
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = 'The graphics context was lost. Tap to reload.'; $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
 
   // ---- world
@@ -137,6 +138,7 @@ async function main() {
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain);
+  scene.add(buildLights({ lamps: props.lamps, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
   const grass = buildGrass({ ground, count: MOBILE ? 8000 : 26000, radius: MOBILE ? 22 : 36 });
   scene.add(grass.mesh);
   const audio = createAudio(); audio.setVolume(settings.volume);
@@ -519,6 +521,7 @@ async function main() {
     const focus = state === 'play' ? player.pos : camera.position;
     people.update(dt, focus, env.state.hour, player.pos);
     trees.update(camera.position, quality().treeFar);
+    props.update(camera.position); banks.userData.update(camera.position);
     grass.update(focus, quality().grass && state === 'play');
     // auto quality: steer the render scale from real frame times. Decided before drawing (a resize clears the canvas,
     // which showed as a blank flash when it came after the draw), and only after two windows in a row agree, with a

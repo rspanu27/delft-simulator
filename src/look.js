@@ -64,6 +64,9 @@ export const U = {
   uNoise: { value: noiseTex },
   uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 2048 },
   uShadowStrength: { value: 1 },
+  uGlowDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },   // always the real sun, also after sunset (uSunDir turns into the moon)
+  uCloudTex: { value: null }, uCloudShadow: { value: 0 }, uCloudLit: { value: lin('#ffffff') }, uCloudShade: { value: lin('#b4c2d4') },
+  uLampMap: { value: null }, uLampRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamps: { value: 0 }, // street light (lights.js)
   uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the playable area (x0, z0, x1, z1): beyond it, mist
 };
 
@@ -71,9 +74,9 @@ export const U = {
 export const LIGHT = /* glsl */`
 uniform vec3 uSunDir, uSunTint, uShadeMul, uBounce;
 uniform float uNight, uWet, uTime, uShadowOn, uShadowTexel, uShadowStrength;
-uniform sampler2D uNoise, uShadowMap; uniform mat4 uShadowMat;
+uniform sampler2D uNoise, uShadowMap, uCloudTex, uLampMap; uniform mat4 uShadowMat; uniform float uCloudShadow, uLamps; uniform vec4 uLampRect;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-float sunShadow(vec3 wp, vec3 n) {
+float mapShadow(vec3 wp, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   float ndl = dot(n, uSunDir);
   vec4 sc = uShadowMat * vec4(wp + n * (0.06 + 0.25 * (1.0 - abs(ndl))), 1.0);
@@ -88,6 +91,12 @@ float sunShadow(vec3 wp, vec3 n) {
   s += step(z, texture2D(uShadowMap, p.xy + vec2( 0.6,  0.6) * t).r);
   return mix(1.0, mix(1.0, s * 0.25, uShadowStrength), edge);
 }
+// the sun shadow, and the soft shadows of clouds drifting over the campus
+float sunShadow(vec3 wp, vec3 n) {
+  float s = mapShadow(wp, n);
+  if (uCloudShadow > 0.01) s *= 1.0 - uCloudShadow * smoothstep(0.56, 0.74, textureLod(uCloudTex, wp.xz / 1500.0 + uTime * vec2(0.0028, 0.001), 3.0).r);
+  return s;
+}
 vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
   albedo *= 1.0 - 0.28 * uWet * (1.0 - abs(n.y) * 0.3);
   float ndl = dot(n, uSunDir);
@@ -100,14 +109,23 @@ vec3 twoTone(vec3 albedo, vec3 n, float shadow) {
   shade *= min(1.0, 0.62 * luma(sun) / max(luma(shade), 1e-4) + uNight);
   sun *= mix(1.0, mix(0.84, 1.0, clamp(ndl, 0.0, 1.0)), wall);
   return mix(shade, sun, lit);
-}`;
+}
+// light from the street lamps: the light map holds its square root on the ground; walls take the light in front of them
+vec3 lampLight(vec3 albedo, vec3 n, vec3 wp) {
+  if (uLamps < 0.01) return vec3(0.0);
+  float l = texture2D(uLampMap, (wp.xz + n.xz * 1.2 - uLampRect.xy) / uLampRect.zw).r;
+  return albedo * vec3(1.0, 0.8, 0.54) * (l * l * uLamps * 1.75 * (0.45 + 0.5 * max(n.y, 0.0)) * (1.0 - smoothstep(3.0, 9.0, wp.y)));
+}
+// everything together: sun or shade, plus the lamps
+vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) { return twoTone(albedo, n, sunShadow(wp, n)) + lampLight(albedo, n, wp); }`;
 
 // Fog to the horizon colour (distance + analytic height fog), slightly desaturating.
 export const FOG = /* glsl */`
-uniform vec3 uHorizon, uHorizonSun; uniform vec4 uFog, uBounds; uniform float uFogDesat;
+uniform vec3 uHorizon, uHorizonSun, uGlowDir; uniform vec4 uFog, uBounds; uniform float uFogDesat;
 vec3 horizonColor(vec3 dir) {
-  vec2 d = normalize(dir.xz + 1e-5), s = normalize(uSunDir.xz + 1e-5);
-  return mix(uHorizon, uHorizonSun, pow(max(dot(d, s), 0.0), 4.0) * smoothstep(-0.25, 0.05, uSunDir.y));
+  vec2 d = normalize(dir.xz + 1e-5), s = normalize(uGlowDir.xz + 1e-5);
+  float c = max(dot(d, s), 0.0), low = 1.0 - smoothstep(0.1, 0.45, uGlowDir.y); // a low sun spreads its colour wider
+  return mix(uHorizon, uHorizonSun, mix(pow(c, 4.0), smoothstep(-0.1, 1.0, dot(d, s)), low * 0.7) * smoothstep(-0.25, 0.02, uGlowDir.y));
 }
 vec3 fog(vec3 col, vec3 wp) {
   vec3 v = wp - cameraPosition; float d = length(v), k = uFog.z;
@@ -187,7 +205,7 @@ export function solidMaterial(opts = {}) {
           alb = mix(alb, alb * vec3(1.08, 1.05, 0.8), smoothstep(0.55, 0.8, l));
         }
         #endif
-        vec3 c = twoTone(alb, n, sunShadow(vWorld, n));
+        vec3 c = lightAt(alb, n, vWorld);
         c = fog(c, vWorld);
         c += vGlow * uNight * vec3(1.0, 0.78, 0.45) * 1.4;
         gl_FragColor = vec4(c, 1.0);
