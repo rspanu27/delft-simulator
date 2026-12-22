@@ -56,7 +56,7 @@ export function createNet({ url, scene, camera, labels, getSelf, crowd, onStatus
     if (ws?.readyState === 1 && sendT <= 0) {
       sendT = 0.1;
       const s = getSelf();
-      const msg = { t: 's', x: +s.pos.x.toFixed(2), y: +s.pos.y.toFixed(2), z: +s.pos.z.toFixed(2), yaw: +s.yaw.toFixed(3), m: s.mode, w: s.wave ? 1 : 0, b: s.bikeColor };
+      const msg = { t: 's', x: +s.pos.x.toFixed(2), y: +s.pos.y.toFixed(2), z: +s.pos.z.toFixed(2), yaw: +s.yaw.toFixed(3), m: s.mode === 'ride' ? 'sit' : s.mode, w: s.wave ? 1 : 0, b: s.bikeColor };
       const key = JSON.stringify(msg);
       if (key !== lastSent || Math.random() < 0.05) { send(msg); lastSent = key; }
     }

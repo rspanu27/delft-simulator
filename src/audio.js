@@ -1,6 +1,7 @@
 // audio.js: tiny synthesised sounds (no audio files): quacks, honks, a goose hiss, a bike bell, a camera shutter and
 // a soft wind/rain bed. Starts on the first user gesture (browsers require it). Volume falls off with distance.
 export function createAudio() {
+  let road = null; // passing cars: a low rush of tyres
   let ctx = null, master = null, bed = null, bedGain = null, muted = false, volume = 0.7;
   const start = () => {
     if (ctx) return;
@@ -14,6 +15,7 @@ export function createAudio() {
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
       bedGain = ctx.createGain(); bedGain.gain.value = 0.04;
       bed.connect(f).connect(bedGain).connect(master); bed.start();
+      const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 420; rf.Q.value = 0.6; road = ctx.createGain(); road.gain.value = 0; bed.connect(rf).connect(road).connect(master);
     } catch { ctx = null; }
   };
   addEventListener('pointerdown', start, { once: true });
@@ -39,6 +41,8 @@ export function createAudio() {
     quack: k => { const p = 0.9 + Math.random() * 0.25; voice('sawtooth', 420 * p, 300 * p, 0.13, 0.35 * k, 1100, 4); if (Math.random() < 0.6) voice('sawtooth', 400 * p, 280 * p, 0.12, 0.3 * k, 1100, 4, 0.18); },
     honk: k => { const p = 0.9 + Math.random() * 0.2; voice('square', 260 * p, 210 * p, 0.22, 0.18 * k, 800, 2); voice('square', 280 * p, 230 * p, 0.2, 0.16 * k, 800, 2, 0.3); },
     hiss: k => noise(0.6, 0.25 * k, 2500),
+    horn: k => { voice('square', 415, 412, 0.3, 0.16 * k, 700, 1); voice('square', 520, 517, 0.3, 0.12 * k, 700, 1); },
+    checkin: () => { voice('sine', 1050, 1050, 0.12, 0.16, 1050, 1); },
     bell: () => { voice('sine', 2200, 2180, 0.6, 0.2, 2200, 1); voice('sine', 2950, 2930, 0.5, 0.1, 2950, 1, 0.01); },
     shutter: () => { noise(0.05, 0.5, 1500); noise(0.07, 0.4, 1200, 0.09); },
     tram: k => { voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1); voice('triangle', 1180, 1170, 0.35, 0.22 * k, 1180, 1, 0.3); },
@@ -58,6 +62,7 @@ export function createAudio() {
       if (k > 0.02 && calls[kind]) calls[kind](k);
     },
     weather(rain, wind = 0.3) { if (bedGain) bedGain.gain.setTargetAtTime(0.02 + wind * 0.04 + rain * 0.22, ctx.currentTime, 1.5); },
+    traffic(k) { if (road) road.gain.setTargetAtTime(k * 0.5, ctx.currentTime, 0.25); },
     setVolume(v) { volume = v; if (master) master.gain.value = muted ? 0 : v; },
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : volume; },
   };

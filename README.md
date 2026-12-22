@@ -46,7 +46,13 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.
 - **Tram line 19** (`src/tram.js`): tracks, catenary, the campus stops with shelters, two trams that stop, ring, and
-  brake for anybody on the track.
+  brake for anybody on the track. Board one at a stop, look out of the window and get off at another.
+- **Streets** (`src/street.js`, `src/surfaces.js`): pavements, zebra crossings, give-way teeth, stop lines, parking
+  bays, manholes, traffic lights, signs, bus stops, bins and letter boxes, from OSM (`data/streets.json`).
+- **Traffic** (`src/traffic.js`, `src/vehicles.js`): cars and the real bus lines on the real street network. They keep
+  right, wait at red lights, give way, and stop for people and trams; parked cars fill about half the bays.
+  `tools/traffic.js` runs the traffic by itself and reports collisions and jams.
+- **Trees** (`src/trees.js`, `src/foliage.js`): eight species with bark and leaf sprays drawn at start-up.
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.
@@ -68,6 +74,7 @@ python tools/stamp.py   # stamps every module with a content hash, so browsers n
 
 ```sh
 cd tools && python fetch_outer.py     # data/tudelft.json (the campus) and data/outer.json (the city around it)
+python fetch_streets.py               # data/streets.json (driving network, bus lines, crossings, lights, signs); run after the first
 ```
 
 The raw Overpass download is cached in `data/osm-outer.raw.json` (git-ignored); delete it to download again.

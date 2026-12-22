@@ -10,7 +10,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint, prep } from './look.js';
-import { toPts, closest, Grid } from './geom.js';
+import { toPts, closest, inside, Grid } from './geom.js';
+import { clearGlass } from './landmarks/kit.js';
+import { createCharacter, randomLook } from './character.js';
 
 const GAUGE = 1.435, WIRE = 5.8;
 const P = (g, c, glow = 0) => paint(prep(g), c, glow);
@@ -63,21 +65,51 @@ const at = (c, s) => { // position and heading at distance s along a chain
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]))];
 };
 
-function tramModule(len, front) { // one carriage, facing -z, length len; `front`: a sloped red nose at -z
-  const W = 2.55, p = [];
-  p.push(P(new THREE.BoxGeometry(W, 0.55, len).translate(0, 0.62, 0), '#c8202f'));             // red skirt
-  p.push(P(new THREE.BoxGeometry(W, 0.55, len).translate(0, 1.17, 0), '#f1f0ec'));             // white body
-  p.push(P(new THREE.BoxGeometry(W + 0.02, 1.3, len - 0.6).translate(0, 2.07, 0), '#232930')); // window band
-  p.push(P(new THREE.BoxGeometry(W, 0.55, len).translate(0, 2.98, 0), '#f1f0ec'));             // white top
-  p.push(P(new THREE.BoxGeometry(W * 0.7, 0.35, len * 0.6).translate(0, 3.42, 0), '#b9bcbf'));  // roof equipment
-  for (const s of [-1, 1]) p.push(P(new THREE.BoxGeometry(0.06, 1.9, 1.3).translate(s * (W / 2 + 0.01), 1.45, 0), '#3a4048')); // doors
-  if (front) {
-    const nose = new THREE.CylinderGeometry(W / 2, W / 2, 2.9, 12, 1, false, Math.PI / 2, Math.PI).scale(1, 1, 0.55).translate(0, 1.8, -len / 2);
-    p.push(P(nose, '#c8202f'));
-    p.push(P(new THREE.CylinderGeometry(W / 2 + 0.02, W / 2 + 0.02, 1.2, 12, 1, false, Math.PI / 2, Math.PI).scale(1, 1, 0.56).translate(0, 2.25, -len / 2), '#1f252c'));
-    for (const s of [-0.8, 0.8]) p.push(P(new THREE.BoxGeometry(0.25, 0.12, 0.05).translate(s, 0.95, -len / 2 - 0.68), '#fff6d8', 1));
+// One carriage of the tram, facing -z, from photos of the HTM Avenio: white sides over a dark sill, a black window band,
+// a red roof line, red door frames, and inside a grey floor, purple seats in facing pairs, red and steel poles and a
+// strip of light along the ceiling. `front`: a driver's cab and the raked nose at -z. Returns { solid, glass, seats }.
+const FLOOR = 0.35, DOOR = 0.72;
+function tramModule(len, front) {
+  const H = 1.275, p = [], g = [], h = len / 2, box = (x, y, z, w, hh, d, c, glow) => p.push(P(new THREE.BoxGeometry(w, hh, d).translate(x, y, z), c, glow));
+  box(0, 0.2, 0, 2.4, 0.26, len, '#33373a'); box(0, FLOOR - 0.03, 0, 2.5, 0.06, len, '#9da2a5');
+  box(0, 2.84, 0, 2.5, 0.1, len, '#e9e9e5'); box(0, 2.775, 0, 0.34, 0.03, len, '#fff8e6', 0.9); for (const s of [-1, 1]) box(s * 0.62, 2.78, 0, 0.5, 0.03, len, '#d9dcdc');
+  box(0, 3.08, 0.2, 1.7, 0.38, len * 0.62, '#b9bcbf'); box(0, 3.05, 0.2, 2.1, 0.2, len * 0.7, '#a4a8ab');
+  const seats = [];
+  for (const s of [-1, 1]) {
+    const x = s * (H - 0.03);
+    for (const [z0, z1] of [[-h, -DOOR], [DOOR, h]]) { const m = (z0 + z1) / 2, d = z1 - z0; box(x, 0.36, m, 0.06, 0.2, d, '#4a4e52'); box(x, 0.8, m, 0.06, 0.72, d, '#f1f0ec'); box(x, 1.19, m, 0.065, 0.07, d, '#16191c'); box(x, 2.36, m, 0.065, 0.1, d, '#16191c');
+      for (let k = 0; k <= 2; k++) box(x, 1.77, z0 + (k ? k / 2 : 0) * d + (k === 0 ? 0.05 : k === 2 ? -0.05 : 0), 0.062, 1.12, 0.1, '#16191c');
+      const q = P(new THREE.PlaneGeometry(d, 1.1).rotateY(s * Math.PI / 2).translate(x, 1.77, m), '#a9c4c6'); g.push(q); }
+    box(x, 2.55, 0, 0.06, 0.3, len, '#f1f0ec'); box(x, 2.76, 0, 0.07, 0.14, len, '#c8202f'); box(x, 2.38, 0, 0.066, 0.06, DOOR * 2, '#c8202f');
+    for (const z of [-DOOR + 0.02, DOOR - 0.02]) box(x, 1.35, z, 0.075, 2.1, 0.05, '#c8202f');
+    for (const z of [-h + 0.02, h - 0.02]) box(s * 0.97, 1.6, z, 0.6, 2.5, 0.05, '#2b2f33');            // the frame of the gangway
+    box(s * 1.2, 1.55, h + 0.07, 0.1, 2.4, 0.2, '#1c1f22');
+    // seats in facing pairs, a window seat and an aisle seat; rails and grab loops above them
+    for (const [z, f] of [[-2.95, 1], [-1.42, -1], [1.42, 1], [2.95, -1]]) { if (front && z < -1.5) continue; const back = z - f * 0.27; // f: +1 looks to +z
+      box(s * 0.75, 0.57, z - f * 0.05, 0.86, 0.36, 0.4, '#7c848a');
+      for (const k of [0.96, 0.52]) { box(s * k, 0.79, z, 0.41, 0.08, 0.44, '#54446c'); p.push(P(new THREE.BoxGeometry(0.41, 0.6, 0.07).rotateX(-f * 0.12).translate(s * k, 1.12, back), '#54446c')); p.push(P(new THREE.BoxGeometry(0.43, 0.62, 0.03).rotateX(-f * 0.12).translate(s * k, 1.12, back - f * 0.05), '#6f777d')); box(s * k, 1.47, back - f * 0.06, 0.3, 0.05, 0.05, '#26292c'); seats.push({ x: s * k, z, yaw: f > 0 ? Math.PI : 0, window: k > 0.9 }); } }
+    for (const z of [-0.98, 0.98]) p.push(P(new THREE.CylinderGeometry(0.018, 0.018, 2.4, 8).translate(s * 0.72, FLOOR + 1.2, z), '#c8302a'));
+    p.push(P(new THREE.CylinderGeometry(0.014, 0.014, len - 1.2, 6).rotateX(Math.PI / 2).translate(s * 0.4, 2.3, front ? 0.5 : 0), '#b8bdc0'));
+    for (let z = front ? -1.2 : -2.4; z < 2.6; z += 0.8) { box(s * 0.4, 2.2, z, 0.02, 0.18, 0.025, '#b8bdc0'); p.push(P(new THREE.TorusGeometry(0.055, 0.012, 5, 10).translate(s * 0.4, 2.06, z), '#c8302a')); }
   }
-  return mergeGeometries(p);
+  box(0, 2.72, h + 0.07, 2.4, 0.12, 0.2, '#1c1f22'); box(0, FLOOR - 0.02, h + 0.07, 1.4, 0.05, 0.2, '#5a5e62');
+  if (front) {
+    box(0, 1.55, -1.98, 2.44, 2.4, 0.05, '#c9ccce'); box(0.1, 1.5, -1.95, 0.8, 2.0, 0.03, '#4a5157'); box(0, 1.0, -3.2, 2.2, 0.7, 0.5, '#2a2e32');   // the cab door and the desk
+    // the nose: rows of points from the sill to the roof, drawn as a front pane and two corners
+    const row = [[0.12, -4.02, 0.98], [0.62, -4.16, 1.0], [1.12, -4.14, 1.0], [1.5, -4.04, 1.0], [2.42, -3.76, 0.98], [2.9, -3.5, 0.94]], col = ['#2b2f33', '#c8202f', '#c8202f', '#14181c', '#14181c'], quad = (A, B, C, D, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C, ...A, ...C, ...D], 3)); q.computeVertexNormals(); p.push(P(q, c)); };
+    for (let i = 0; i < row.length - 1; i++) { const [y0, z0, w0] = row[i], [y1, z1, w1] = row[i + 1];
+      quad([w0, y0, z0], [-w0, y0, z0], [-w1, y1, z1], [w1, y1, z1], col[i]);
+      const cc = i === 4 ? '#c8202f' : i === 3 ? '#14181c' : col[i];
+      quad([H, y0, -h], [w0, y0, z0], [w1, y1, z1], [H, y1, -h], cc); quad([-w0, y0, z0], [-H, y0, -h], [-H, y1, -h], [-w1, y1, z1], cc); }
+    quad([0.94, 2.9, -3.5], [-0.94, 2.9, -3.5], [-H, 2.9, -h], [H, 2.9, -h], '#e9e9e5');
+    for (const s of [-1, 1]) { box(s * 0.78, 0.86, -4.15, 0.34, 0.11, 0.08, '#fff6d8', 1); box(s * 0.78, 0.7, -4.14, 0.3, 0.06, 0.08, '#8d1218', 0.4); }
+  }
+  return { solid: mergeGeometries(p), glass: mergeGeometries(g), seats };
+}
+const leafGeo = () => mergeGeometries([[-0.3, 1.35, 0.06, 2.0], [0.3, 1.35, 0.06, 2.0], [0, 0.5, 0.6, 0.3], [0, 2.32, 0.6, 0.06], [0, 1.25, 0.6, 0.04]].map(([z, y, d, hh]) => P(new THREE.BoxGeometry(0.045, hh, d).translate(0, y, z), '#c8202f')));
+function sign19(text) { // the destination board: orange letters on black
+  const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d'); x.fillStyle = '#0b0c0d'; x.fillRect(0, 0, 512, 80); x.fillStyle = '#ffa41c'; x.font = 'bold 52px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`19  ${text}`, 256, 43, 480);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t });
 }
 
 // distance to the nearest tram track (up to about 8 m; 99 further away)
@@ -87,13 +119,13 @@ export function trackFinder(data) {
   return (x, z) => { let d = 99 * 99; for (const s of g.at(x, z)) d = Math.min(d, closest(x, z, s[0], s[1], s[2], s[3])[2]); return Math.sqrt(d); };
 }
 
-export function buildTram({ data, heightAt, ground, audio, roads }) {
+export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse = false, seen = () => true }) {
   const group = new THREE.Group(), mat = solidMaterial(), parts = [], solids = []; // solids: poles and shelters, for crowd.js
   const ways = (data.tram || []).map(t => toPts(t.p)).filter(w => w.length >= 2);
-  if (!ways.length) return { group, update() {}, trams: [], boxes: [], solids: [], stats: { tracks: 0 } };
+  if (!ways.length) return { group, update() {}, trams: [], boxes: [], solids: [], surface: () => null, door: () => null, stats: { tracks: 0 } };
   // track bed, rails, wire
   for (const w of ways) {
-    parts.push(ribbon(w, 3.1, 0.025, 0, '#aaa69e'));
+    parts.push(ribbon(w, 3.7, 0.025, 0, '#aaa69e'));
     for (const s of [-1, 1]) {
       parts.push(ribbon(w, 0.09, 0.055, s * GAUGE / 2, '#8d9094'));
       parts.push(ribbon(w, 0.05, 0.045, s * (GAUGE / 2 + 0.12), '#7c7a74'));
@@ -159,18 +191,50 @@ export function buildTram({ data, heightAt, ground, audio, roads }) {
 
   // the trams
   const routes = chains(ways).filter(c => c.L > 150).slice(0, 2);
-  const MOD = 6.9, N = 5, front = tramModule(MOD, true), mid = tramModule(MOD, false);
+  const MOD = 6.9, N = 5, len = N * MOD + (N - 1) * 0.3, front = tramModule(MOD, true), mid = tramModule(MOD, false), glassMat = clearGlass(null, 0, 0, { list: [front.glass.clone()] }).material, leaf = leafGeo();
   const stops = (data.stops || []).map(s => ({ name: s[0], x: s[1], z: s[2] }));
+  const plats = (data.platforms || []).map(p => toPts(p.rings[0])).map(r => ({ r, x: r.reduce((a, q) => a + q[0], 0) / r.length, z: r.reduce((a, q) => a + q[1], 0) / r.length }));
+  const project = (c, x, z) => { let best = null; for (let i = 1; i < c.pts.length; i++) { const a = c.pts[i - 1], b = c.pts[i], q = closest(x, z, ...a, ...b); if (!best || q[2] < best.d2) best = { d2: q[2], s: c.d[i - 1] + Math.hypot(q[0] - a[0], q[1] - a[1]), side: Math.sign(-(b[1] - a[1]) * (x - a[0]) + (b[0] - a[0]) * (z - a[1])) || 1 }; } return best; };
   const trams = routes.map((c, k) => {
-    const meshes = Array.from({ length: N }, (_, i) => new THREE.Mesh(i === 0 || i === N - 1 ? front : mid, mat));
+    const meshes = Array.from({ length: N }, (_, i) => { const e = i === 0 || i === N - 1, m = new THREE.Mesh(e ? front.solid : mid.solid, mat), w = new THREE.Mesh(e ? front.glass : mid.glass, glassMat); w.layers.set(1); m.castShadow = true; m.add(w); m.userData.seats = e ? front.seats : mid.seats; return m; });
     meshes.forEach(m => group.add(m));
-    // stop positions along this route: the closest point to each stop, if the stop is on this track
-    const at2 = [];
-    for (const st of stops) { let best = null; for (let i = 1; i < c.pts.length; i++) { const q = closest(st.x, st.z, ...c.pts[i - 1], ...c.pts[i]); if (q[2] < 64 && (!best || q[2] < best.d2)) best = { d2: q[2], s: c.d[i - 1] + Math.hypot(q[0] - c.pts[i - 1][0], q[1] - c.pts[i - 1][1]) }; } if (best) at2.push(best.s); }
-    at2.sort((a, b) => a - b);
-    return { c, meshes, s: (k * 0.45 + 0.1) * c.L, v: 0, dwell: 0, stops: at2, bellT: 0 };
+    // where it stops: once per stop, its middle at the middle of the platform beside this track (side: +1 = on the right)
+    const halts = [];
+    for (const name of new Set(stops.map(s => s.name))) {
+      const own = stops.filter(s => s.name === name).map(s => ({ ...project(c, s.x, s.z), x: s.x, z: s.z })).filter(q => q.d2 < 64).sort((a, b) => a.d2 - b.d2)[0]; if (!own) continue;
+      const pf = plats.map(p => ({ p, ...project(c, p.x, p.z) })).filter(q => q.d2 < 36 && Math.abs(q.s - own.s) < 70).sort((a, b) => a.d2 - b.d2)[0], s = Math.min(c.L - 1, (pf || own).s + len / 2), [x, z] = at(c, s - len / 2);
+      halts.push({ name, s, side: pf ? pf.side : 1, x, z, on: edge ? edge.inside(x, z) : true, plat: pf?.p || null });
+    }
+    halts.sort((a, b) => a.s - b.s); const real = halts.filter(h => h.on); real.forEach((h, i) => { h.last = i === real.length - 1; });
+    const to = halts.at(-1)?.name || '', board = sign19(to), plate = new THREE.PlaneGeometry(1.5, 0.24);
+    for (const i of [0, N - 1]) { const b = new THREE.Mesh(plate, board); b.rotation.set(-0.5, Math.PI, 0, 'YXZ'); b.position.set(0, 2.62, -3.68); meshes[i].add(b); const n = new THREE.Mesh(plate, board); n.position.set(0, 2.5, -1.94); meshes[i].add(n); }
+    const doors = new THREE.InstancedMesh(leaf, mat, N * 4); doors.frustumCulled = false; group.add(doors);
+    // a few people already on board
+    const riders = []; for (let n = 0; n < (coarse ? 2 : 6); n++) { const i = n % N, list = meshes[i].userData.seats, seat = list[(n * 7 + k * 3 + 1) % list.length]; if (seat.busy?.[k * 10 + i]) continue; (seat.busy ||= {})[k * 10 + i] = true; const ch = createCharacter(randomLook(), { fine: false }); ch.root.position.set(seat.x, FLOOR, seat.z); ch.root.rotation.y = seat.yaw; ch.pose({ mode: 'sit', t: n, speed: 0, phase: 0 }, 1); ch.root.visible = false; meshes[i].add(ch.root); riders.push(ch.root); }
+    return { k, c, meshes, doors, riders, halts, to, s: (k * 0.45 + 0.1) * c.L, v: 0, dwell: 0, open: 0, stops: halts.map(h => h.s), bellT: 0, halt: null, wait: 0 };
   });
-  const len = N * MOD + (N - 1) * 0.3, HALF = 1.275, NOSE = 0.75, boxes = trams.flatMap(T => T.meshes.map((m, i) => ({ x: 0, z: 0, yaw: 0, hw: HALF + 0.03, hl: MOD / 2 + (i === 0 || i === N - 1 ? NOSE : 0.17), v: 0, end: i === 0 || i === N - 1, T, i })));
+  const HALF = 1.275, NOSE = 0.75, boxes = trams.flatMap(T => T.meshes.map((m, i) => ({ x: 0, z: 0, yaw: 0, hw: HALF + 0.03, hl: MOD / 2 + (i === 0 || i === N - 1 ? NOSE : 0.17), v: 0, end: i === 0 || i === N - 1, T, i })));
+
+  // ---- riding
+  const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), right = b => [Math.cos(b.yaw), -Math.sin(b.yaw)];
+  const doorAt = (T, i, out) => { const b = boxes[T.k * N + i], [rx, rz] = right(b), d = T.halt.side * (HALF + out); return [b.x + rx * d, b.z + rz * d]; };
+  // the open door you are standing at: { T, i } (never at the last stop on campus)
+  function door(x, z) { let best = null; for (const T of trams) if (T.halt && !T.halt.last && T.halt.on && T.dwell > 0.6) for (let i = 0; i < N; i++) { const [a, b] = doorAt(T, i, 0.7), d = Math.hypot(a - x, b - z); if (d < 2.4 && (!best || d < best.d)) best = { d, T, i }; } return best; }
+  function board({ T, i }) { // take a seat by the window, looking forward
+    const m = T.meshes[i], fwd = i === N - 1 ? Math.PI : 0, list = m.userData.seats.filter(s => !s.busy?.[T.k * 10 + i]), seat = list.find(s => s.window && s.yaw === fwd && Math.sign(s.x) * (fwd ? -1 : 1) !== T.halt.side) || list.find(s => s.window && s.yaw === fwd) || list.find(s => s.window) || list[0];
+    T.rider = { i, seat }; T.dwell = Math.min(T.dwell, 3.5); 
+    return { T, at() { v3.set(seat.x, FLOOR, seat.z); m.updateMatrixWorld(); m.localToWorld(v3); return { x: v3.x, y: v3.y, z: v3.z, yaw: m.rotation.y + seat.yaw }; } };
+  }
+  const atStop = T => (T.halt && T.dwell > 0.3 && T.halt.on ? T.halt : null), ahead = T => T.halts.find(h => h.s > T.s - 1.5 && h.s !== T.done);
+  function alight(T, free) { // a free spot on the platform, by the nearest door
+    const i0 = T.rider?.i ?? 2; T.rider = null; let spot = null;
+    for (const o of [0.8, 1.2, 1.7, 2.4, 3.4]) for (const j of [i0, i0 - 1, i0 + 1, i0 - 2, i0 + 2, 0, 1, 2, 3, 4]) { if (spot || j < 0 || j >= N) continue; const q = doorAt(T, j, o); if (free(...q)) spot = q; }
+    return spot || doorAt(T, i0, 1);
+  }
+  const leave = T => { T.rider = null; };
+  // the platforms are 30 cm high: you stand on them
+  const pg = new Grid(20); for (const p of plats) if (Math.hypot(p.x, p.z) < 1300) pg.add(p.r, Math.min(...p.r.map(q => q[0])), Math.min(...p.r.map(q => q[1])), Math.max(...p.r.map(q => q[0])), Math.max(...p.r.map(q => q[1])));
+  const surface = (x, z) => { for (const r of pg.at(x, z)) if (inside([r], x, z)) return heightAt(x, z) + 0.3; return null; };
   // how far the track ahead is free: metres from the nose to the first person (or bike left on the rails), and who
   function clearAhead(T, crowd, far) {
     let gap = Infinity, who = null; const [hx, hz] = at(T.c, T.s);
@@ -191,32 +255,47 @@ export function buildTram({ data, heightAt, ground, audio, roads }) {
   }
   function update(dt, player, crowd) {
     for (const T of trams) {
+      // somebody waits at a stop and the tram is far off: let it turn up round the corner instead of in five minutes
+      const w = !T.rider && T.dwell <= 0 && player.mode !== 'ride' ? T.halts.find(h => h.on && !h.last && Math.hypot(h.x - player.pos.x, h.z - player.pos.z) < 24) : null;
+      if (w && w === T.waitAt) T.wait += dt; else { T.wait = 0; T.waitAt = w || null; }
+      if (w && T.wait > 4 && T.called !== w) {
+        const far = Math.hypot(at(T.c, T.s)[0] - player.pos.x, at(T.c, T.s)[1] - player.pos.z), near = w.s - T.s > -1 && w.s - T.s < 320;
+        if (near) T.called = w; else if (far > 190) for (const back of [190, 240, 300]) { const s = w.s - back; if (s < 2) continue; const spots = Array.from({ length: 10 }, (_, i) => at(T.c, s - i * 4)); if (seen(...spots[0]) || spots.some(q => crowd.bodies.some(b => b.on && Math.hypot(b.x - q[0], b.z - q[1]) < 9))) continue; T.s = s; T.v = 7; T.done = null; T.called = w; break; }
+        if (T.called === w) api.onSoon?.(T, w, Math.max(5, Math.round((w.s - T.s) / 7 / 5) * 5));
+      }
+      if (!w) T.called = null;
       // cruise at 9 m/s, slow into stops, wait 12 s there; brake for anybody on the track and wait until it is clear
-      const next = T.stops.find(s => s > T.s + 0.5), toStop = next !== undefined ? next - T.s : Infinity;
+      const next = T.stops.find(s => s > T.s - 1.5 && s !== T.done), toStop = next !== undefined ? next - T.s : Infinity;
       let want = Math.min(9, Math.sqrt(Math.max(0, 2 * 0.9 * (toStop - 0.5))) + 0.6);
       const { gap, who } = crowd ? clearAhead(T, crowd, 48) : { gap: Infinity };
       if (T.dwell > 0) { T.dwell -= dt; want = 0; }
-      else if (toStop < 0.8 && T.v < 1) { T.dwell = 12; T.s = next + 0.6; }
+      else if (toStop < 0.8 && T.v < 2) { T.dwell = 12; T.done = next; T.halt = T.halts.find(h => h.s === next) || null; }
       let brake = 1.2; T.blocked = gap < 45 ? who : null;
       if (gap < Infinity) {
         const v = Math.sqrt(2 * 1.25 * Math.max(0, gap - 2.6)); // a smooth stop, nose 2.6 m short of them
         if (v < want) { want = v; if (T.v > v + 0.6) brake = Math.min(9, Math.max(1.5, T.v * T.v / (2 * Math.max(0.4, gap - 1.4)))); }
         if (gap < 26 && T.v + (T.held || 0) > 0.4) { T.bellT -= dt; if (T.bellT < 0) { const [hx, hz] = at(T.c, T.s); audio?.call('tram', Math.hypot(player.pos.x - hx, player.pos.z - hz)); T.bellT = T.v > 0.5 ? 1.6 : 6; } }
       }
+      if (T.dwell <= 0) T.halt = null;
+      T.open += ((T.dwell > 1.4 && T.halt ? 1 : 0) - T.open) * Math.min(1, dt * 3);
       T.held = gap < 4 && T.dwell <= 0 ? (T.held || 0) + dt : 0;
       T.v += Math.max(-brake * dt, Math.min(0.9 * dt, want - T.v));
       T.v = Math.max(0, Math.min(T.v, Math.sqrt(2 * 9 * Math.max(0, gap - 0.45)))); // whatever happens: never into somebody
       T.s += Math.min(T.v * dt, Math.max(0, gap - 0.4));
-      if (T.s > T.c.L + 5) { T.s = -len; T.v = 6; }
+      if (T.s > T.c.L + 5) { T.s = -len; T.v = 6; T.done = null; }
       // carriages follow the track, each one placed by arc length so the tram bends through curves
       T.meshes.forEach((m, i) => {
         const s = T.s - i * (MOD + 0.3) - MOD / 2, [x, z, yaw] = at(T.c, s), back = i === T.meshes.length - 1;
         m.position.set(x, heightAt(x, z) + 0.05, z); m.rotation.set(0, yaw + (back ? Math.PI : 0), 0);
         m.visible = s > -MOD && s < T.c.L + MOD;
       });
+      const close = Math.hypot(T.meshes[2].position.x - player.pos.x, T.meshes[2].position.z - player.pos.z); T.riders.forEach(r => { r.visible = close < 60; });
+      // the doors slide open on the platform side
+      let n = 0; T.meshes.forEach((m, i) => { m.updateMatrix(); const flip = i === N - 1 ? -1 : 1; for (const sd of [-1, 1]) for (const e of [-1, 1]) { const o = T.halt && T.halt.side * flip === sd ? T.open : 0; m5.makeTranslation(sd * (HALF - 0.03 + o * 0.07), 0, e * (0.35 + o * 0.6)); T.doors.setMatrixAt(n++, m.visible ? m4.multiplyMatrices(m.matrix, m5) : m5.makeTranslation(0, -50, 0)); } }); T.doors.instanceMatrix.needsUpdate = true;
     }
     for (const b of boxes) { const m = b.T.meshes[b.i]; b.x = m.visible ? m.position.x : 1e7; b.z = m.position.z; b.yaw = m.rotation.y - (b.i === N - 1 ? Math.PI : 0); b.v = b.T.v; }
     crowd?.setBoxes(boxes);
   }
-  return { group, update, routes, trams, boxes, solids, stats: { tracks: ways.length, trams: trams.length, platforms: (data.platforms || []).length } };
+  const api = { group, update, routes, trams, boxes, solids, surface, door, board, alight, atStop, ahead, leave, onSoon: null, stats: { tracks: ways.length, trams: trams.length, platforms: (data.platforms || []).length } };
+  return api;
 }

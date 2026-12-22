@@ -19,7 +19,7 @@ function shapes(data) {
   return { water, ways: data.waterways || [], bridges: data.bridges || [] };
 }
 
-function paintAll(ctx, data, field, s, mode) {
+function paintAll(ctx, data, field, s, mode, crisp = false) {
   const { x0, z0 } = field, X = x => (x - x0) * s, Z = z => (z - z0) * s;
   const ring = r => { ctx.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) ctx.lineTo(X(p[0]), Z(p[1])); ctx.closePath(); };
   const line = pts => { ctx.moveTo(X(pts[0][0]), Z(pts[0][1])); for (const q of pts) ctx.lineTo(X(q[0]), Z(q[1])); };
@@ -59,13 +59,16 @@ function paintAll(ctx, data, field, s, mode) {
   ctx.globalCompositeOperation = 'source-over';
 
   // bridges and paths (they overwrite water: a path across a canal is a bridge)
+  // close up, surfaces.js draws every road and path sharply; under them the painted lawn just runs on (no smeared rim),
+  // so here they only fill what the water was cut out of
+  if (mode === 'color' && crisp) ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = mode === 'color' ? palette.paving : '#f00';
   for (const b of bridges) { ctx.beginPath(); b.map(toPts).forEach(ring); ctx.fill('evenodd'); }
-  for (const k of ['road', 'path', 'cycle', 'steps']) {
+  for (const k of ['walk', 'road', 'path', 'cycle', 'steps']) {
     for (const p of data.paths) if (p.k === k) {
       const pts = toPts(p.p);
       if (mode === 'color' && k === 'road') { // a thin kerb under the road
-        ctx.strokeStyle = '#a9a59c'; ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(pts); ctx.stroke();
+        if (!crisp) { ctx.strokeStyle = '#a9a59c'; ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(pts); ctx.stroke(); }
       }
       ctx.strokeStyle = mode === 'color' ? palette[k] : '#f00';
       ctx.lineWidth = (p.w + (mode === 'mask' ? 1.5 : 0)) * s;
@@ -73,7 +76,8 @@ function paintAll(ctx, data, field, s, mode) {
     }
   }
   ctx.strokeStyle = mode === 'color' ? '#b3aea4' : '#f00'; // tram track beds
-  for (const t of tram) { ctx.lineWidth = (mode === 'mask' ? 5 : 3.6) * s; ctx.beginPath(); line(t); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over';
+  for (const t of tram) { ctx.lineWidth = (mode === 'mask' ? 5 : crisp ? 2.4 : 3.6) * s; ctx.beginPath(); line(t); ctx.stroke(); }
 }
 
 export function paintGround(data, field, renderer, { max = 1e9, masks = true } = {}) {
@@ -91,7 +95,7 @@ export function paintGround(data, field, renderer, { max = 1e9, masks = true } =
     g.addColorStop(0, r() < 0.5 ? 'rgba(70,90,20,0.10)' : 'rgba(200,215,120,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  paintAll(ctx, data, field, s, 'color');
+  paintAll(ctx, data, field, s, 'color', masks);
   // the same soft patches over the lawns (paths keep theirs clean)
   ctx.globalCompositeOperation = 'source-atop';
   for (let i = 0; i < canvas.width * canvas.height / 16000; i++) {

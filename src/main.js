@@ -13,6 +13,8 @@ import { buildTram, trackFinder } from './tram.js';
 import { createCrowd } from './crowd.js';
 import { createEdge, planEdge, buildEdge } from './edge.js';
 import { buildOuter } from './outer.js';
+import { buildTraffic } from './traffic.js';
+import { pavements, streetMarks, buildStreet } from './street.js';
 import { buildBridges } from './bridges.js';
 import { buildRouter } from './route.js';
 import { buildPeople } from './people.js';
@@ -77,6 +79,7 @@ async function main() {
   if (!canvas.getContext('webgl2')) fail('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.');
   bar(0.02, 'Fetching the campus map');
   const cityFile = fetch('data/outer.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
+  const streetFile = fetch('data/streets.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // traffic and street furniture
   const data = await load(params.get('data') || 'tudelft');
   data.buildings = data.buildings.filter(b => !REMOVE_BUILDINGS.has(b.id));
   // a little block nobody gave a height or a use: a transformer hut or a shed, not a three-storey tower
@@ -89,6 +92,9 @@ async function main() {
   data.trees.push(...X_TREES.flatMap(q => inX(...q)));
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
+  const streetMap = await streetFile || { xy: [], edges: [], lines: [], zebra: [], signals: [], yield: [], stops: [], lamps: [], bins: [], post: [], cabinets: [], glass: [] };
+  const walks = pavements(data), roads = pathIndex(data.paths); // roads: what must stay clear (the pavements may hold lamps and signs)
+  data.paths.push(...walks);
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -116,7 +122,7 @@ async function main() {
   landmarks.solids.forEach(addSolid);
   const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   // the walkable campus: free ground on this side of its edge
-  const edge = createEdge(), inPlay = (x, z) => edge.inside(x, z) && isFree(x, z), roads = pathIndex(data.paths), trackDist = trackFinder(data);
+  const edge = createEdge(), inPlay = (x, z) => edge.inside(x, z) && isFree(x, z), trackDist = trackFinder(data);
   // everybody and everything that takes up room, and how people get past each other
   const crowd = createCrowd({ isFree: inPlay, trackDist });
   const banks = buildBanks({ data, ground, heightAt, isFree, reeds: MOBILE ? 0.5 : 1 });
@@ -147,7 +153,7 @@ async function main() {
   bar(0.68, 'Planting trees and parking bikes'); await tick();
   const plan = planEdge({ edge, ground, isFree, roads, trackDist }), fence = buildEdge({ edge, runs: plan.runs, heightAt, crowd, ground }); scene.add(fence.group);
   data.trees.push(...plan.trees); const eaves = landmarks.byKey.library?.res.spots?.overhang; // no tree grows through the Library's roof slab
-  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 0 : 90, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
+  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 24 : 62, midLod: MOBILE ? 60 : 170, coarse: MOBILE, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
   const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
@@ -168,11 +174,17 @@ async function main() {
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
   scene.add(animals.group);
-  const tram = buildTram({ data, heightAt, ground, audio, roads });
+  const tram = buildTram({ data, heightAt, ground, audio, roads, edge, coarse: MOBILE, seen: (x, z) => { const d = camera.getWorldDirection(new THREE.Vector3()), dx = x - camera.position.x, dz = z - camera.position.z, L = Math.hypot(dx, dz); return L < 280 && (dx * d.x + dz * d.z) / L > 0.3; } });
+  landmarks.surfaces.push(tram.surface); // you stand on the platforms
   scene.add(tram.group); tram.solids.forEach(crowd.solid);
   const bridges = buildBridges({ data, ground });
   scene.add(bridges.group);
-  const surfaces = buildSurfaces({ data, heightAt });
+  const marks = streetMarks({ data, streets: streetMap, roads, buildings: buildings.grid });
+  const street = buildStreet({ streets: streetMap, marks, heightAt, crowd, clear: (x, z, m) => !roads.on(x, z, m) && trackDist(x, z) > 2, freeAt: isFree });
+  scene.add(street.group);
+  const traffic = buildTraffic({ streets: streetMap, marks, heads: street.heads, showLight: street.show, crowd, roads, heightAt, gates: fence.booms, audio, coarse: MOBILE, inside: edge.inside });
+  scene.add(traffic.group);
+  const surfaces = buildSurfaces({ data, heightAt, marks: marks.quads });
   scene.add(surfaces.mesh);
 
   // ---- the player
@@ -377,11 +389,13 @@ async function main() {
   function findInteraction() {
     const m = player.mode, p = player.pos, game = sports.interaction(); if (sports.playing) return game;
     if (m === 'bike') return { label: 'Get off the bike', act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true, moved: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
+    if (m === 'ride') { const h = tram.atStop(aboard.T); return h ? { label: `Get off at ${h.name}`, act: getOff } : null; }
     if (m === 'sign') return { label: 'Climb down', act: () => player.stand() };
     if (m === 'sit' || m === 'sitGround' || m === 'lie') return { label: 'Stand up', act: () => player.stand() };
     if (m !== 'walk') return null;
     let best = null;
     const consider = (d, max, it) => { if (d < max && (!best || d < best.d)) best = { d, ...it }; };
+    const dr = p.y < 1.5 && tram.door(p.x, p.z); if (dr) consider(dr.d, 2.5, { label: `Board line 19 to ${dr.T.to}`, act: () => getOn(dr) });
     for (const s of signs) for (const seat of s.seats) {
       const fx = -Math.sin(seat.yaw), fz = -Math.cos(seat.yaw);
       consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: `Climb onto the "${seat.letter}"`, act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast(MOBILE ? 'Say cheese! Tap <b>Photo</b> to take it.' : 'Say cheese! <b>F</b> takes the photo.'), 1900); } });
@@ -395,6 +409,24 @@ async function main() {
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
     return canSharedBike() ? { label: 'Get a bike', act: sharedBike } : null;
   }
+  // line 19: on at a stop, a seat by the window, off at another stop
+  let aboard = null, saidNext = null, saidHere = null;
+  function getOn(d) {
+    if (challenges.running) { challenges.cancel(); toast('Time trial cancelled: no trams in a time trial.'); }
+    aboard = tram.board(d); aboard.from = d.T.halt; saidNext = saidHere = d.T.halt; player.ride({ at: aboard.at, leave: () => { tram.leave(d.T); aboard = null; } }); audio.call('checkin');
+    toast(MOBILE ? '<b>On board line 19.</b> Drag to look out of the window. <b>Sit</b> shows the tram from outside.' : '<b>On board line 19.</b> Look around with the mouse. <span class="key">C</span> shows the tram from outside.');
+  }
+  function getOff() {
+    const T = aboard.T, h = T.halt, [x, z] = tram.alight(T, (x, z) => isFree(x, z) && !crowd.hit(x, z, 0.4) && !ground.water(x, z)); player.travel(x, z); audio.call('checkin');
+    toast(`<b>${h.name}.</b> Mind the gap, and look left and right for bikes.`);
+  }
+  tram.onSoon = (T, h, s) => toast(`<b>Line 19 to ${T.to}</b> arrives in about ${s} seconds.`);
+  function rideAlong() { // the announcements; the last stop on campus is as far as you go
+    if (!aboard) return; const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
+    if (h && h !== saidHere) { saidHere = h; audio.call('ding'); toast(h.last ? `<b>${h.name}.</b> The last stop on campus: everybody off here.` : MOBILE ? `<b>${h.name}.</b> Tap <b>Use</b> to get off.` : `<b>${h.name}.</b> <span class="key">E</span> to get off.`); }
+    if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('ding'); toast(`Next stop: <b>${n.name}</b>.`); }
+    if (h?.last && T.dwell < 6) getOff();
+  }
   // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
   const SHARED = ['#1f5f9e', '#2a2a2e', '#c8452f', '#e6e1d6', '#3f7d4a'];
   const canSharedBike = () => state === 'play' && player.mode === 'walk' && !ground.water(player.pos.x, player.pos.z);
@@ -404,7 +436,7 @@ async function main() {
     if (!ui.toldShared) { toast(MOBILE ? '<b>Shared bike.</b> Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : '<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
-  const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
+  const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'ride') { player.state.rideOut = !player.state.rideOut; return; } if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
   const wave = () => { if (state !== 'play') return; player.wave(); net.emit('wave'); };
   let photoReq = false;
   addEventListener('keydown', e => {
@@ -503,7 +535,7 @@ async function main() {
     const p = player.pos;
     if (t - placeAt > 250) {
       placeAt = t;
-      $('place').textContent = placeName(p.x, p.z);
+      $('place').textContent = aboard ? (MOBILE ? 'Line 19' : `Line 19 to ${aboard.T.to}`) : placeName(p.x, p.z);
       inter = findInteraction();
       const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
       $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">Tap</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
@@ -522,7 +554,7 @@ async function main() {
       }
     }
     if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }
-    if (t - streetAt > 500) { streetAt = t; const sn = map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
+    if (t - streetAt > 500) { streetAt = t; const n = aboard && (tram.atStop(aboard.T) || tram.ahead(aboard.T)), sn = aboard ? (n ? `${tram.atStop(aboard.T) ? 'Now at' : 'Next stop'}: ${n.name}` : '') : map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
   }
 
   function frame(dt) {
@@ -532,6 +564,7 @@ async function main() {
     hissT -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
     tram.update(dt, player, crowd);
+    rideAlong();
     if (state === 'play' && !anyPanel()) player.update(dt);
     else if (state === 'play') player.update(0.0001);
     sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, env.state.hour, state === 'play');
@@ -552,8 +585,9 @@ async function main() {
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
     people.update(dt, focus, env.state.hour, player.pos);
+    traffic.update(dt, focus, camera, env.state.hour, player.pos);
     trees.update(camera.position, quality().treeFar); beyond?.update(camera.position, 2600);
-    props.update(camera.position); banks.userData.update(camera.position);
+    props.update(camera.position); street.update(camera.position); banks.userData.update(camera.position);
     grass.update(focus, quality().grass && state === 'play');
     // auto quality: steer the render scale from real frame times. Decided before drawing (a resize clears the canvas,
     // which showed as a blank flash when it came after the draw), and only after two windows in a row agree, with a
@@ -605,7 +639,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

@@ -55,7 +55,7 @@ export function planEdge({ edge, ground, isFree, roads, trackDist }) {
 export function buildEdge({ edge, runs, heightAt, crowd, ground }) {
   const S = [], H = [], wire = new Wire(), group = new THREE.Group(), RED = '#c8302a', WHITE = '#f1efe9', STEEL = '#8b9095';
   const put = (L, g, c, glow = 0) => L.push(paint(prep(g), c, glow));
-  let gates = 0;
+  let gates = 0; const booms = [];
   for (const r of runs) {
     const L = r.t1 - r.t0, yaw = Math.atan2(-r.uz, r.ux), pt = (t, o = 0) => [r.a[0] + r.ux * t - r.uz * o, r.a[1] + r.uz * t + r.ux * o]; // o > 0: the campus side (the line runs clockwise)
     if (r.kind === 'water' || r.kind === 'wall' || r.kind === 'tram' || L < 0.3) continue;
@@ -65,12 +65,12 @@ export function buildEdge({ edge, runs, heightAt, crowd, ground }) {
     const closed = (t, o) => { box(t, o - 0.05, 1.3, 0.06, 2.6, 0.06, STEEL); for (const s of [1, -1]) { disc(t, o + s * 0.012, 2.3, 0.33, RED); disc(t, o + s * 0.022, 2.3, 0.25, WHITE); } }; // the round sign: closed to everybody
     if (r.kind === 'gate') {
       gates++; const m = (r.t0 + r.t1) / 2, w = L;
-      if (r.key === 'gr' && r.road?.br) { // barrier arms, as at an opening bridge
-        for (const [t, s] of [[r.t0 + 0.25, 1], [r.t1 - 0.25, -1]]) { box(t, 0.5, 0.62, 0.42, 1.24, 0.42, '#d9d8d2'); box(t, 0.5, 1.27, 0.46, 0.08, 0.46, '#55595d'); box(t, 0.5, 2.0, 0.07, 1.5, 0.07, STEEL); for (const d of [-0.16, 0.16]) disc(t + d, 0.56, 2.6, 0.1, '#ff3b2f', 0.12); box(t, 0.5, 2.6, 0.62, 0.34, 0.08, '#24272a'); stripes(Math.min(t, t + s * (w / 2 - 0.35)), Math.max(t, t + s * (w / 2 - 0.35)), 0.5, 1.02, 0.13, 0.07); for (let q = 0.8; q < w / 2 - 0.6; q += 0.7) box(t + s * q, 0.5, 0.62, 0.025, 0.72, 0.025, WHITE); }
-        closed(m, 0.42);
-      } else if (r.key === 'gr') { // road barriers in a row, amber lamps on top
-        const n = Math.max(1, Math.round(w / 2.3)); for (let k = 0; k < n; k++) { const a = r.t0 + w * k / n + 0.06, b = r.t0 + w * (k + 1) / n - 0.06; for (const y of [0.5, 0.92]) stripes(a, b, 0.5, y, 0.24, 0.045); for (const t of [a + 0.18, b - 0.18]) { box(t, 0.5, 0.56, 0.05, 1.12, 0.05, STEEL); box(t, 0.5, 0.05, 0.2, 0.1, 0.8, '#3b3e41'); } disc((a + b) / 2, 0.5, 1.22, 0.09, '#ffb02e', 0.09); box((a + b) / 2, 0.5, 1.1, 0.12, 0.12, 0.08, '#2b2d30'); }
-        closed(m, 0.4);
+      if (r.key === 'gr') { // a road: two barrier arms that lift for cars and buses (traffic.js), never for people
+        const arms = [], y0 = heightAt(...pt(m));
+        for (const [t, s] of [[r.t0 + 0.25, 1], [r.t1 - 0.25, -1]]) { box(t, 0.5, 0.62, 0.42, 1.24, 0.42, '#d9d8d2'); box(t, 0.5, 1.27, 0.46, 0.08, 0.46, '#55595d'); box(t, 0.5, 2.0, 0.07, 1.5, 0.07, STEEL); for (const d of [-0.16, 0.16]) disc(t + d, 0.56, 2.6, 0.1, '#ff3b2f', 0.12); box(t, 0.5, 2.6, 0.62, 0.34, 0.08, '#24272a');
+          const A = [], len = w / 2 - 0.35, n = Math.max(3, Math.round(len / 0.42)), add = (g, c) => A.push(paint(prep(g), c)); for (let k = 0; k < n; k++) add(new THREE.BoxGeometry(len / n + 0.002, 0.13, 0.07).translate((k + 0.5) * len / n, 0, 0), k % 2 ? WHITE : RED); for (let q = 0.7; q < len - 0.3; q += 0.7) add(new THREE.BoxGeometry(0.025, 0.72, 0.025).translate(q, -0.4, 0), WHITE); add(new THREE.BoxGeometry(0.5, 0.24, 0.16).translate(-0.3, 0, 0), '#55595d');
+          const arm = new THREE.Mesh(mergeGeometries(A), solidMaterial()), hold = new THREE.Group(), [x, z] = pt(t, 0.5); hold.position.set(x, y0 + 1.02, z); hold.rotation.y = yaw + (s < 0 ? Math.PI : 0); hold.add(arm); arms.push(arm); group.add(hold); }
+        const [gx, gz] = pt(m), g = { x: gx, z: gz, w, a: 0, set: v => { const e = v * v * (3 - 2 * v); for (const q of arms) q.rotation.z = e * 1.4; } }; booms.push(g); [r.t0 + 0.7].forEach(t => closed(t, 0.9)); // the round sign stands beside the lane
       } else { // a path: a steel field gate
         for (const t of [r.t0 + 0.05, r.t1 - 0.05]) box(t, 0.4, 0.62, 0.1, 1.24, 0.1, STEEL); for (const y of [0.25, 0.5, 0.75, 1.0, 1.14]) box(m, 0.4, y, w - 0.1, 0.04, 0.04, STEEL); stripes(m - 0.6, m + 0.6, 0.44, 0.87, 0.2, 0.02); if (w > 1.6) closed(r.t1 - 0.05, 0.4);
       }
@@ -86,5 +86,5 @@ export function buildEdge({ edge, runs, heightAt, crowd, ground }) {
   void ground; if (S.length) group.add(new THREE.Mesh(mergeGeometries(S), solidMaterial()));
   if (H.length) group.add(new THREE.Mesh(mergeGeometries(H), solidMaterial({ tintAttr: true, glow: false, leaf: true })));
   if (wire.P.length) group.add(wire.build()); void palette;
-  return { group, stats: { gates, runs: runs.length } };
+  return { group, booms, stats: { gates, runs: runs.length } };
 }

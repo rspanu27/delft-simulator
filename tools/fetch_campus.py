@@ -110,7 +110,19 @@ ROOFS = {'gabled': 'gabled', 'saltbox': 'gabled', 'skillion': 'gabled', 'hipped'
          'gambrel': 'hipped', 'mansard': 'hipped', 'side_hipped': 'hipped', 'pyramidal': 'pyramidal'}
 ROAD_W = {'motorway': 14, 'trunk': 12, 'primary': 11, 'secondary': 10, 'tertiary': 8, 'residential': 7,
           'unclassified': 6, 'service': 4.5, 'living_street': 5, 'pedestrian': 5, 'footway': 2.4, 'path': 1.8,
-          'cycleway': 2.4, 'bridleway': 2, 'track': 3, 'steps': 2.4}
+          'cycleway': 2.4, 'bridleway': 2, 'track': 3, 'steps': 2.4,
+          'motorway_link': 5.5, 'trunk_link': 5.5, 'primary_link': 5, 'secondary_link': 5, 'tertiary_link': 5, 'busway': 6.5}
+MAIN_ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
+
+def road_width(t):
+    """The mapped width, else by lanes for one carriageway of a divided road, else by class."""
+    w = num(t.get('width'))
+    if w: return w
+    hw = t['highway']; one = t.get('oneway') == 'yes'
+    if one and hw in MAIN_ROADS: return (num(t.get('lanes')) or (2 if hw in ('motorway', 'trunk') else 1)) * 3.3 + 1.2
+    if one and hw == 'busway': return 4.5
+    if one and hw in ('residential', 'unclassified', 'living_street'): return min(ROAD_W[hw], 5)
+    return ROAD_W[hw]
 
 def building_height(tags, area):
     h = num(tags.get('height'))
@@ -293,6 +305,7 @@ def bake(osm, proj, bbox, name, grid, heights_fn=elevation_grid):
             rs = clean(rings, 1.0, 20)
             if rs:
                 a = {'k': k, 'id': fid, 'rings': [flat(r) for r in rs]}
+                if tags.get('amenity') == 'parking': a['pk'] = tags.get('parking', 'surface')
                 if tags.get('name'): a['name'] = tags['name']
                 areas.append(a)
 
@@ -309,12 +322,16 @@ def bake(osm, proj, bbox, name, grid, heights_fn=elevation_grid):
         if 'highway' in t and not (closed and t.get('area') == 'yes'):
             hw = t['highway']
             if hw not in ROAD_W: continue
-            p = simplify_line(pts, 0.5)
+            m = len(pts) // 2   # a loop ends where it began: simplify it in two halves, or nothing is left of it
+            p = simplify_line(pts[:m + 1], 0.5)[:-1] + simplify_line(pts[m:], 0.5) if closed else simplify_line(pts, 0.5)
             if len(p) < 2 or not any(inside(q) for q in p): continue
             k = 'steps' if hw == 'steps' else 'road' if ROAD_W[hw] >= 4.5 and hw != 'pedestrian' else 'path'
             if hw == 'cycleway' or (hw == 'path' and t.get('bicycle') == 'designated'): k = 'cycle'
             if t.get('tunnel') in ('yes', 'culvert') or t.get('indoor') == 'yes' or t.get('level', '0') not in ('0', '', '0;1'): continue
-            rec = {'k': k, 'w': round(num(t.get('width')) or ROAD_W[hw], 1), 'p': flat(p), 'id': wid}
+            rec = {'k': k, 'w': round(road_width(t), 1), 'p': flat(p), 'id': wid}
+            if k == 'road':
+                rec['c'] = hw.replace('_link', '')
+                if t.get('oneway') == 'yes': rec['o'] = 1
             if t.get('tunnel') == 'building_passage' or t.get('covered') in ('yes', 'arcade'): rec['pass'] = 1
             if t.get('bridge') and t.get('bridge') != 'no': rec['br'] = 1
             if t.get('name') and k == 'road': rec['name'] = t['name']

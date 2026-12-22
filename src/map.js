@@ -19,8 +19,8 @@ export function createMap({ data, field, mini, big, edge = null }) {
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = col.water;
   for (const w of data.waterways || []) { c.lineWidth = w.w * ppm; c.beginPath(); line(toPts(w.p)); c.stroke(); }
-  for (const k of ['road', 'cycle', 'path', 'steps']) {
-    c.strokeStyle = { road: '#f4f1ea', cycle: '#d98b7d', path: '#e9e4d8', steps: '#e9e4d8' }[k];
+  for (const k of ['walk', 'road', 'cycle', 'path', 'steps']) {
+    c.strokeStyle = { walk: '#dcd6ca', road: '#f4f1ea', cycle: '#d98b7d', path: '#e9e4d8', steps: '#e9e4d8' }[k];
     for (const p of data.paths) if (p.k === k) { c.lineWidth = Math.max(1, p.w * ppm * (k === 'road' ? 1.1 : 1)); c.beginPath(); line(toPts(p.p)); c.stroke(); }
   }
   c.strokeStyle = '#6d6f73'; c.lineWidth = Math.max(1.5, 2.5 * ppm);

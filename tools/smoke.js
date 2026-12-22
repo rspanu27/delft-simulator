@@ -60,7 +60,7 @@ export async function smoke(part) {
   // nothing may stand in a road, on a cycle path or on a footpath: walk all of them, across their full width
   if (part === 'clear') {
     const got = new Map(), pts = p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }; let m = 0;
-    for (const p of T.data.paths) { const q = pts(p.p); for (let i = 1; i < q.length; i++) {
+    for (const p of T.data.paths) { if (p.k === 'walk') continue; const q = pts(p.p); for (let i = 1; i < q.length; i++) {
       const [a, b] = [q[i - 1], q[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = p.w / 2 - 0.05; m += L;
       for (let t = 0; t <= L; t += 0.6) for (let o = -w; o <= w + 0.01; o += Math.max(0.3, w * 2 / Math.ceil(w * 2 / 0.6))) {
         const x = a[0] + ux * t - uz * o, z = a[1] + uz * t + ux * o, c = T.crowd.hit(x, z, 0.12); if (c && !c.edge && !got.has(c)) got.set(c, ['thing', p.k, +c.r.toFixed(2), +c.h.toFixed(1), Math.round(x), Math.round(z), p.id]);
@@ -82,6 +82,7 @@ export async function smoke(part) {
     T.data.paths.forEach((p, i) => { if (i % n !== k) return; const q = p.p;
       for (let j = 2; j < q.length; j += 2) { const ax = q[j - 2], az = q[j - 1], L = Math.hypot(q[j] - ax, q[j + 1] - az); if (L < 4) continue; const ux = (q[j] - ax) / L, uz = (q[j + 1] - az) / L;
         for (let t = 1; t < L - 2.5; t += 7) { const x = ax + ux * t, z = az + uz * t, ok = d => T.isFree(x + ux * d, z + uz * d) && T.edge.inside(x + ux * d, z + uz * d); if (![-1, 0, 1, 2, 3].every(ok)) continue;
+          if (p.k === 'walk' && [0, 1, 2, 3].some(d => T.crowd.hit(x + ux * d, z + uz * d, 0.45))) continue; // posts and signs do stand on pavements
           P.pos.set(x, Math.max(T.heightAt(x, z), ...T.landmarks.surfaces.map(f => f(x, z) ?? 0)), z); st.mode = 'walk'; st.vx = st.vz = st.vy = 0; st.yaw = st.camYaw = Math.atan2(-ux, -uz);
           dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); for (let u = 0; u < 20; u++) P.update(0.05); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
           tried++; const m = Math.hypot(P.pos.x - x, P.pos.z - z); if (m < 0.8) got.push([Math.round(x), Math.round(z), p.k, p.id, +m.toFixed(1)]); } } });

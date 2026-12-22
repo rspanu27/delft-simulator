@@ -13,15 +13,16 @@ import { U, LIGHT, FOG } from './look.js';
 import { toPts } from './geom.js';
 import { AREA_STYLE } from './overrides.js';
 
-const KIND = { road: 0, cycle: 1, path: 2, steps: 3, paving: 4, brick: 5 };
+const KIND = { road: 0, cycle: 1, path: 2, steps: 3, paving: 4, brick: 5, walk: 6, paint: 7 };
 const LIFT = 0.012; // just above the terrain: wheels and feet standing on the ground must not sink into it
 // Overlaps (junctions, a path crossing a cycle lane) are decided by draw order, never by depth, so they cannot flicker:
 // the mesh draws after everything opaque without writing depth, its triangles bucketed in this order (last on top).
-const ORDER = [4, 5, 2, 3, 1, 0]; // paving, brick, paths, steps, cycle lanes, roads
+const ORDER = [4, 5, 6, 2, 3, 1, 0, 7]; // paving, brick, pavements, paths, steps, cycle lanes, roads, paint
 
-export function buildSurfaces({ data, heightAt }) {
+export function buildSurfaces({ data, heightAt, marks = [] }) { // marks: painted quads (street.js)
   const B = Object.fromEntries(ORDER.map(k => [k, { P: [], UV: [], A: [] }])); // per kind: position, (u, v), (kind, halfWidth, length, 0)
-  const push = (x, y, z, u, v, k, hw, L) => { const b = B[k]; b.P.push(x, y, z); b.UV.push(u, v); b.A.push(k, hw, L, 0); };
+  const push = (x, y, z, u, v, k, hw, L) => { const b = B[k]; b.P.push(x, y, z); b.UV.push(u, v); b.A.push(k, hw, L, lanes); };
+  let lanes = 0; // lanes of a one-way carriageway, 0 on a two-way road
 
   // ribbons, mitred at the bends
   for (const p of data.paths) {
@@ -33,7 +34,7 @@ export function buildSurfaces({ data, heightAt }) {
       const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], l = Math.hypot(dx, dz);
       seg.push([-dz / l, dx / l]); len.push(len[i] + l);
     }
-    const L = len[n - 1], off = [];
+    const L = len[n - 1], off = []; lanes = p.o ? Math.max(1, Math.round((p.w - 1.2) / 3.3)) : 0;
     for (let i = 0; i < n; i++) {
       const a = seg[Math.max(0, i - 1)], b = seg[Math.min(n - 2, i)];
       let mx = a[0] + b[0], mz = a[1] + b[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
@@ -61,6 +62,7 @@ export function buildSurfaces({ data, heightAt }) {
   };
   for (const a of data.areas) if (a.k === 'paving') polygon(a.rings.map(toPts), KIND[AREA_STYLE[a.id] || 'paving']);
   for (const b of data.bridges || []) polygon(b.map(toPts), KIND.paving);
+  for (const q of marks) for (const j of [0, 1, 2, 0, 2, 3]) push(q[j][0], heightAt(q[j][0], q[j][1]) + LIFT + 0.002, q[j][1], q[j][0], q[j][1], KIND.paint, 0, 0);
 
   const P = ORDER.flatMap(k => B[k].P), UV = ORDER.flatMap(k => B[k].UV), A = ORDER.flatMap(k => B[k].A);
   const geo = new THREE.BufferGeometry();
@@ -100,16 +102,26 @@ export function buildSurfaces({ data, heightAt }) {
           c = uAsphalt * (0.9 + 0.22 * g1) * (0.94 + 0.12 * g2 * near);
           c *= 1.0 - 0.06 * band(abs(v) - hw * 0.45, hw * 0.12); // darker wheel tracks
           float m = 0.0;
-          if (hw >= 3.2) m += band(v, 0.06) * step(fract(u / 9.0), 0.34) * ends;
+          if (vInfo.w > 1.5) { float lw = (hw * 2.0 - 1.2) / vInfo.w, x = (v + hw - 0.6) / lw; if (x > 0.5 && x < vInfo.w - 0.5) m += band((fract(x + 0.5) - 0.5) * lw, 0.06) * step(fract(u / 9.0), 0.34) * ends; }
+          else if (hw >= 2.9 && vInfo.w < 0.5) m += band(v, 0.06) * step(fract(u / 9.0), 0.34) * ends;
           if (hw >= 4.0) m += band(abs(v) - (hw - 0.55), 0.05) * ends;
           c = mix(c, uLine * (0.88 + 0.1 * g2), clamp(m, 0.0, 1.0) * 0.92);
-          c = mix(c, uKerb * (0.92 + 0.1 * g2), step(hw - 0.16, abs(v)));
+          float slab = band(fract(u) - 0.5, 0.012) * near;   // kerb stones a metre long, a dark gutter line inside them
+          c *= 1.0 - 0.35 * band(abs(v) - (hw - 0.2), 0.035) * near;
+          c = mix(c, uKerb * (0.92 + 0.1 * g2) * (1.0 - 0.35 * slab), step(hw - 0.16, abs(v)));
+          float mh = floor(u / 34.0); vec2 mp = vec2(fract(u / 34.0) * 34.0 - 9.0 - 14.0 * cellRand(vec2(mh, floor(L))), v + hw * (0.3 + 0.3 * cellRand(vec2(mh + 9.0, L)))); float md = length(mp);
+          if (L > 30.0) { c = mix(c, vec3(0.2, 0.205, 0.21) * (0.8 + 0.5 * step(0.5, fract(mp.x * 9.0)) * step(0.5, fract(mp.y * 9.0)) * near), (1.0 - smoothstep(0.31, 0.33, md)) * near); c *= 1.0 - 0.3 * band(md - 0.34, 0.02) * near; } // manhole covers
         } else if (k == 1) {                              // cycle path: red asphalt
           c = uRed * (0.88 + 0.24 * g1) * (0.93 + 0.14 * g2 * near);
           float m = band(abs(v) - (hw - 0.22), 0.04) * step(fract(u / 1.2), 0.55) * ends;
           if (hw >= 1.7) m += band(v, 0.05) * step(fract(u / 4.0), 0.5) * ends;
           c = mix(c, uLine * 0.9, clamp(m, 0.0, 1.0) * 0.85);
           c = mix(c, uKerb * 0.95, step(hw - 0.07, abs(v)));
+        } else if (k == 7) {                              // road paint, worn a little
+          c = uLine * (0.82 + 0.16 * g2) * (0.94 + 0.08 * g1);
+        } else if (k == 6) {                              // a pavement: tiles in a stretcher bond, a band along the kerb
+          vec2 p = vec2(u, v + hw); float row = floor(p.y / 0.3); p.x += mod(row, 2.0) * 0.15; vec2 id = floor(p / 0.3);
+          c = uTile * 0.97 * (0.9 + 0.17 * cellRand(id)) * (0.93 + 0.12 * g1); c *= 1.0 - 0.28 * joints(p, vec2(0.3), 0.006) * near;
         } else if (k == 2 || k == 3) {                    // tiles along the path
           vec2 p = vec2(u, v + hw), id = floor(p / 0.3);
           c = uTile * (0.93 + 0.12 * cellRand(id)) * (0.94 + 0.1 * g1);

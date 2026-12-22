@@ -128,7 +128,7 @@ export function createEnv({ renderer, quality }) {
   // ---- shadow map
   let shadowSize = 0, target = null;
   const scam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1200);
-  scam.layers.set(0);
+  scam.layers.set(0); scam.layers.enable(3); // 3: shapes only the sun sees (tree shadows)
   const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });
   function setShadowSize(n) {
     if (n === shadowSize) return;

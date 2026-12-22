@@ -3,6 +3,7 @@
 // - WASD / arrows move relative to the camera, Shift runs, Space jumps, mouse looks (pointer lock), wheel zooms.
 // - On a bike: the same keys steer toward where you point; speed builds up, the bike leans into turns, the camera
 //   swings in behind when you stop moving the mouse.
+// - On the tram (tram.js) you sit by the window and look out; the wheel or C shows the tram from outside.
 // - Sitting (bench), sitting and lying on the grass, climbing onto the TU Delft letters, waving: poses from one rig.
 // - Collision: building footprints (2D), extra solids (sign letters, the Library cone), water (you cannot walk into a
 //   canal), tree trunks, people and street furniture (crowd.js). Walkable surfaces (the Library's grass roof, low platforms) lift you up when the step is small
@@ -38,7 +39,7 @@ export function createPlayer({ camera, dom, world, look }) {
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   addEventListener('mousemove', e => { if (document.pointerLockElement === dom) addLook(e.movementX, e.movementY); });
-  dom.addEventListener('wheel', e => { st.zoom = THREE.MathUtils.clamp(st.zoom * (1 + Math.sign(e.deltaY) * 0.12), 2.2, 16); e.preventDefault(); }, { passive: false });
+  dom.addEventListener('wheel', e => { if (st.mode === 'ride') st.rideOut = e.deltaY > 0; else st.zoom = THREE.MathUtils.clamp(st.zoom * (1 + Math.sign(e.deltaY) * 0.12), 2.2, 16); e.preventDefault(); }, { passive: false });
   function addLook(dx, dy, k = 0.0025) {
     const inv = world.settings?.invertY ? -1 : 1, sens = world.settings?.sensitivity ?? 1;
     st.camYaw -= dx * k * sens; st.camPitch = THREE.MathUtils.clamp(st.camPitch - dy * k * sens * inv, -1.25, 0.85); st.idleMouse = 0;
@@ -89,7 +90,8 @@ export function createPlayer({ camera, dom, world, look }) {
     }
   }
   const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > (b.minY ?? b.base) - (b.minY ? 0.3 : 1) && !(passageAt(b, x, z) > y - b.base + 0.4) && inside(b.rings, x, z))
-    || world.surfaces.some(f => { const h = f(x, z); return h !== null && y < h + 0.3; });
+    || world.surfaces.some(f => { const h = f(x, z); return h !== null && y < h + 0.3; })
+    || (y < 3.4 && st.mode !== 'ride' && !!world.crowd?.inBox(x, z, 0.2));   // not inside a tram
 
   // ---- actions (main.js decides when they apply)
   function mount(color) {
@@ -109,6 +111,9 @@ export function createPlayer({ camera, dom, world, look }) {
     return out;
   }
   function sitAt(seat) { st.mode = 'sit'; st.seat = seat; pos.set(seat.x, world.heightAt(seat.x, seat.z), seat.z); st.yaw = seat.yaw; }
+  // on the tram: seat.at() says where the seat is now, seat.leave() is called when you are off it
+  function ride(seat) { endRide(); st.mode = 'ride'; st.ride = seat; st.rideOut = false; const q = seat.at(); st.yaw = st.camYaw = q.yaw; st.camPitch = -0.05; st.vx = st.vz = st.vy = st.v = 0; if (body) body.on = false; }
+  function endRide() { if (!st.ride) return; st.ride.leave?.(); st.ride = null; if (st.mode === 'ride') st.mode = 'walk'; if (body) body.on = true; }
   function sitGround() { st.mode = st.mode === 'sitGround' ? 'lie' : 'sitGround'; }
   function stand() {
     if (st.mode === 'sign') return climbDown();
@@ -145,7 +150,9 @@ export function createPlayer({ camera, dom, world, look }) {
     st.waveT = Math.max(0, st.waveT - dt);
     st.wave += ((st.waveT > 0 ? 1 : 0) - st.wave) * Math.min(1, dt * 8);
 
-    if (st.mode === 'walk') {
+    if (st.mode === 'ride') { // the tram carries you, and your view turns with it
+      const q = st.ride.at(); pos.set(q.x, q.y, q.z); st.camYaw += Math.atan2(Math.sin(q.yaw - st.yaw), Math.cos(q.yaw - st.yaw)); st.yaw = q.yaw;
+    } else if (st.mode === 'walk') {
       const v = amount > 0.05 ? (st.sprint ? RUN : WALK) * amount * st.pace : 0, k = Math.min(1, dt * (v ? 11 : 14)); // a step or two to get going, and to stop
       if (v) move.normalize().multiplyScalar(v); else move.set(0, 0, 0);
       st.vx += (move.x - st.vx) * k; st.vz += (move.z - st.vz) * k;
@@ -182,8 +189,8 @@ export function createPlayer({ camera, dom, world, look }) {
       else { st.mode = 'sign'; st.seat = c.seat; st.photo = c.photo; pos.set(c.seat.x, c.seat.y, c.seat.z); st.yaw = c.seat.yaw; }
     }
     // the edge of campus (edge.js): hold the player on this side of it and let main.js say why
-    if (world.edge?.keep(pos, st.mode === 'bike' ? 1.1 : 0.9)) { if (st.mode === 'bike') st.bikeV *= 0.6; world.onEdge?.(); }
-    st.speed = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
+    if (st.mode !== 'ride' && world.edge?.keep(pos, st.mode === 'bike' ? 1.1 : 0.9)) { if (st.mode === 'bike') st.bikeV *= 0.6; world.onEdge?.(); }
+    st.speed = st.mode === 'ride' ? 0 : Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
     // safety net: pressing to move but boxed in for a second (dropped into a gap between surfaces you cannot step
     // up from)? Lift onto the lowest ledge within 2 m above, nearby, so nobody is ever stuck in the ground.
     const pushing = (st.mode === 'walk' || st.mode === 'bike') && amount > 0.05;
@@ -213,7 +220,7 @@ export function createPlayer({ camera, dom, world, look }) {
     { const a = Math.atan2(Math.sin(st.camYaw - st.yaw), Math.cos(st.camYaw - st.yaw)); st.look += ((Math.abs(a) < 1.9 ? THREE.MathUtils.clamp(a, -0.8, 0.8) : 0) - st.look) * Math.min(1, dt * 5); }
     // which way the feet go when the body faces somewhere else (side steps on a court)
     let dirIn = null; if (st.face !== null && moved > 1e-4) { const c = Math.cos(st.yaw), s = Math.sin(st.yaw), dx = (pos.x - x0) / moved, dz = (pos.z - z0) / moved; dirIn = [dx * c - dz * s, dx * s + dz * c]; }
-    const poseMode = st.mode === 'walk' ? (st.ground ? 'walk' : 'air') : st.mode === 'sign' ? 'sitHigh' : st.mode;
+    const poseMode = st.mode === 'walk' ? (st.ground ? 'walk' : 'air') : st.mode === 'sign' ? 'sitHigh' : st.mode === 'ride' ? 'sit' : st.mode;
     char.pose({ mode: poseMode, phase: st.phase, speed: st.v, move: dirIn, t: st.t, wave: st.wave, crank: st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), vy: st.vy, land: st.land, halt: st.halt, look: st.look, stance: st.stance, carry: st.carry, act: st.act }, dt);
     if (body) { body.vx = (pos.x - x0) / Math.max(dt, 1e-3); body.vz = (pos.z - z0) / Math.max(dt, 1e-3); if (Math.hypot(body.vx, body.vz) > 15) body.vx = body.vz = 0; body.x = pos.x; body.z = pos.z; body.y = pos.y; body.r = st.mode === 'bike' ? 0.42 : 0.33; body.parts = st.mode === 'lie' ? [-0.7, -0.2, 0.3, 0.7].map(d => [-Math.sin(st.yaw) * d, -Math.cos(st.yaw) * d]) : null; }
     rig.position.copy(pos);
@@ -248,10 +255,15 @@ export function createPlayer({ camera, dom, world, look }) {
       setFov(camera.aspect < 1 ? 70 : 46, dt);
       return;
     }
+    if (st.mode === 'ride' && !st.rideOut) { // from your seat, looking out of the window
+      camera.position.set(pos.x - Math.sin(st.yaw) * 0.12, pos.y + 1.2, pos.z - Math.cos(st.yaw) * 0.12); rig.visible = false;
+      pivot.copy(camera.position); pivot.x -= Math.sin(st.camYaw) * Math.cos(st.camPitch); pivot.y += Math.sin(st.camPitch); pivot.z -= Math.cos(st.camYaw) * Math.cos(st.camPitch);
+      camera.lookAt(pivot); setFov(camera.aspect < 1 ? 78 : 62, dt); return;
+    }
     const sitting = st.mode !== 'walk' && st.mode !== 'bike';
     pivot.set(pos.x, pos.y + (sitting ? (st.mode === 'sign' ? 0.9 : 0.9) : EYE), pos.z);
     dir.set(Math.sin(st.camYaw) * Math.cos(st.camPitch), -Math.sin(st.camPitch), Math.cos(st.camYaw) * Math.cos(st.camPitch));
-    const want = st.zoom * (st.sprint && st.speed > 3 ? 1.1 : 1) * (st.mode === 'bike' ? 1.15 : 1);
+    const want = st.mode === 'ride' ? 13 : st.zoom * (st.sprint && st.speed > 3 ? 1.1 : 1) * (st.mode === 'bike' ? 1.15 : 1);
     let free = want;
     for (let t = 0.3; t <= want; t += 0.25) { const x = pivot.x + dir.x * t, y = pivot.y + dir.y * t, z = pivot.z + dir.z * t; if (camSolid(x, y, z)) { free = Math.max(0.3, t - 0.3); break; } }
     st.camDist = free < st.camDist ? free : st.camDist + (free - st.camDist) * Math.min(1, dt * 3);
@@ -266,11 +278,12 @@ export function createPlayer({ camera, dom, world, look }) {
     rig, pos, state: st, input, character: char, update, addLook, keys,
     get mode() { return st.mode; }, get speed() { return st.speed; }, get yaw() { return st.yaw; },
     get busy() { return st.mode !== 'walk'; }, get bikeColor() { return bikeColor; },
-    mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump, act, body,
-    go(x, z) { pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.vx = st.vz = 0; st.mode = 'walk'; loosen(); },
+    ride, endRide, mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump, act, body,
+    go(x, z) { endRide(); pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.vx = st.vz = 0; st.mode = 'walk'; loosen(); },
     // travel (the map, the journal): get up first if seated or on the letters, keep the bike if riding, and land on
     // the highest walkable surface there (a roof you can walk on, not the ground under it)
     travel(x, z) {
+      endRide();
       if (st.mode === 'climb') { st.mode = 'walk'; st.climb = null; }
       if (st.mode === 'sit' || st.mode === 'sitGround' || st.mode === 'lie' || st.mode === 'sign') stand();
       st.photo = null;
