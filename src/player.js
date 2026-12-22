@@ -181,11 +181,8 @@ export function createPlayer({ camera, dom, world, look }) {
       else if (c.t < 1.9) { const k = (c.t - 0.5) / 1.4; pos.set(c.foot.x + (c.seat.x - c.foot.x) * k, c.foot.y + (c.seat.y - c.foot.y) * Math.sin(k * Math.PI / 2), c.foot.z + (c.seat.z - c.foot.z) * k); }
       else { st.mode = 'sign'; st.seat = c.seat; st.photo = c.photo; pos.set(c.seat.x, c.seat.y, c.seat.z); st.yaw = c.seat.yaw; }
     }
-    // the map edge: hold the player inside the playable area (world.bounds) and let main.js say why
-    if (world.bounds) {
-      const [bx0, bz0, bx1, bz1] = world.bounds, cx = Math.min(bx1, Math.max(bx0, pos.x)), cz = Math.min(bz1, Math.max(bz0, pos.z));
-      if (cx !== pos.x || cz !== pos.z) { pos.x = cx; pos.z = cz; if (st.mode === 'bike') st.bikeV *= 0.6; world.onEdge?.(); }
-    }
+    // the edge of campus (edge.js): hold the player on this side of it and let main.js say why
+    if (world.edge?.keep(pos, st.mode === 'bike' ? 1.1 : 0.9)) { if (st.mode === 'bike') st.bikeV *= 0.6; world.onEdge?.(); }
     st.speed = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
     // safety net: pressing to move but boxed in for a second (dropped into a gap between surfaces you cannot step
     // up from)? Lift onto the lowest ledge within 2 m above, nearby, so nobody is ever stuck in the ground.

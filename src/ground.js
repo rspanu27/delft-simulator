@@ -41,6 +41,7 @@ function paintAll(ctx, data, field, s, mode) {
     for (const a of water) { ctx.beginPath(); a.forEach(ring); ctx.fill('evenodd'); }
     for (const w of ways) { ctx.lineWidth = (w.w + 1) * s; ctx.beginPath(); line(toPts(w.p)); ctx.stroke(); }
     for (const p of data.paths) { ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(toPts(p.p)); ctx.stroke(); }
+    for (const p of data.platforms || []) { const r = toPts(p.rings[0]); ctx.lineWidth = 1 * s; ctx.beginPath(); ring(r); ctx.fill(); ctx.stroke(); } // tram platforms
     return;
   }
 
@@ -75,8 +76,8 @@ function paintAll(ctx, data, field, s, mode) {
   for (const t of tram) { ctx.lineWidth = (mode === 'mask' ? 5 : 3.6) * s; ctx.beginPath(); line(t); ctx.stroke(); }
 }
 
-export function paintGround(data, field, renderer) {
-  const maxTex = Math.min(renderer.capabilities.maxTextureSize, matchMedia('(pointer: coarse)').matches ? 4096 : 8192);
+export function paintGround(data, field, renderer, { max = 1e9, masks = true } = {}) {
+  const maxTex = Math.min(max, renderer.capabilities.maxTextureSize, matchMedia('(pointer: coarse)').matches ? 4096 : 8192);
   const s = Math.min(2, maxTex / Math.max(field.W, field.D)); // pixels per metre
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(field.W * s); canvas.height = Math.ceil(field.D * s);
@@ -103,6 +104,8 @@ export function paintGround(data, field, renderer) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  if (!masks) return { texture: tex, canvas };
 
   // masks, 1 px per metre: R = no trees, G = water; a second canvas for lawn
   const W = Math.ceil(field.W), D = Math.ceil(field.D);

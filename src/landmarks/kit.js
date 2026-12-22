@@ -298,3 +298,55 @@ export function withUV(g) {
   if (!g.attributes.color) std(g, '#ffffff');
   return g;
 }
+
+// Clear glass you can look through (a real room stands behind it): a faint tint, the sky mirrored at shallow angles.
+// Put it on layer 1 (it casts no shadow).
+export function clearGlass(ring, y0, y1, { list = null, tint = '#a9c4c6' } = {}) {
+  const g = list ? merge(list) : walls(ring, y0, y1, tint, { grid: false });
+  const m = new THREE.Mesh(g, glassMat ||= new THREE.ShaderMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U },
+    vertexShader: /* glsl */`varying vec3 vCol, vN, vWorld; void main() { vCol = color; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`${LIGHT}uniform vec3 uSkyMid;
+${FOG}${GLASS}
+      varying vec3 vCol, vN, vWorld;
+      void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vWorld); if (dot(n, v) < 0.0) n = -n;
+        float f = pow(1.0 - dot(n, v), 3.0), a = 0.1 + 0.62 * f;
+        vec3 c = mix(vCol * (0.25 + 0.5 * (1.0 - uNight)), mirror(n, vWorld), 0.55 + 0.45 * f);
+        gl_FragColor = vec4(fog(c, vWorld), a * (1.0 - 0.35 * uNight));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.layers.set(1); m.renderOrder = 2; return m;
+}
+let glassMat = null;
+
+// slim uprights (and one rail at each height in `rails`) along a ring: the frame of a glass wall
+export function mullions(ring, y0, y1, step, hex, { w = 0.06, d = 0.12, rails = [], skip = null } = {}) {
+  const out = [], r = ccw(ring);
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1 || skip?.(a, b)) continue;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, yaw = Math.atan2(-uz, ux), n = Math.max(1, Math.round(L / step));
+    for (let k = 0; k < n; k++) out.push(std(new THREE.BoxGeometry(w, y1 - y0, d).rotateY(yaw).translate(a[0] + ux * L * k / n, (y0 + y1) / 2, a[1] + uz * L * k / n), hex));
+    for (const y of rails) out.push(std(new THREE.BoxGeometry(L, w * 1.3, d).rotateY(yaw).translate(a[0] + ux * L / 2, y, a[1] + uz * L / 2), hex));
+  }
+  return out;
+}
+
+// a straight bar from A to B ([x, y, z]), w wide and d deep; `side` is the direction its width points in
+export function stick(A, B, w, d, hex, side = [0, 0, 1], glow = 0) {
+  const a = new THREE.Vector3(...A), b = new THREE.Vector3(...B), y = b.clone().sub(a), L = y.length(); y.normalize();
+  const x = new THREE.Vector3(...side).normalize(), z = new THREE.Vector3().crossVectors(x, y).normalize(); x.crossVectors(y, z);
+  return std(new THREE.BoxGeometry(w, L, d).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), hex, glow);
+}
+
+// a sloping surface between two rings of the same outline (the underside of a roof edge)
+export function skirt(inner, yi, outer, yo, hex, down = true) {
+  const P = [], N = [], UV = []; inner = ccw(inner); outer = ccw(outer);
+  for (let i = 0; i < inner.length; i++) {
+    const j = (i + 1) % inner.length, q = [[...inner[i], yi], [...outer[i], yo], [...outer[j], yo], [...inner[j], yi]].map(p => new THREE.Vector3(p[0], p[2], p[1]));
+    const nn = new THREE.Vector3().crossVectors(q[1].clone().sub(q[0]), q[2].clone().sub(q[0])).normalize(); if ((nn.y > 0) === down) nn.negate();
+    for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k].x, q[k].y, q[k].z); N.push(nn.x, nn.y, nn.z); UV.push(NOGRID, NOGRID); }
+  }
+  return tris(P, N, UV, hex);
+}

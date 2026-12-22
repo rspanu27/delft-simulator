@@ -6,8 +6,11 @@
 // Front (toward the Aula), from more photos (Wikimedia Commons "TU Delft Library building", 39 files): a broad flight
 // of grey concrete steps spans most of the low front edge, people sitting on it; the dark glass entrance sits at the
 // back of the cut, between white concrete wedge walls with steel railings; grass ramps rise on either side.
+// Street side and air photos: beyond the leaning glass the roof goes on as a white slab with a row of round holes, a
+// slim white column standing through each; the glass is drawn in long low panes; the paths on the lawn are rows of
+// separate paving slabs; the cone is pale cast concrete, its spire twelve bare steel bars.
 import * as THREE from 'three';
-import { tris, NOGRID, std, merge, ccw, gridMaterial, cap } from './kit.js';
+import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick } from './kit.js';
 import { inside } from '../geom.js';
 import { U, LIGHT, FOG } from '../look.js';
 
@@ -51,7 +54,7 @@ export default function library({ building, solidMat }) {
   const s1 = sOf(a), s0 = Math.min(...ring.map(sOf)), HMAX = 12.5;
   const h = (x, z) => y0 + HMAX * Math.max(0, Math.min(1, (sOf([x, z]) - s0) / (s1 - s0)));
 
-  const S = [], G = [];
+  const S = [], G = [], columns = []; let overhang = null;
   // the grass roof: the footprint triangulated, lifted onto the slope (finely enough to follow the slight curve)
   // split every triangle along its longest edge until no edge is longer than 2 m (the outline stays exact), then lift
   // each vertex onto the profile, so the kink between the steep front and the long lawn is followed
@@ -71,9 +74,9 @@ export default function library({ building, solidMat }) {
   // light paths running up the roof
   const strip = (from, to, w, hex) => {
     const dx = to[0] - from[0], dz = to[1] - from[1], l = Math.hypot(dx, dz), ox = -dz / l * w / 2, oz = dx / l * w / 2, P = [], N = [], UV = [];
-    const steps = Math.max(12, Math.ceil(l / 1.5));
+    const steps = Math.max(12, Math.ceil(l / 1.05));
     for (let k = 0; k < steps; k++) {
-      const t0 = k / steps, t1 = (k + 1) / steps;
+      const t0 = k / steps, t1 = (k + 0.62) / steps; // a slab, then a gap of grass
       const q = [[from[0] + dx * t0 - ox, from[1] + dz * t0 - oz], [from[0] + dx * t0 + ox, from[1] + dz * t0 + oz], [from[0] + dx * t1 + ox, from[1] + dz * t1 + oz], [from[0] + dx * t1 - ox, from[1] + dz * t1 - oz]];
       const qc = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
       if (!q.every(([x, z]) => inside([ring], x, z)) || !inside([ring], ...qc)) continue; // only on the roof, never past its edge
@@ -85,8 +88,9 @@ export default function library({ building, solidMat }) {
   // the cone stands toward the high side, on the middle of the slope
   const coneX = cx * 0.35 + (a[0] + b[0]) / 2 * 0.65 - n[0] * 22, coneZ = cz * 0.35 + (a[1] + b[1]) / 2 * 0.65 - n[1] * 22;
   const lowTip = ring.reduce((m, q) => (sOf(q) < sOf(m) ? q : m), ring[0]);
-  S.push(strip(lowTip, [coneX, coneZ], 2.2, '#c9c6b8'));
-  S.push(strip([cx - n[0] * 10 + n[1] * 25, cz - n[1] * 10 - n[0] * 25], [coneX - n[1] * 6, coneZ + n[0] * 6], 1.8, '#c9c6b8'));
+  S.push(strip(lowTip, [coneX, coneZ], 1.9, '#c9c6b8'));
+  { const m = [(a[0] + b[0]) / 2 - n[0] * 7, (a[1] + b[1]) / 2 - n[1] * 7], e = 46; S.push(strip([m[0] - n[1] * e, m[1] + n[0] * e], [m[0] + n[1] * e, m[1] - n[0] * e], 1.5, '#c9c6b8')); } // along the high edge
+  S.push(strip([cx - n[0] * 10 + n[1] * 25, cz - n[1] * 10 - n[0] * 25], [coneX - n[1] * 6, coneZ + n[0] * 6], 1.6, '#c9c6b8'));
 
   // walls: white wedges rising with the slope, a white parapet; the east side is the leaning glass facade
   for (let i = 0; i < ring.length; i++) {
@@ -108,6 +112,13 @@ export default function library({ building, solidMat }) {
       const P3 = [], N3 = [], U3 = [];
       for (const j of [0, 1, 2, 0, 2, 3]) { const v = [r2[3], r2[2], r[2], r[3]][j]; P3.push(...v); N3.push(nx, 0, nz); U3.push(NOGRID, NOGRID); }
       S.push(tris(P3, N3, U3, WHITE));
+      // the white slab beyond the glass: round holes, a column through each, standing on the ground outside
+      { const OUT = 4.2, T = 0.55, n = Math.floor((ln - 6) / 7.2), o = (ln - n * 7.2) / 2, sh = new THREE.Shape([[-1.2, 0], [ln + 1.2, 0], [ln + 1.2, OUT], [-1.2, OUT]].map(q => new THREE.Vector2(...q)));
+        for (let k = 0; k <= n; k++) sh.holes.push(new THREE.Path().absarc(o + k * 7.2, OUT * 0.52, 0.95, 0, Math.PI * 2));
+        const g = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false, curveSegments: 14 }), ux = (p1[0] - p0[0]) / ln, uz = (p1[1] - p0[1]) / ln, bx = p0[0] + nx * lean, bz = p0[1] + nz * lean, yB = Math.min(ha, hb) - 0.6;
+        const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(nx, 0, nz), new THREE.Vector3(0, (ux * nz - uz * nx) > 0 ? -1 : 1, 0)); const up = (ux * nz - uz * nx) > 0;
+        g.applyMatrix4(m.setPosition(bx, up ? yB + T : yB, bz)); S.push(std(g, WHITE));
+        for (let k = 0; k <= n; k++) { const s = o + k * 7.2, x = bx + ux * s + nx * OUT * 0.52, z = bz + uz * s + nz * OUT * 0.52; columns.push([x + nx * 0.5, z + nz * 0.5]); overhang = [p0, p1, [p1[0] + nx * 8.5, p1[1] + nz * 8.5], [p0[0] + nx * 8.5, p0[1] + nz * 8.5]]; { const H = yB + T + 0.1 - y0; S.push(std(new THREE.CylinderGeometry(0.13, 0.15, H, 12).translate(0, H / 2, 0).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, -nx * 0.5 / H, -nz * 0.5 / H, 0, 0)).translate(x + nx * 0.5, y0, z + nz * 0.5), '#efeeea')); } } }
       // the glass leans out past the ends of the white side walls: close the triangle at each end with white wall,
       // seen from both sides
       for (const [pc, hc] of [[p0, ha], [p1, hb]]) {
@@ -212,7 +223,7 @@ export default function library({ building, solidMat }) {
       };
       for (let k = 0; k < NS; k++) {
         const d0 = dFront - k * TREAD, y = (k + 1) * RISE;
-        slab(d0, d0 - TREAD, y, k % 2 ? '#8f8c86' : '#9a9790');
+        slab(d0, d0 - TREAD, y, k % 2 ? '#7f7a72' : '#8b867d');
         const e = extent(d0 - 0.03);
         if (e) { const mw = (e[0] + e[1]) / 2, x = A[0] - ux * (d0 - 0.03) + vx * mw, z = A[1] - uz * (d0 - 0.03) + vz * mw; S.push(std(new THREE.BoxGeometry(e[1] - e[0] - 0.8, 0.02, 0.06).rotateY(yaw).translate(x, y0 + y + 0.005, z), '#c9c6bf')); }
       }
@@ -260,22 +271,21 @@ export default function library({ building, solidMat }) {
 
   // the cone: a white frustum through the roof, then an open steel spire
   const cy = h(coneX, coneZ), R0 = 8.2, R1 = 5.0, HW = 10, apex = cy + 30;
-  S.push(std(new THREE.CylinderGeometry(R1, R0, HW + 4, 56, 1, true).translate(coneX, cy - 2 + (HW + 4) / 2, coneZ), '#f1f0ec'));
+  S.push(std(new THREE.CylinderGeometry(R1, R0, HW + 4, 72, 1, true).translate(coneX, cy - 2 + (HW + 4) / 2, coneZ), '#dddcd6'));
+  for (let k = 0; k < 24; k++) { const g = k / 24 * Math.PI * 2, at = (r, y) => [coneX + Math.cos(g) * r, y, coneZ + Math.sin(g) * r], rr = y => R0 + (R1 - R0) * (y - cy + 2) / (HW + 4); S.push(stick(at(rr(cy) + 0.01, cy), at(rr(cy + HW + 2) + 0.01, cy + HW + 2), 0.05, 0.04, '#c3c2bb', [-Math.sin(g), 0, Math.cos(g)])); } // the joints of the casting
+  S.push(std(new THREE.TorusGeometry(R1 + 0.02, 0.12, 5, 48).rotateX(Math.PI / 2).translate(coneX, cy + HW + 2, coneZ), '#c9c8c2'));
   S.push(std(new THREE.CylinderGeometry(R1, R1, 0.3, 28).translate(coneX, cy + HW + 2 - 0.15, coneZ), '#5f6b73'));
-  const topY = cy + HW + 2, spireN = 14;
+  const topY = cy + HW + 2, spireN = 12;
   for (let k = 0; k < spireN; k++) {
     const ang = k / spireN * Math.PI * 2, x0 = coneX + Math.cos(ang) * R1, z0 = coneZ + Math.sin(ang) * R1;
     const A = new THREE.Vector3(x0, topY, z0), B = new THREE.Vector3(coneX, apex, coneZ), len = A.distanceTo(B);
-    const g = new THREE.CylinderGeometry(0.1, 0.13, len, 6);
+    const g = new THREE.CylinderGeometry(0.09, 0.15, len, 6);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
-    S.push(std(g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#d9dcde'));
+    S.push(std(g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#a9b0b4'));
   }
-  for (const f of [0.25, 0.5, 0.75]) {
-    const r = R1 * (1 - f), y = topY + (apex - topY) * f;
-    S.push(std(new THREE.TorusGeometry(r, 0.06, 3, 20).rotateX(Math.PI / 2).translate(coneX, y, coneZ), '#d9dcde'));
-  }
+  S.push(std(new THREE.TorusGeometry(R1 * 0.52, 0.05, 4, 24).rotateX(Math.PI / 2).translate(coneX, topY + (apex - topY) * 0.48, coneZ), '#a9b0b4')); // one ring ties the bars
 
-  const glassMat = gridMaterial({ cell: [1.5, 3.3], glass: [0.92, 0.88], frameHex: '#d6dadc', glassHex: GLASS, lit: 0.6, side: THREE.DoubleSide });
+  const glassMat = gridMaterial({ cell: [2.7, 1.1], glass: [0.975, 0.93], frameHex: '#cfd6d8', glassHex: '#6d8790', lit: 0.65, side: THREE.DoubleSide, room: [5.4, 3.3] });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial()));
 
@@ -305,7 +315,8 @@ export default function library({ building, solidMat }) {
       if (sv >= s1 - 0.1 && sv <= s1 + 2.4 && tv >= Math.min(ta, tb) && tv <= Math.max(ta, tb)) return h(...a);
       return null;
     },
-    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }, ...edgeSolids],
-    spots: { cone: [coneX, coneZ, cy], steps: stepInfo },
+    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }, ...edgeSolids,
+      ...columns.map(([x, z], i) => ({ id: `library-column-${i}`, rings: [ccw(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * Math.PI / 3) * 0.2, z + Math.sin(k * Math.PI / 3) * 0.2]))], base: y0, top: y0 + 9, h: 9 }))],
+    spots: { cone: [coneX, coneZ, cy], steps: stepInfo, overhang },
   };
 }

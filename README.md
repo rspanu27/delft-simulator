@@ -30,6 +30,14 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Landmarks** (`src/landmarks/`): EEMCS, Library, Aula, Echo, X, Industrial Design, Civil Engineering &
   Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, Applied Sciences, Aerospace, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
+- **University south of the Kruithuisweg** (`src/landmarks/south.js`): The Fellowship, the aircraft hall, SIMONA,
+  Applied Sciences South, the Reactor Institute and HollandPTC.
+- **The edge of campus** (`src/edgeline.js`, `src/edge.js`): the walkable area ends where the real one does, at the
+  Schie, the Rijn-Schiekanaal, the Vaart and the ditches of the Technopolis. Where that line crosses land it is closed
+  with bridge barriers, road barriers, gates, hedges or a fence; trams run on through.
+- **The city beyond** (`src/outer.js`, `data/outer.json`): about 700 m more of Delft and Delfgauw all round, to look at.
+- **Clear roads:** lamps, benches, bikes, trees and shelters keep off every road, cycle path, footpath and tram track;
+  `smoke('clear')` in `tools/smoke.js` walks all of them to check.
 - **Life:** ~320 ducks and geese (`src/animals.js`), ~800 parked and rideable bikes, street lamps, benches.
 - **People:** students who walk, cycle, talk and sit about (`src/people.js`), each a skinned figure built from a look
   (`src/character.js`) and moved by a skeleton that places its feet (`src/rig.js`). People and things are solid;
@@ -59,10 +67,10 @@ python tools/stamp.py   # stamps every module with a content hash, so browsers n
 ## Re-bake the map
 
 ```sh
-python tools/fetch_campus.py --name tudelft --bbox 51.9855,4.3630,52.0115,4.3900 --origin 51.999149,4.374017 --flat
+cd tools && python fetch_outer.py     # data/tudelft.json (the campus) and data/outer.json (the city around it)
 ```
 
-The raw Overpass download is cached in `data/osm-tudelft.raw.json` (git-ignored); add `--refetch` to download again.
+The raw Overpass download is cached in `data/osm-outer.raw.json` (git-ignored); delete it to download again.
 
 ## Debugging
 
@@ -71,16 +79,16 @@ The raw Overpass download is cached in `data/osm-tudelft.raw.json` (git-ignored)
 
 ## Deploy
 
-Any static host. The page is plain ES modules plus `data/tudelft.json` (about 1.1 MB, gzipped by the host).
+Any static host. The page is plain ES modules plus two data files (about 3 MB, gzipped by the host).
 GitHub Pages: push this folder to a repository and enable Pages from the main branch root. Leave out `labs/`,
 `.snaps/` and `data/*.raw.json`.
 
 ## Credits and licences
 
 - Map data © OpenStreetMap contributors, under the ODbL (https://www.openstreetmap.org/copyright).
-  `data/tudelft.json` is a derived database and is also ODbL.
+  `data/tudelft.json` and `data/outer.json` are derived databases and are also ODbL.
 - three.js (MIT), loaded from unpkg at a pinned version. Campus toolkit code (MIT, see `LICENSE`).
 - Landmarks were modelled by hand using photos as visual reference only (Wikimedia Commons categories named in each
-  builder file). No photos, textures or third-party models are shipped.
+  builder file). No photos, textures or third-party models are shipped; `media/share.jpg` is a picture of the game itself.
 - Unofficial fan project, not affiliated with or endorsed by TU Delft. The TU Delft letter signs are modelled as
   campus landmarks; the UI uses no university logo.

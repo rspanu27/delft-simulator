@@ -77,6 +77,37 @@ export const PLACES = {
       'A white slab of about 53 m on Kluyverweg, standing over low lab wings and a glazed entrance hall.',
     ],
   },
+  fellowship: {
+    name: 'The Fellowship', full: 'The Fellowship, education building of Aerospace Engineering, Kluyverweg 5',
+    lines: [
+      'Opened in September 2009: five thousand square metres of teaching space, put up in six months.',
+      'The glass restaurant on the corner looks out over a terrace with blue chairs.',
+    ],
+  },
+  hangar: {
+    name: 'Aircraft Hall', full: 'Vliegtuighal, Kluyverweg 3',
+    lines: [
+      'Aerospace students take real aircraft and spacecraft parts apart in here, and learn to build their own.',
+    ],
+  },
+  physicssouth: {
+    name: 'Applied Sciences South', full: 'Faculty of Applied Sciences, Van der Maasweg 9',
+    lines: [
+      'Chemical engineering and bionanoscience behind a deep concrete grid with coloured blinds.',
+    ],
+  },
+  reactor: {
+    name: 'Reactor Institute Delft', full: 'TU Delft Reactor Institute, Mekelweg 15',
+    lines: [
+      'A small research reactor under a metal dome. It makes neutrons for science and medicine, not electricity.',
+    ],
+  },
+  proton: {
+    name: 'HollandPTC', full: 'Holland Proton Therapy Centre, Huismansingel 4',
+    lines: [
+      'Cancer patients are treated here with beams of protons, and researchers work on better ones next door.',
+    ],
+  },
   citg: {
     name: 'Civil Engineering & Geosciences', full: 'Faculty of Civil Engineering and Geosciences, Stevinweg 1',
     lines: [

@@ -11,6 +11,8 @@ import { buildProps } from './props.js';
 import { buildSign } from './sign.js';
 import { buildTram, trackFinder } from './tram.js';
 import { createCrowd } from './crowd.js';
+import { createEdge, planEdge, buildEdge } from './edge.js';
+import { buildOuter } from './outer.js';
 import { buildBridges } from './bridges.js';
 import { buildRouter } from './route.js';
 import { buildPeople } from './people.js';
@@ -28,12 +30,12 @@ import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, HEIGHTS, BEARDS, EXTRAS, defaultLook, randomLook } from './character.js';
-import { toPts, inside, area, closest, passageAt, Grid } from './geom.js';
+import { toPts, inside, area, closest, passageAt, Grid, pathIndex } from './geom.js';
 import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { REMOVE_AREAS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT } from './overrides.js';
+import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -58,7 +60,7 @@ let renderScale = 1;
 const quality = () => QUALITY[preset];
 
 async function load(name) {
-  const res = await fetch(`data/${encodeURIComponent(name)}.json`).catch(() => null);
+  const res = await fetch(`data/${encodeURIComponent(name)}.json`, { cache: 'no-cache' }).catch(() => null);
   if (!res || !res.ok) fail(`Could not load the campus data (data/${name}.json).`);
   const total = +res.headers.get('Content-Length') || 1.1e6, reader = res.body.getReader(), parts = [];
   for (let got = 0; ;) {
@@ -74,7 +76,11 @@ async function main() {
   const canvas = $('view');
   if (!canvas.getContext('webgl2')) fail('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.');
   bar(0.02, 'Fetching the campus map');
+  const cityFile = fetch('data/outer.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
   const data = await load(params.get('data') || 'tudelft');
+  data.buildings = data.buildings.filter(b => !REMOVE_BUILDINGS.has(b.id));
+  // a little block nobody gave a height or a use: a transformer hut or a shed, not a three-storey tower
+  for (const b of data.buildings) if (!b.kind && !b.lv && !b.name) { const a = Math.abs(area(toPts(b.rings[0]))); if (a < (toPts(b.rings[0])[0][1] > 380 ? 260 : 50) && Math.abs(b.h - Math.round((9 + Math.sqrt(a) / 6) * 10) / 10) < 0.11) b.h = 2.9; }
   data.areas = data.areas.filter(a => !REMOVE_AREAS.has(a.id));
   for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
   // the grounds of X (sports/courts.js draws the courts themselves)
@@ -96,7 +102,7 @@ async function main() {
   const field = makeHeightField(data.terrain), { heightAt } = field;
   const ground = paintGround(data, field, renderer);
   const water = buildWater(field);
-  scene.add(buildTerrain(field, ground.texture), water);
+  const terrain = buildTerrain(field, ground.texture); scene.add(terrain, water);
 
   bar(0.55, 'Raising the buildings'); await tick();
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
@@ -109,11 +115,13 @@ async function main() {
   };
   landmarks.solids.forEach(addSolid);
   const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
+  // the walkable campus: free ground on this side of its edge
+  const edge = createEdge(), inPlay = (x, z) => edge.inside(x, z) && isFree(x, z), roads = pathIndex(data.paths), trackDist = trackFinder(data);
   // everybody and everything that takes up room, and how people get past each other
-  const crowd = createCrowd({ isFree, trackDist: trackFinder(data) });
+  const crowd = createCrowd({ isFree: inPlay, trackDist });
   const banks = buildBanks({ data, ground, heightAt, isFree, reeds: MOBILE ? 0.5 : 1 });
   scene.add(banks);
-  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (isFree(px, pz) && !crowd.hit(px, pz, 0.45)) return [px, pz]; } return [x, z]; };
+  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (inPlay(px, pz) && !crowd.hit(px, pz, 0.45)) return [px, pz]; } return [x, z]; };
 
   // the TU Delft letters: in front of the Aula, and behind Echo
   const signs = [], signMat = solidMaterial();
@@ -137,8 +145,10 @@ async function main() {
   }
 
   bar(0.68, 'Planting trees and parking bikes'); await tick();
-  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 0 : 90 });
-  const props = buildProps({ data, heightAt, buildings, ground, crowd });
+  const plan = planEdge({ edge, ground, isFree, roads, trackDist }), fence = buildEdge({ edge, runs: plan.runs, heightAt, crowd, ground }); scene.add(fence.group);
+  data.trees.push(...plan.trees); const eaves = landmarks.byKey.library?.res.spots?.overhang; // no tree grows through the Library's roof slab
+  const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 0 : 90, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
+  const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
   for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
@@ -150,7 +160,7 @@ async function main() {
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain);
-  const courts = buildCourts({ heightAt, crowd, coarse: MOBILE });
+  const courts = buildCourts({ heightAt, crowd, coarse: MOBILE, roads });
   scene.add(courts.group);
   scene.add(buildLights({ lamps: props.lamps, floods: courts.lights, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
   const grass = buildGrass({ ground, count: MOBILE ? 8000 : 26000, radius: MOBILE ? 22 : 36 });
@@ -158,7 +168,7 @@ async function main() {
   const audio = createAudio(); audio.setVolume(settings.volume);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
   scene.add(animals.group);
-  const tram = buildTram({ data, heightAt, ground, audio });
+  const tram = buildTram({ data, heightAt, ground, audio, roads });
   scene.add(tram.group); tram.solids.forEach(crowd.solid);
   const bridges = buildBridges({ data, ground });
   scene.add(bridges.group);
@@ -168,12 +178,14 @@ async function main() {
   // ---- the player
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
-  // the playable area: the baked map inset 60 m (past it the data thins out); mist closes in beyond it (look.js)
-  const bounds = [field.x0 + 60, field.z0 + 60, field.x0 + field.W - 60, field.z0 + field.D - 60];
-  U.uBounds.value.set(...bounds);
+  // the city beyond the canals: ground, buildings, woods; far out it ends in haze (look.js)
+  bar(0.88, 'Building the rest of Delft'); await tick();
+  const city = await cityFile; let beyond = null;
+  if (city) { beyond = buildOuter({ outer: city, data, heightAt, renderer, coarse: MOBILE }); scene.add(beyond.group); terrain.userData.outer(beyond.texture, beyond.rect); }
+  U.uBounds.value.set(...(city ? city.rect : [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D]));
   let edgeToastAt = -1e9;
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, bounds, crowd,
-    onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast('<b>The edge of the map.</b><br>Campus is the other way: turn back to keep exploring.'); } } };
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, edge, crowd,
+    onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.'); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
   const spawn = () => { const [x, z] = freeNear(0, 0, 20); player.go(x, z); player.look(2.32, 0.05); };
@@ -182,7 +194,7 @@ async function main() {
   player.onHiss = () => { if (hissT <= 0) { toast('A goose hisses at you. Fair enough.'); hissT = 30; } };
 
   // ---- landmarks: discovery, info, map markers
-  const places = Object.entries(landmarks.byKey).map(([key, { rec }]) => {
+  const places = Object.entries(landmarks.byKey).filter(([key]) => PLACES[key]).map(([key, { rec }]) => {
     const r = rec.rings[0]; let cx = 0, cz = 0; for (const p of r) { cx += p[0]; cz += p[1]; }
     return { key, rings: rec.rings, cx: cx / r.length, cz: cz / r.length, info: PLACES[key] };
   });
@@ -240,14 +252,14 @@ async function main() {
     trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
     trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
   ].filter(Boolean);
-  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree, count: MOBILE ? 9 : 26, fine: !MOBILE });
+  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, count: MOBILE ? 9 : 26, fine: !MOBILE });
   scene.add(people.group);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
 
   // ---- map, multiplayer
-  const map = createMap({ data, field, mini: $('mini').querySelector('canvas'), big: $('bigmap') });
+  const map = createMap({ data, field, edge: edge.poly, mini: $('mini').querySelector('canvas'), big: $('bigmap') });
   const mpUrl = params.get('mp') || CFG.multiplayer;
   const net = createNet({
     url: mpUrl, scene, camera, labels: $('names'), crowd,
@@ -267,7 +279,7 @@ async function main() {
   }
   let bannerT = 0;
   function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
-  const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info'];
+  const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info', 'panel-credits'];
   const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); };
   const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); $('title').classList.remove('dim'); };
   const anyPanel = () => panels.some(p => !$(p).classList.contains('hidden'));
@@ -334,8 +346,7 @@ async function main() {
   // travel: click the big map, or "Go there" in the journal. Lands on a free spot near the target, inside the map;
   // a running time trial is cancelled (no shortcuts).
   function travelTo(x, z, label) {
-    const [bx0, bz0, bx1, bz1] = bounds;
-    x = Math.min(bx1 - 2, Math.max(bx0 + 2, x)); z = Math.min(bz1 - 2, Math.max(bz0 + 2, z));
+    [x, z] = edge.nearest(x, z, 8);
     [x, z] = freeNear(x, z, 40);
     if (challenges.running) { challenges.cancel(); toast('Time trial cancelled: you travelled.'); }
     closePanels();
@@ -351,7 +362,7 @@ async function main() {
     const outer = [p.rings[0]];
     for (let k = 0, a = 0; k < 3000; k++, a += 0.61) {
       const r = k * 0.08, x = p.cx + Math.cos(a) * r, z = p.cz + Math.sin(a) * r;
-      if (!inside(outer, x + 0, z) && isFree(x, z) && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => !inside(outer, x + dx, z + dz))) return [x, z];
+      if (!inside(outer, x + 0, z) && isFree(x, z) && edge.inside(x, z) && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => !inside(outer, x + dx, z + dz))) return [x, z];
     }
     return [p.cx, p.cz];
   }
@@ -439,6 +450,7 @@ async function main() {
   $('c-go').addEventListener('click', () => { created = true; play(); });
   $('m-settings').addEventListener('click', () => openPanel('panel-settings'));
   $('m-help').addEventListener('click', () => openPanel('panel-help'));
+  $('m-credits').addEventListener('click', () => openPanel('panel-credits'));
   $('m-journal').addEventListener('click', () => openPanel('panel-journal'));
 
   // flyover targets: the landmarks, circled one after another
@@ -540,7 +552,7 @@ async function main() {
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
     people.update(dt, focus, env.state.hour, player.pos);
-    trees.update(camera.position, quality().treeFar);
+    trees.update(camera.position, quality().treeFar); beyond?.update(camera.position, 2600);
     props.update(camera.position); banks.userData.update(camera.position);
     grass.update(focus, quality().grass && state === 'play');
     // auto quality: steer the render scale from real frame times. Decided before drawing (a resize clears the canvas,
@@ -593,7 +605,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, bounds, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

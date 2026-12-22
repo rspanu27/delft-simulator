@@ -87,7 +87,7 @@ export function trackFinder(data) {
   return (x, z) => { let d = 99 * 99; for (const s of g.at(x, z)) d = Math.min(d, closest(x, z, s[0], s[1], s[2], s[3])[2]); return Math.sqrt(d); };
 }
 
-export function buildTram({ data, heightAt, ground, audio }) {
+export function buildTram({ data, heightAt, ground, audio, roads }) {
   const group = new THREE.Group(), mat = solidMaterial(), parts = [], solids = []; // solids: poles and shelters, for crowd.js
   const ways = (data.tram || []).map(t => toPts(t.p)).filter(w => w.length >= 2);
   if (!ways.length) return { group, update() {}, trams: [], boxes: [], solids: [], stats: { tracks: 0 } };
@@ -107,9 +107,9 @@ export function buildTram({ data, heightAt, ground, audio }) {
     for (let i = 0; i < w.length - 1; i++) {
       const [ax, az] = w[i], [bx, bz] = w[i + 1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
       for (let t = carry; t < L; t += 32) {
-        for (const sd of [1, -1]) {
-          const x = ax + ux * t - uz * 2.4 * sd, z = az + uz * t + ux * 2.4 * sd;
-          if (near(x, z, 2.0) || ground.water(x, z)) continue;
+        for (const [sd, dt] of [[1, 0], [-1, 0], [1, 3], [-1, 3], [1, -3], [-1, -3], [1, 6], [-1, 6]]) { // either side, or a little further on: never in a road, a cycle path or a footpath
+          const x = ax + ux * (t + dt) - uz * 2.4 * sd, z = az + uz * (t + dt) + ux * 2.4 * sd;
+          if (near(x, z, 2.0) || ground.water(x, z) || roads?.on(x, z, 0.3)) continue;
           const yaw = Math.atan2(-uz * sd, ux * sd); // the arm reaches from the pole over the track
           solids.push({ ax: x, az: z, bx: x, bz: z, r: 0.14, h: 7 });
           parts.push(P(new THREE.CylinderGeometry(0.11, 0.14, 7.2, 8).translate(x, 3.6, z), '#7d8287'));
@@ -133,17 +133,22 @@ export function buildTram({ data, heightAt, ground, audio }) {
     for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || L > best.L) best = { a, b, L }; }
     const ux = (best.b[0] - best.a[0]) / best.L, uz = (best.b[1] - best.a[1]) / best.L, yaw = Math.atan2(ux, uz);
     parts.push(ribbon(ring.concat([ring[0]]), 0.35, 0.305, 0.25, '#efeeea'));
-    // shelter set back from the track side: find which side of the platform is away from the track
-    const sd = near(cx - uz * 1.5, cz + ux * 1.5, 3) ? -1 : 1, sx = cx - uz * 0.9 * sd, sz = cz + ux * 0.9 * sd;
+    // the shelter stands at the back of the platform and opens toward the track (its back wall away from the rails)
+    const track = (x, z) => { let d = Infinity; for (const w of ways) for (let i = 1; i < w.length; i++) d = Math.min(d, closest(x, z, ...w[i - 1], ...w[i])[2]); return d; };
+    const sd = track(cx - uz * 1.5, cz + ux * 1.5) < track(cx + uz * 1.5, cz - ux * 1.5) ? -1 : 1, bk = -sd;
+    { // slide it along the platform until nothing of it stands where a street or a path crosses
+      const ok = o => [-3.3, -1.9, 0, 1.9, 6].every(l => [0, 1.75].every(b => !roads?.on(cx + ux * (o + l) - uz * b * sd, cz + uz * (o + l) + ux * b * sd, 0.15))), o = [0, 2, -2, 4, -4, 6, -6, 8, -8, 11, -11, 14, -14].find(o => Math.abs(o) < best.L / 2 - 4 && ok(o));
+      if (o === undefined) continue; cx += ux * o; cz += uz * o; }
+    const sx = cx - uz * 0.9 * sd, sz = cz + ux * 0.9 * sd;
     const sh = [P(new THREE.BoxGeometry(3.6, 0.12, 1.7).translate(0, 2.62, 0), '#2e3338'),
-      P(new THREE.BoxGeometry(3.6, 2.3, 0.05).translate(0, 1.45, 0.8 * sd), '#9fb4bd'),
+      P(new THREE.BoxGeometry(3.6, 2.3, 0.05).translate(0, 1.45, 0.8 * bk), '#9fb4bd'),
       P(new THREE.BoxGeometry(0.05, 2.3, 1.6).translate(-1.78, 1.45, 0), '#9fb4bd'), P(new THREE.BoxGeometry(0.05, 2.3, 1.6).translate(1.78, 1.45, 0), '#9fb4bd'),
-      P(new THREE.BoxGeometry(1.8, 0.06, 0.4).translate(0, 0.75, 0.55 * sd), '#6d6a66'),
+      P(new THREE.BoxGeometry(1.8, 0.06, 0.4).translate(0, 0.75, 0.55 * bk), '#6d6a66'),
       P(new THREE.BoxGeometry(1.3, 2.0, 0.1).translate(2.6, 1.3, 0), '#1d2a3a'), P(new THREE.BoxGeometry(1.15, 1.75, 0.12).translate(2.6, 1.35, 0), '#e8d7a6', 0.8)];
     parts.push(mergeGeometries(sh).rotateY(yaw + Math.PI / 2).translate(sx, 0.3, sz));
     { // the shelter's back and end walls, and the map case
       const g = yaw + Math.PI / 2, w = (lx, lz) => [sx + lx * Math.cos(g) + lz * Math.sin(g), sz - lx * Math.sin(g) + lz * Math.cos(g)];
-      for (const [p, q, r] of [[[-1.78, 0.8 * sd], [1.78, 0.8 * sd], 0.05], [[-1.78, -0.75], [-1.78, 0.75], 0.05], [[1.78, -0.75], [1.78, 0.75], 0.05], [[1.98, 0], [3.22, 0], 0.08], [[-0.85, 0.55 * sd], [0.85, 0.55 * sd], 0.2]]) { const a = w(...p), b = w(...q); solids.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h: r === 0.2 ? 0.8 : 2.6 }); }
+      for (const [p, q, r] of [[[-1.78, 0.8 * bk], [1.78, 0.8 * bk], 0.05], [[-1.78, -0.75], [-1.78, 0.75], 0.05], [[1.78, -0.75], [1.78, 0.75], 0.05], [[1.98, 0], [3.22, 0], 0.08], [[-0.85, 0.55 * bk], [0.85, 0.55 * bk], 0.2]]) { const a = w(...p), b = w(...q); solids.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h: r === 0.2 ? 0.8 : 2.6 }); }
       solids.push({ ax: cx + ux * 6, az: cz + uz * 6, bx: cx + ux * 6, bz: cz + uz * 6, r: 0.06, h: 3 });
     }
     parts.push(P(new THREE.CylinderGeometry(0.05, 0.05, 3, 6).translate(cx + ux * 6, 1.8, cz + uz * 6), '#555a5f'));

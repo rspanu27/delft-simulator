@@ -6,7 +6,20 @@
 <title>Campus Delft</title>
 <meta name="description" content="An unofficial, walkable 3D TU Delft campus in your browser: walk, cycle, sit on the letters, mind the geese.">
 <meta name="theme-color" content="#0C2340">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230C2340'/%3E%3Cpath d='M9 22c0-4 3-6 7-6 3 0 5-2 5-5 3 2 3 6 1 9-1 2-4 3-7 3H9z' fill='%2300A6D6'/%3E%3Ccircle cx='21' cy='11' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="media/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="media/icon-180.png">
+<link rel="canonical" href="https://rspanu27.github.io/tudelft-simulator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Campus Delft">
+<meta property="og:url" content="https://rspanu27.github.io/tudelft-simulator/">
+<meta property="og:title" content="Campus Delft: walk the TU Delft campus in your browser">
+<meta property="og:description" content="Walk or cycle the whole campus at real size, climb the Library roof, play tennis behind X, mind the geese. Free, no install. Unofficial.">
+<meta property="og:image" content="https://rspanu27.github.io/tudelft-simulator/media/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The TU Delft Library in the game: a white cone on a sloping grass roof, with the campus behind it">
+<meta name="twitter:card" content="summary_large_image">
 <script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://campus-delft-relay.<you>.workers.dev' (server/README.md) */ };</script>
 <script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message))); addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));</script>
 <script type="importmap">
@@ -16,61 +29,65 @@
   "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/",
   "./src/animals.js": "./src/animals.js?v=7be81c7d0e",
   "./src/audio.js": "./src/audio.js?v=60f0da9068",
-  "./src/banks.js": "./src/banks.js?v=e364c64a3e",
+  "./src/banks.js": "./src/banks.js?v=6fd0d8173e",
   "./src/bike.js": "./src/bike.js?v=7b33d9f637",
   "./src/bridges.js": "./src/bridges.js?v=053e08f2f4",
-  "./src/buildings.js": "./src/buildings.js?v=dc86751563",
+  "./src/buildings.js": "./src/buildings.js?v=5854266e69",
   "./src/challenges.js": "./src/challenges.js?v=deff7a0817",
   "./src/character.js": "./src/character.js?v=75efb6a9c3",
   "./src/clouds.js": "./src/clouds.js?v=e61f399095",
   "./src/crowd.js": "./src/crowd.js?v=e6e9fc3d72",
   "./src/debug.js": "./src/debug.js?v=d845361a98",
+  "./src/edge.js": "./src/edge.js?v=b637be59bb",
+  "./src/edgeline.js": "./src/edgeline.js?v=1638e198c3",
   "./src/env.js": "./src/env.js?v=dde52f5abd",
-  "./src/geom.js": "./src/geom.js?v=05ac7954d1",
+  "./src/geom.js": "./src/geom.js?v=d9076c53de",
   "./src/grass.js": "./src/grass.js?v=0cf4f2b46e",
-  "./src/ground.js": "./src/ground.js?v=8326825b66",
-  "./src/info.js": "./src/info.js?v=1df5a24460",
+  "./src/ground.js": "./src/ground.js?v=0c5aafa54c",
+  "./src/info.js": "./src/info.js?v=2ec3983df0",
   "./src/label.js": "./src/label.js?v=2ffb170800",
   "./src/landmarks/aerospace.js": "./src/landmarks/aerospace.js?v=060b9eb127",
   "./src/landmarks/appsci.js": "./src/landmarks/appsci.js?v=f962ff3a3f",
   "./src/landmarks/aula.js": "./src/landmarks/aula.js?v=d5555cc6f5",
   "./src/landmarks/bkcity.js": "./src/landmarks/bkcity.js?v=2d734bada4",
   "./src/landmarks/citg.js": "./src/landmarks/citg.js?v=8e22a89d27",
-  "./src/landmarks/echo.js": "./src/landmarks/echo.js?v=c51be7ea36",
+  "./src/landmarks/echo.js": "./src/landmarks/echo.js?v=4e7905e616",
   "./src/landmarks/eemcs.js": "./src/landmarks/eemcs.js?v=8a46635530",
   "./src/landmarks/ide.js": "./src/landmarks/ide.js?v=f016b0af5f",
-  "./src/landmarks/index.js": "./src/landmarks/index.js?v=50d3b2874f",
-  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=eb71384e44",
-  "./src/landmarks/library.js": "./src/landmarks/library.js?v=a345727f5c",
+  "./src/landmarks/index.js": "./src/landmarks/index.js?v=5bef17dc0b",
+  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=27bfcf8cea",
+  "./src/landmarks/library.js": "./src/landmarks/library.js?v=c03c2dcb8e",
   "./src/landmarks/parted.js": "./src/landmarks/parted.js?v=e125b3ad16",
   "./src/landmarks/pulse.js": "./src/landmarks/pulse.js?v=8e7d25bfa3",
   "./src/landmarks/skybridge.js": "./src/landmarks/skybridge.js?v=07d9f6751e",
+  "./src/landmarks/south.js": "./src/landmarks/south.js?v=fd43dc2034",
   "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=f11438f941",
   "./src/landmarks/x.js": "./src/landmarks/x.js?v=af58a52a4b",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
-  "./src/look.js": "./src/look.js?v=23ae1ec48c",
-  "./src/main.js": "./src/main.js?v=49e27bddc3",
-  "./src/map.js": "./src/map.js?v=6977317eaf",
+  "./src/look.js": "./src/look.js?v=03f2f68235",
+  "./src/main.js": "./src/main.js?v=f17193513c",
+  "./src/map.js": "./src/map.js?v=efd296fc0e",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=7cc3881e18",
-  "./src/overrides.js": "./src/overrides.js?v=e806c552fe",
+  "./src/outer.js": "./src/outer.js?v=cbd3f6e5ad",
+  "./src/overrides.js": "./src/overrides.js?v=4dbcf5d98b",
   "./src/people.js": "./src/people.js?v=e40ae14f90",
-  "./src/player.js": "./src/player.js?v=3d9444c4b1",
-  "./src/props.js": "./src/props.js?v=17261cad79",
+  "./src/player.js": "./src/player.js?v=0f55b925df",
+  "./src/props.js": "./src/props.js?v=39c2560311",
   "./src/rig.js": "./src/rig.js?v=9676d0929d",
   "./src/route.js": "./src/route.js?v=affc2ba186",
   "./src/sign.js": "./src/sign.js?v=1f810e4ba5",
-  "./src/sports/courts.js": "./src/sports/courts.js?v=a9d4c20de2",
+  "./src/sports/courts.js": "./src/sports/courts.js?v=0b534bd63d",
   "./src/sports/football.js": "./src/sports/football.js?v=e23562a8fa",
   "./src/sports/index.js": "./src/sports/index.js?v=1e81746a60",
   "./src/sports/play.js": "./src/sports/play.js?v=7493ec972c",
   "./src/sports/tennis.js": "./src/sports/tennis.js?v=865263a74d",
   "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=f95ccfe431",
   "./src/surfaces.js": "./src/surfaces.js?v=d12f094d9f",
-  "./src/terrain.js": "./src/terrain.js?v=b86722cd0d",
+  "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=ff3d562dba",
-  "./src/tram.js": "./src/tram.js?v=276b2edee1",
-  "./src/trees.js": "./src/trees.js?v=6f964b258e",
+  "./src/tram.js": "./src/tram.js?v=8ffd8c8e75",
+  "./src/trees.js": "./src/trees.js?v=75a72adea5",
   "./src/water.js": "./src/water.js?v=35cacb068c"
  }
 }
@@ -121,7 +138,8 @@
   #sport-say { position: absolute; top: 24%; left: 50%; transform: translateX(-50%) scale(.96); font-size: clamp(20px, 3vw, 30px); font-weight: 700; text-shadow: 0 2px 16px rgb(0 0 0 / .55); opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; pointer-events: none; }
   #sport-say.on { opacity: 1; transform: translateX(-50%); }
   .playing #place, .playing #prompt { display: none; }
-  .playing #toasts { top: auto; bottom: calc(28px + var(--safe-b)); }
+  .playing #toasts { top: auto; bottom: calc(34px + var(--safe-b)); left: 50%; right: auto; transform: translateX(-50%); align-items: center; width: max-content; max-width: min(620px, calc(100vw - 460px)); }
+  @media (max-width: 1040px) { .playing #toasts { max-width: calc(100vw - 24px); } }
   .touch.playing #toasts { bottom: calc(190px + var(--safe-b)); }
   .playing #keys { display: none; }
   @media (max-width: 760px) { #sport { top: calc(74px + var(--safe-t)); left: 16px; transform: none; gap: 0 8px; } #sport .s { font-size: 17px; } #sport .a, #sport .b { min-width: 0; font-size: 12px; } }
@@ -173,6 +191,7 @@
   .panel h2 { margin: 0 0 4px; font-size: 24px; }
   .panel h3 { margin: 20px 0 8px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
   .panel p { margin: 6px 0; opacity: .85; }
+  .panel p a { color: #fff; text-underline-offset: 2px; }
   .panel .close { float: right; background: none; border: 0; font-size: 24px; line-height: 1; opacity: .7; }
   .row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
   .row label { flex: 0 0 120px; opacity: .8; }
@@ -329,8 +348,20 @@
   </div>
   <h3>Things to try</h3>
   <p>Walk through X, the sports centre, to the courts behind it and join a game of tennis, beach volleyball or football. Ride a bike through a cyan ring to start a time trial. Climb the TU Delft letters in front of the Aula for the graduation photo. Walk up the Library roof. Ten golden ducks are hidden around campus.</p>
-  <h3>Credits</h3>
-  <p style="font-size:12px">Unofficial fan project, not affiliated with TU Delft. Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:#fff">OpenStreetMap contributors</a> (ODbL). Built with three.js (MIT) and the campus toolkit from stanfordsimulator.com (MIT).</p>
+</div></div>
+
+<div id="panel-credits" class="panel hidden"><div class="box">
+  <button class="close" data-close>&times;</button>
+  <h2>About Campus Delft</h2>
+  <p>A free fan project: the TU Delft campus at real size, to walk and cycle through in a browser. It is unofficial, and not affiliated with or endorsed by TU Delft.</p>
+  <h3>Map</h3>
+  <p>Buildings, paths, canals and trees come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, &copy; its contributors, under the Open Database License. Something wrong on the map? It can be put right there by anyone.</p>
+  <h3>Buildings and people</h3>
+  <p>Modelled by hand in code, with photographs as reference only, many of them from <a href="https://commons.wikimedia.org/wiki/Category:Delft_University_of_Technology" target="_blank" rel="noopener">Wikimedia Commons</a>. No photos or bought models are used in the game. The buildings themselves are the work of their architects, among them Van den Broek and Bakema (Aula), Mecanoo (Library) and UNStudio (Echo).</p>
+  <h3>Software</h3>
+  <p><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT) and the campus toolkit from <a href="https://stanfordsimulator.com" target="_blank" rel="noopener">stanfordsimulator.com</a> (MIT). The code of this project is on <a href="https://github.com/rspanu27/tudelft-simulator" target="_blank" rel="noopener">GitHub</a>; mistakes and ideas are welcome there.</p>
+  <h3>Your privacy</h3>
+  <p>No account, no cookies, no tracking. Your student, journal and best times are kept in this browser only.</p>
 </div></div>
 
 <div id="panel-map" class="panel hidden"><div class="box">
@@ -357,12 +388,13 @@
     <button id="m-settings">Settings</button>
     <button id="m-journal">Journal</button>
     <button id="m-help">How to play</button>
+    <button id="m-credits">About and credits</button>
   </div>
   <div id="load"><div class="track"><div id="bar"></div></div><div id="status">Loading</div></div>
   <div class="fine">Unofficial fan project, not affiliated with TU Delft<br>Map data &copy; OpenStreetMap contributors</div>
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=49e27bddc3"></script>
+<script type="module" src="src/main.js?v=f17193513c"></script>
 </body>
 </html>

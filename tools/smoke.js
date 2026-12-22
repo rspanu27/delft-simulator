@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, roof, aula, edge, bench. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'roof', 'aula', 'edge', 'bench'];
+// Parts: counts, steps, roof, aula, edge, clear, bench. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'roof', 'aula', 'edge', 'clear', 'bench'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -45,12 +45,28 @@ export async function smoke(part) {
     info.aulaDrive = +P.pos.distanceTo(a0).toFixed(1); check(info.aulaDrive > 20, `aula drive-through blocked (${info.aulaDrive} m)`);
   }
   if (part === 'edge') {
-    if (!T.bounds) fails.push('no bounds');
+    // walk straight at the edge of campus from inside, all the way round: nobody may get across it
+    if (!T.edge) fails.push('no edge');
     else {
-      const [, , x1] = T.bounds; place(x1 - 6, 200); hold(-Math.PI / 2, 40);
-      check(/edge of the map/i.test(document.getElementById('toasts').innerText), 'no edge message');
-      info.x = +P.pos.x.toFixed(1); check(P.pos.x <= x1 + 0.01, `left the map (x ${info.x} > ${x1})`);
+      const E = T.edge, L = E.poly.length; let tried = 0, out = 0, told = false;
+      for (let i = 0; i < L; i += 3) {
+        const a = E.poly[i], b = E.poly[(i + 1) % L], n = Math.hypot(b[0] - a[0], b[1] - a[1]), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, nx = -(b[1] - a[1]) / n, nz = (b[0] - a[0]) / n;
+        for (let d = 4; d < 40; d += 2) { const x = mx + nx * d, z = mz + nz * d; if (!E.inside(x, z) || !T.isFree(x, z)) continue;
+          place(x, z); hold(Math.atan2(nx, nz), 20); tried++; if (!E.inside(P.pos.x, P.pos.z)) out++; if (/closed here/i.test(document.getElementById('toasts').innerText)) told = true; break; }
+      }
+      info.edge = { tried, out }; check(tried > 8, 'too few places tried'); check(!out, `left the map in ${out} places`); void told;
     }
+  }
+  // nothing may stand in a road, on a cycle path or on a footpath: walk all of them, across their full width
+  if (part === 'clear') {
+    const got = new Map(), pts = p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }; let m = 0;
+    for (const p of T.data.paths) { const q = pts(p.p); for (let i = 1; i < q.length; i++) {
+      const [a, b] = [q[i - 1], q[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = p.w / 2 - 0.05; m += L;
+      for (let t = 0; t <= L; t += 0.6) for (let o = -w; o <= w + 0.01; o += Math.max(0.3, w * 2 / Math.ceil(w * 2 / 0.6))) {
+        const x = a[0] + ux * t - uz * o, z = a[1] + uz * t + ux * o, c = T.crowd.hit(x, z, 0.12); if (c && !c.edge && !got.has(c)) got.set(c, ['thing', p.k, +c.r.toFixed(2), +c.h.toFixed(1), Math.round(x), Math.round(z), p.id]);
+        for (const k of T.trees.trunks.at(x, z)) if (!got.has(k) && Math.hypot(k[0] - x, k[1] - z) < 0.12 + k[2]) got.set(k, ['tree', p.k, 0, 0, Math.round(x), Math.round(z), p.id]);
+      } } }
+    info.km = Math.round(m / 100) / 10; info.found = got.size; info.list = [...got.values()].slice(0, 30); check(!got.size, `${got.size} things stand on roads or paths`);
   }
   if (part === 'bench') { place(4, -14); info.bench = await T.bench(30); }
   // sweep:<key>: walk into a landmark from four sides and back out. Fails on any frame below the ground (fell

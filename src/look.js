@@ -68,7 +68,7 @@ export const U = {
   uCloudTex: { value: null }, uCloudShadow: { value: 0 }, uCloudLit: { value: lin('#ffffff') }, uCloudShade: { value: lin('#b4c2d4') },
   uLampMap: { value: null }, uLampRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamps: { value: 0 }, // street light (lights.js)
   uHall: { value: new THREE.Vector4(0, 0, 1, 0) }, uHallBox: { value: new THREE.Vector4(1e6, 1e6, 0, 0) }, // the corridor of X (landmarks/x.js): origin and axis, and w0, w1, v0, v1
-  uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the playable area (x0, z0, x1, z1): beyond it, mist
+  uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the mapped city (x0, z0, x1, z1): it ends in haze
 };
 
 // Two-tone lighting with a sun shadow map. `n` is the world normal, `wp` the world position.
@@ -168,9 +168,9 @@ vec3 fog(vec3 col, vec3 wp) {
   float fd = 1.0 - exp(-uFog.x * d);
   float hi = abs(v.y) > 0.01 ? (exp(-k * cameraPosition.y) - exp(-k * wp.y)) / (k * v.y) * d : exp(-k * cameraPosition.y) * d;
   float f = min(1.0 - (1.0 - fd) * exp(-uFog.y * max(hi, 0.0)), uFog.w);
-  // the edge of the map: a wall of mist that thickens past the playable area, so the end of the data never shows
+  // far beyond the walkable campus the mapped city ends (outer.js): it melts into the haze over the last few hundred metres
   float o = max(max(uBounds.x - wp.x, wp.x - uBounds.z), max(uBounds.y - wp.z, wp.z - uBounds.w));
-  f = max(f, smoothstep(-30.0, 60.0, o));
+  f = max(f, smoothstep(-430.0, -20.0, o));
   col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), uFogDesat * f);
   return mix(col, horizonColor(v / max(d, 1e-3)), f);
 }`;

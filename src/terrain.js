@@ -61,17 +61,21 @@ export function buildTerrain(field, groundTex) {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uMap: { value: groundTex }, uRect: { value: new THREE.Vector4(x0, z0, W, D) }, uEdge: { value: new THREE.Color(palette.ground) } },
+    uniforms: { ...U, uMap: { value: groundTex }, uRect: { value: new THREE.Vector4(x0, z0, W, D) }, uEdge: { value: new THREE.Color(palette.ground) },
+      uOuter: { value: groundTex }, uOuterRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uOuterOn: { value: 0 } }, // the city beyond (outer.js)
     vertexShader: /* glsl */`
       varying vec3 vWorld, vN;
       void main() { vWorld = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform sampler2D uMap; uniform vec4 uRect; uniform vec3 uEdge;
+      uniform sampler2D uMap, uOuter; uniform vec4 uRect, uOuterRect; uniform vec3 uEdge; uniform float uOuterOn;
       varying vec3 vWorld, vN;
       void main() {
         vec2 uv = (vWorld.xz - uRect.xy) / uRect.zw;
         bool off = any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)));
-        vec4 g = off ? vec4(uEdge, 1.0) : texture2D(uMap, vec2(uv.x, 1.0 - uv.y));
+        vec2 uw = (vWorld.xz - uOuterRect.xy) / uOuterRect.zw;
+        vec4 far = texture2D(uOuter, vec2(uw.x, 1.0 - uw.y)), here = texture2D(uMap, vec2(uv.x, 1.0 - uv.y));
+        bool lost = uOuterOn < 0.5 || any(lessThan(uw, vec2(0.0))) || any(greaterThan(uw, vec2(1.0)));
+        vec4 g = !off ? here : lost ? vec4(uEdge, 1.0) : far;
         if (g.a < 0.5) discard;                           // water: the water surface below shows through
         vec3 albedo = g.rgb;
         // world-space brush at two scales so the ground never looks like a stretched bitmap up close
@@ -92,6 +96,6 @@ export function buildTerrain(field, groundTex) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.layers.set(1); // receives the sun shadow, never casts it
   const group = new THREE.Group();
-  group.add(mesh);
+  group.add(mesh); group.userData.outer = (tex, rect) => { mat.uniforms.uOuter.value = tex; mat.uniforms.uOuterRect.value.set(...rect); mat.uniforms.uOuterOn.value = 1; };
   return group;
 }

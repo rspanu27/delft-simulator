@@ -28,7 +28,7 @@ export const BEACH = [field('b1', 80.2, 44.6, 'w'), field('b2', 80.2, 57.9, 'w')
 export const FOOTBALL = field('f1', 143.6, -12.1, 'v', { hw: 20, hl: 31, goal: 5, gh: 2 }); // seven-a-side size, across half of the big field
 export const BIGFIELD = field('f0', 170.4, -12.1, 'w', { hw: 32, hl: 50, goal: 7.32, gh: 2.44 });
 
-export function buildCourts({ heightAt, crowd, coarse = false }) {
+export function buildCourts({ heightAt, crowd, coarse = false, roads = null }) {
   const group = new THREE.Group(), P = [], K = [], E = [], S = [], wire = new Wire(), lights = [], Y = 0.0125;
   // ---- ground
   const quad = (f, x0, x1, z0, z1, kind, tone = 1) => { // in the field's own metres
@@ -50,9 +50,11 @@ export function buildCourts({ heightAt, crowd, coarse = false }) {
   const pt = (f, x, y, z) => { const [px, pz] = f.world(x, z); return [px, heightAt(px, pz) + y, pz]; };
   const wall = (f, x0, z0, x1, z1, r, h, o = {}) => { const a = f.world(x0, z0), b = f.world(x1, z1); return crowd.solid({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r, h, ...o }); };
   const bench = (f, x, z, len, alongZ = true) => { const s = alongZ ? [0.42, len] : [len, 0.42]; for (const k of [-0.13, 0, 0.13]) box(f, x + (alongZ ? k : 0), 0.45, z + (alongZ ? 0 : k), alongZ ? 0.1 : len, 0.04, alongZ ? len : 0.1, '#a5794f'); for (const e of [-1, 1]) box(f, x + (alongZ ? 0 : e * (len / 2 - 0.2)), 0.21, z + (alongZ ? e * (len / 2 - 0.2) : 0), alongZ ? 0.36 : 0.06, 0.42, alongZ ? 0.06 : 0.36, '#3a3d40'); void s; alongZ ? wall(f, x, z - len / 2 + 0.2, x, z + len / 2 - 0.2, 0.2, 0.5) : wall(f, x - len / 2 + 0.2, z, x + len / 2 - 0.2, z, 0.2, 0.5); };
+  const clear = (f, x, z, m) => !roads?.on(...f.world(x, z), m);
   function mast(f, x, z, h, dx, dz, n = 2, big = false) { // a floodlight mast, its lamps turned toward (dx, dz)
-    pole(f, x, z, big ? 0.13 : 0.075, 0, h, '#8d9296'); wall(f, x, z, x, z, big ? 0.16 : 0.1, h);
     const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    { const o = [0, -0.6, 0.6, -1.2, 1.2, -1.8, -2.4, -3, -3.4, -4, -5].flatMap(o => [[o, 0], [o, 2], [o, -2], [o, 5], [o, -5]]).find(([o, e]) => clear(f, x + ux * o - uz * e, z + uz * o + ux * e, 0.35)) ?? [0, 0]; x += ux * o[0] - uz * o[1]; z += uz * o[0] + ux * o[1]; } // beside the footpath, not on it
+    pole(f, x, z, big ? 0.13 : 0.075, 0, h, '#8d9296'); wall(f, x, z, x, z, big ? 0.16 : 0.1, h);
     for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * (big ? 0.75 : 0.6), [px, py, pz] = pt(f, x - uz * o + ux * 0.18, h, z + ux * o + uz * 0.18), [wx, wz] = f.dir(ux, uz), yaw = Math.atan2(wx, wz);
       M(new THREE.BoxGeometry(big ? 0.62 : 0.46, big ? 0.42 : 0.3, 0.16).rotateX(0.75).rotateY(yaw).translate(px, py, pz), '#3c4043'); M(new THREE.BoxGeometry(big ? 0.54 : 0.4, big ? 0.34 : 0.23, 0.02).translate(0, 0, 0.09).rotateX(0.75).rotateY(yaw).translate(px, py, pz), '#fbf9ef', 1.6); }
     if (n > 1) { const o = (n - 1) / 2 * (big ? 0.75 : 0.6) + 0.1; rod(pt(f, x - uz * -o, h - 0.1, z + ux * -o), pt(f, x - uz * o, h - 0.1, z + ux * o), 0.035, '#8d9296'); }
@@ -106,7 +108,7 @@ export function buildCourts({ heightAt, crowd, coarse = false }) {
     for (const s of [-1, 1]) { const g = s * L; for (const [hw, d] of [[20.16, 16.5], [9.16, 5.5]]) { line(f, -hw, hw, g - s * d - t / 2, g - s * d + t / 2); for (const e of [-1, 1]) line(f, e * hw - t / 2, e * hw + t / 2, Math.min(g, g - s * d), Math.max(g, g - s * d)); } arc(f, 0, g - s * 11, 9.15, -s * Math.PI / 2 - 0.926, -s * Math.PI / 2 + 0.926, t); arc(f, 0, g - s * 11, 0.15, 0, Math.PI * 2, 0.15); for (const e of [-1, 1]) arc(f, e * W, g, 1, e > 0 ? (s > 0 ? Math.PI : Math.PI / 2) : (s > 0 ? -Math.PI / 2 : 0), e > 0 ? (s > 0 ? 1.5 * Math.PI : Math.PI) : (s > 0 ? 0 : Math.PI / 2), t); goal(f, g, 7.32, 2.44, 2, 0.06); }
     const y = FOOTBALL; rectLine(y, y.hw, y.hl, 0.1, 3); line(y, -y.hw, y.hw, -0.05, 0.05, 3); arc(y, 0, 0, 6, 0, Math.PI * 2, 0.1, 3); for (const s of [-1, 1]) { line(y, -8, 8, s * (y.hl - 9) - 0.05, s * (y.hl - 9) + 0.05, 3); for (const e of [-1, 1]) line(y, e * 8 - 0.05, e * 8 + 0.05, Math.min(s * y.hl, s * (y.hl - 9)), Math.max(s * y.hl, s * (y.hl - 9)), 3); goal(y, s * y.hl, y.goal, y.gh, 1.4, 0.05); }
     for (const z of [-34, 0, 34]) for (const s of [-1, 1]) mast(f, s * 37, z, 15, -s, 0.001, 3, true);
-    for (const s of [-1, 1]) for (const z of [-12, 12]) { box(f, s * 36, 1.15, z, 0.06, 2.1, 4, '#cfdde2'); box(f, s * 35.5, 2.2, z, 1.1, 0.06, 4.1, '#2f3a40'); bench(f, s * 35.6, z, 3.4); wall(f, s * 36, z - 2, s * 36, z + 2, 0.06, 2.2); }
+    for (const s of [-1, 1]) for (const z of [-12, 12]) { const o = [0, 0.4, 0.8, 1.2, 1.6, 2].find(o => [-2, 0, 2].every(e => clear(f, s * (36 - o), z + e, 0.2))) ?? 0, X = 36 - o; box(f, s * X, 1.15, z, 0.06, 2.1, 4, '#cfdde2'); box(f, s * (X - 0.5), 2.2, z, 1.1, 0.06, 4.1, '#2f3a40'); bench(f, s * (X - 0.4), z, 3.4); wall(f, s * X, z - 2, s * X, z + 2, 0.06, 2.2); }
   }
   // hockey: 55 x 91.4 m, striking circles, goals 3.66 x 2.14
   for (const [w, v] of [[166.5, 56.1], [145.5, 119.5]]) {

@@ -13,6 +13,7 @@ import { U, LIGHT, FOG, GLASS, palette } from './look.js';
 import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, inside as insideRings } from './geom.js';
 
 const CHUNK = 250;
+let lite = false; // the city beyond the map: plain roofs, no chimneys, dormers or plant rooms
 const SMALL = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'shed', 'garage', 'hut', 'cabin']);
 const HOUSE = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow']);
 const HOMES = new Set([...HOUSE, 'apartments', 'residential', 'dormitory']);
@@ -188,18 +189,18 @@ function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, i
     const eave = house?.row ? base + house.eave : top - rise, seed = house?.row || id;
     if (house?.row) { top = eave + rise; house.top = top; house.h = top - base; }
     for (const r of rings) walls(B, r, foot, eave, base, eave - base, wall, 1, style, P);
-    if (small && hash(id + 'ch') < 0.6 && shape !== 'pyramidal') { // a brick chimney through the ridge
+    if (!lite && small && hash(id + 'ch') < 0.6 && shape !== 'pyramidal') { // a brick chimney through the ridge
       const [cx, cz, ux, uz, L] = box, s = (shape === 'gabled' ? L * 0.36 : Math.max(0, (L - box[5]) * 0.4)) * (hash((house?.row || id) + 'cs') < 0.5 ? -1 : 1);
       block(B, cx + ux * s, cz + uz * s, ux, uz, 0.35, 0.28, top - 0.6, top + 0.9, rgb('#8d5a48', 0.85 + j * 0.2), rgb('#5c5650'));
     }
-    if (house?.row && hash(id + 'd') < 0.4 && box[4] > 4) { // a flat-roofed dormer, on the street or the garden side
+    if (!lite && house?.row && hash(id + 'd') < 0.4 && box[4] > 4) { // a flat-roofed dormer, on the street or the garden side
       const [cx, cz, ux, uz, , W] = box, g = hash(id + 'ds') < 0.5 ? -1 : 1, t = g * W * 0.27, y = top - rise * 0.86, w = 0.9 + hash(id + 'dw') * 0.5;
       const x = cx - uz * t, z = cz + ux * t; block(B, x, z, ux, uz, w, W * 0.12, y, top - rise * 0.22, rgb(palette.trim, 0.96), rgb(palette.roof));
       const p = (s, yy) => [x + ux * s - uz * g * (W * 0.12 + 0.03), yy, z + uz * s + ux * g * (W * 0.12 + 0.03)], y0 = y + rise * 0.3, y1 = top - rise * 0.29, n = [-uz * g, 0, ux * g];
       for (const [a, b] of [[-w + 0.12, -0.05], [0.05, w - 0.12]]) B.quad([p(a, y0)], [p(b, y0)], [p(b, y1)], [p(a, y1)], n, rgb('#39434c'));
     }
     pitchedRoof(B, box, shape, eave, rise, wall, rgb(hash(seed + 'r') < 0.55 ? palette.roofPitched : palette.roofTile, 0.88 + (house?.row ? hash(seed) : j) * 0.2), base, inRow ? 0 : 0.4);
-  } else if (Math.abs(area(outer)) > 80) { // flat roof with a 0.7 m parapet
+  } else if (!lite && Math.abs(area(outer)) > 80) { // flat roof with a 0.7 m parapet
     const par = top + 0.7, trim = rgb(palette.trim), ins = rings.map(r => inset(r, 0.3));
     for (const r of rings) walls(B, r, foot, par, base, par - base, wall, 1, style, P);
     for (const r of ins) walls(B, [...r].reverse(), top, par, base, 0, trim, 2, NO_STYLE);
@@ -215,7 +216,8 @@ function extrude(B, rings, base, foot, top, h, wall, style, roof, small, P, j, i
 }
 const ROOF_OK = new Set(['gabled', 'hipped', 'pyramidal', 'half-hipped', 'mansard', 'gambrel', 'saltbox', 'skillion', 'side_hipped']);
 
-export function buildBuildings(data, heightAt, skip = new Set()) {
+export function buildBuildings(data, heightAt, skip = new Set(), opts = {}) {
+  lite = !!opts.lite; const size = opts.chunk || CHUNK;
   const chunks = new Map(), grid = new Grid(16), records = [];
   let extruded = 0;
   // pass 1: records (footprint, level pad, height); then find the roads and paths that run through them
@@ -272,7 +274,7 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     if (skip.has(b.id)) continue;
     extruded++;
     const [x0, z0, x1, z1] = rec.box;
-    const key = `${Math.floor((x0 + x1) / 2 / CHUNK)},${Math.floor((z0 + z1) / 2 / CHUNK)}`;
+    const key = `${Math.floor((x0 + x1) / 2 / size)},${Math.floor((z0 + z1) / 2 / size)}`;
     if (!chunks.has(key)) chunks.set(key, new Batch());
     const B = chunks.get(key), j = hash(b.id);
     const arch = HOMES.has(b.kind) ? 'home' : SHEDS.has(b.kind) ? 'shed' : 'campus', set = WALLS[arch];
@@ -309,12 +311,13 @@ export function buildBuildings(data, heightAt, skip = new Set()) {
     if (P) passages(B, rec.rings, P, rec.foot, base, wall);
   }
 
-  const material = buildingMaterial(), group = new THREE.Group();
+  const material = sharedMat ||= buildingMaterial(), group = new THREE.Group();
   let triangles = 0;
   for (const B of chunks.values()) { const m = B.mesh(material); triangles += B.P.length / 9; group.add(m); }
   return { group, grid, records, material, stats: { buildings: extruded, chunks: chunks.size, drawCalls: chunks.size, triangles } };
 }
 
+let sharedMat = null;
 // The ONE material for every extruded building. Restyle the facade here (window shapes, bands, glass) or add more
 // window types keyed on an extra attribute; keep it a single shared material.
 function buildingMaterial() {

@@ -72,11 +72,13 @@ function prototypes(D = 1) {
   return [round, tall, wide, conifer];
 }
 
-export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, midLod = 280 } = {}) { // nearLod: finer crowns within this distance (0: never); past midLod: plain lumps
+export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, midLod = 280, step = 6, cell = CELL, clear = () => true } = {}) { // clear(x, z): no road or path there // nearLod: finer crowns within this distance (0: never); past midLod: plain lumps
   const r = rng(42), pts = [];
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const free = (x, z) => !ground.blocked(x, z) && ![[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inBuilding(x + a, z + b));
-  for (let i = 0; i < data.trees.length; i += 2) if (!inBuilding(data.trees[i], data.trees[i + 1]) && !ground.water(data.trees[i], data.trees[i + 1])) pts.push([data.trees[i], data.trees[i + 1], r() < 0.04 ? 1 : 0]);
+  // a tree mapped a little inside a road or a path moves to the verge beside it
+  const spot = (x, z) => { for (const d of [0, 0.6, 1.2, 1.8, 2.6]) for (let k = 0; k < (d ? 8 : 1); k++) { const a = k * Math.PI / 4, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clear(px, pz) && !inBuilding(px, pz) && !ground.water(px, pz)) return [px, pz]; } return null; };
+  for (let i = 0; i < data.trees.length; i += 2) { const p = spot(data.trees[i], data.trees[i + 1]); if (p) pts.push([...p, r() < 0.04 ? 1 : 0]); }
 
   // clustered scatter: jittered grid, kept where a low-frequency noise field is high (groves) and the ground is free
   const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
@@ -86,12 +88,12 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, mi
     for (const [x, z] of ring[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
     for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) {
       const px = x + r() * step, pz = z + r() * step;
-      if (grove(px, pz) + r() * 0.5 < keep || !inside(ring, px, pz) || !free(px, pz)) continue;
+      if (grove(px, pz) + r() * 0.5 < keep || !inside(ring, px, pz) || !free(px, pz) || !clear(px, pz)) continue;
       pts.push([px, pz, r() < conifers ? 1 : 0]);
     }
   };
   for (const a of data.areas) {
-    if (a.k === 'wood') scatter(a.rings.map(toPts), 6, -0.35, 0.35);
+    if (a.k === 'wood') scatter(a.rings.map(toPts), step, -0.35, 0.35);
     else if (a.k === 'park' || (a.k === 'grass' && data.trees.length === 0)) scatter(a.rings.map(toPts), 13, 0.25, 0.1);
   }
 
@@ -99,7 +101,7 @@ export function buildTrees(data, heightAt, buildings, ground, { nearLod = 90, mi
   const protos = prototypes(1), near = prototypes(2), distant = prototypes(0), material = solidMaterial({ tintAttr: true, glow: false, wind: 1, leaf: true }), cells = new Map();
   const trunks = new Grid(8);
   for (const p of pts) {
-    const k = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;
+    const k = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`;
     if (!cells.has(k)) cells.set(k, [[], [], [], []]);
     cells.get(k)[p[2] ? 3 : Math.floor(hashXZ(p[0], p[1]) * 3)].push(p);
   }

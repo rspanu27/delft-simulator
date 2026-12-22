@@ -5,6 +5,11 @@ export const REMOVE_AREAS = new Set([
   'w1101063761', 'w1101063763', // two ponds mapped beside Echo; a student on campus confirms there is no water there
 ]);
 
+// Buildings (OSM ids) that are not there: a little block on the lawn opposite the Faculty of Architecture (a student on
+// campus sent a picture of it).
+// The others are piers, a bike cellar and a car park under bridges and lawns: mapped as buildings, but nothing stands there.
+export const REMOVE_BUILDINGS = new Set(['w1299095819', 'w1336638849', 'w872752478', 'w824149622', 'w1075031764', 'w253610332', 'w1435273477']);
+
 // Which side of a landmark its TU Delft letters stand on (the side whose wall faces most toward this direction).
 export const SIGN_SIDES = { echo: 'east' };
 // Exact spots where the user placed the letters (map metres). Echo: on the lawn near the north corner of the east
@@ -29,7 +34,8 @@ export const X_PAVING = [[[-1.6, 26], [-1.6, 96], [0.6, 96], [0.6, 26]], [[39.9,
 export const X_TREES = [[-11.6, 43.2], [-11.6, 36.2], [-18.8, 40], [-18.4, 31.9]];
 export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
 // buildings whose height the map does not know: the tennis hall beside the clay courts, the small sheds
-export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2 };
+export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2,
+  w68512537: 11.2, w417081438: 8.2, w417081436: 8.2, r3399096: 8.4, w253606732: 7.8, w511756730: 10.2, w444296923: 13, w417081435: 6, w253601604: 8, w1501289994: 4 };
 
 // Paving style of paths and paved areas: the 3mE causeway and forecourt are purple-brown clay brick.
 export const PATH_STYLE = { 868894157: 'brick', 724759524: 'brick', 461183275: 'brick' };

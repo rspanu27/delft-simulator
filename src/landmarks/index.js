@@ -18,6 +18,7 @@ import bkcity from './bkcity.js';
 import pulse from './pulse.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
+import { fellowship, hangar, simona, speedlab, catalysis, physicsSouth, reactor, proton, garage } from './south.js';
 
 export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
@@ -35,6 +36,16 @@ export const LANDMARKS = {
   w385279659: { key: 'pulse', build: pulse },
   w720565367: { key: 'appsci', build: appsci },
   w531561222: { key: 'aerospace', build: aerospace },
+  w68512537: { key: 'fellowship', build: fellowship },
+  r7641905: { key: 'hangar', build: hangar },
+  w158716548: { key: 'simona', build: simona },
+  w417081438: { key: 'speedlab', build: speedlab },
+  w417081436: { key: 'speedlab', build: speedlab, part: true },
+  w580160026: { key: 'catalysis', build: catalysis },
+  r17019962: { key: 'physicssouth', build: physicsSouth },
+  r3399096: { key: 'reactor', build: reactor },
+  w511756730: { key: 'proton', build: proton },
+  w444296923: { key: 'garage', build: garage },
 };
 
 export function buildLandmarks(records, heightAt) {

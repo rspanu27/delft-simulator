@@ -44,7 +44,8 @@ function lampGeo() {
   ]);
 }
 
-export function buildProps({ data, heightAt, buildings, ground, crowd }) {
+export function buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist = () => 99 }) {
+  const road = (x, z, m) => roads?.on(x, z, m) || trackDist(x, z) < 1.9; // nothing stands in a road, a path or the tram tracks
   const r = rng(7), group = new THREE.Group(), mat = solidMaterial();
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   const freeAt = (x, z) => !inBuilding(x, z) && !ground.water(x, z);
@@ -83,9 +84,12 @@ export function buildProps({ data, heightAt, buildings, ground, crowd }) {
 
   // ---- benches and picnic tables: face the nearest path
   const benches = [], picnics = [], seats = [];
-  for (const [k, x, z] of data.props) {
+  for (let [k, x, z] of data.props) {
     if (k === 'rack' || !freeAt(x, z)) continue;
-    const n = nearestPath(x, z);
+    const n = nearestPath(x, z); const size = k === 'bench' ? 1.05 : 1.25;
+    if (road(x, z, size)) { // mapped on the path itself: move it to the verge
+      const l = Math.hypot(x - n.px, z - n.pz) || 1, dx = l > 0.05 ? (x - n.px) / l : Math.cos(n.dir), dz = l > 0.05 ? (z - n.pz) / l : -Math.sin(n.dir), o = n.w / 2 + size + 0.1, to = [1, -1].map(s => [n.px + dx * o * s, n.pz + dz * o * s]).find(([a, b]) => freeAt(a, b) && !road(a, b, size - 0.05)); if (!to) continue; [x, z] = to;
+    }
     let yaw = r() * Math.PI * 2;
     if (n && n.d < 400) { yaw = Math.atan2(-(n.px - x), -(n.pz - z)); } // -z of the model points at the path
     if (k === 'bench') {
@@ -114,7 +118,7 @@ export function buildProps({ data, heightAt, buildings, ground, crowd }) {
     closest(b[0], b[1], a[0], a[1], a[2], a[3])[2], closest(b[2], b[3], a[0], a[1], a[2], a[3])[2]));
   const fits = b => {
     const sb = seg(b);
-    if (!freeAt(sb[0], sb[1]) || !freeAt(sb[2], sb[3])) return false;
+    if (!freeAt(sb[0], sb[1]) || !freeAt(sb[2], sb[3]) || road(sb[0], sb[1], 0.25) || road(b.x, b.z, 0.25) || road(sb[2], sb[3], 0.25)) return false;
     for (let dx = -4; dx <= 4; dx += 4) for (let dz = -4; dz <= 4; dz += 4) for (const o of spacing.at(b.x + dx, b.z + dz)) if (segDist(sb, seg(o)) < 0.45) return false;
     return true;
   };
@@ -126,7 +130,7 @@ export function buildProps({ data, heightAt, buildings, ground, crowd }) {
     const ax = Math.sin(along), az = Math.cos(along);
     for (let i = 0; i < count; i++) {
       const o = (i - (count - 1) / 2) * 0.7, bx = x + ax * o, bz = z + az * o;
-      if (!freeAt(bx, bz) || (n && n.d < 0.6)) continue;
+      const cx = Math.cos(along) * 0.8, cz = -Math.sin(along) * 0.8; if (!freeAt(bx, bz) || road(bx, bz, 0.15) || road(bx + cx, bz + cz, 0) || road(bx - cx, bz - cz, 0)) continue;
       racks.push({ x: bx, z: bz, yaw: along });
       if (r() < 0.82) park({ x: bx, z: bz, yaw: along + Math.PI / 2 + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.12, color: BIKE_COLOURS[Math.floor(r() * BIKE_COLOURS.length)], parked: true });
     }
@@ -181,14 +185,15 @@ export function buildProps({ data, heightAt, buildings, ground, crowd }) {
       const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
       for (let t = carry; t < L; t += 30) {
         const side = p.w / 2 + 0.9, x = a[0] + dx * t + dz * side, z = a[1] + dz * t - dx * side;
-        if (freeAt(x, z)) lamps.push({ x, z, yaw: Math.atan2(dz, -dx) });
+        if (freeAt(x, z) && !road(x, z, 0.35)) lamps.push({ x, z, yaw: Math.atan2(dz, -dx) });
+        else { const qx = a[0] + dx * t - dz * side, qz = a[1] + dz * t + dx * side; if (freeAt(qx, qz) && !road(qx, qz, 0.35)) lamps.push({ x: qx, z: qz, yaw: Math.atan2(-dz, dx) }); } // the other side is clear
       }
       carry = (carry - L % 30 + 30) % 30;
     }
   }
   // thin out lamps that ended up within 12 m of each other (parallel paths)
   const lampGrid = new Grid(12), kept = [];
-  for (const l of lamps) { if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
+  for (const l of lamps) { if (Math.hypot(l.x, l.z) < 8) continue; /* the start: nothing between the camera and you */ if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
   for (const l of kept) crowd?.post(l.x, l.z, 0.09, 5);
   place(lampGeo(), kept, 520);
 

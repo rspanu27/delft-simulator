@@ -3,7 +3,7 @@
 import { palette } from './look.js';
 import { toPts } from './geom.js';
 
-export function createMap({ data, field, mini, big }) {
+export function createMap({ data, field, mini, big, edge = null }) {
   const ppm = matchMedia('(pointer: coarse)').matches ? 0.6 : 1.0; // pixels per metre in the base map
   const W = Math.ceil(field.W * ppm), D = Math.ceil(field.D * ppm);
   const base = document.createElement('canvas'); base.width = W; base.height = D;
@@ -27,6 +27,10 @@ export function createMap({ data, field, mini, big }) {
   for (const t of data.tram || []) { c.beginPath(); line(toPts(t.p)); c.stroke(); }
   c.fillStyle = '#b9b2a6'; c.strokeStyle = '#8f887c'; c.lineWidth = 1;
   for (const b of data.buildings) { c.beginPath(); b.rings.map(toPts).forEach(ring); c.fill('evenodd'); c.stroke(); }
+  if (edge) { // beyond the edge of campus the map is faded
+    c.fillStyle = 'rgba(236,238,228,.55)'; c.beginPath(); c.rect(0, 0, W, D); ring(edge); c.fill('evenodd');
+    c.strokeStyle = 'rgba(12,35,64,.55)'; c.lineWidth = 2.5 * ppm; c.setLineDash([9 * ppm, 6 * ppm]); c.beginPath(); ring(edge); c.stroke(); c.setLineDash([]);
+  }
   void palette;
 
   const mc = mini.getContext('2d'), S = mini.width;
@@ -52,12 +56,12 @@ export function createMap({ data, field, mini, big }) {
     mc.restore();
   }
 
-  function drawMarker(ctx, m, k) {
+  function drawMarker(ctx, m, k, room = 1e9) { // room: canvas pixels left to the right of the marker
     ctx.lineWidth = 2.5 * k;
     if (m.kind === 'landmark') {
       ctx.fillStyle = m.done ? '#00A6D6' : '#ffffff'; ctx.strokeStyle = '#0C2340';
       ctx.beginPath(); ctx.arc(0, 0, 8 * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (m.label) { ctx.font = `600 ${13 * k}px Segoe UI, Roboto, sans-serif`; ctx.fillStyle = '#0C2340'; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4 * k; ctx.strokeText(m.label, 12 * k, 5 * k); ctx.fillText(m.label, 12 * k, 5 * k); }
+      if (m.label) { ctx.font = `600 ${13 * k}px Segoe UI, Roboto, sans-serif`; ctx.fillStyle = '#0C2340'; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4 * k; const w = ctx.measureText(m.label).width, tx = 12 * k + w > room ? -12 * k - w : 12 * k; ctx.strokeText(m.label, tx, 5 * k); ctx.fillText(m.label, tx, 5 * k); }
     } else if (m.kind === 'sign') {
       ctx.fillStyle = '#0C2340'; ctx.fillRect(-7 * k, -5 * k, 14 * k, 10 * k); ctx.fillStyle = '#00A6D6'; ctx.fillRect(-2 * k, -5 * k, 4 * k, 10 * k);
     } else if (m.kind === 'peer') {
@@ -109,16 +113,16 @@ export function createMap({ data, field, mini, big }) {
     const bw = big.width = portrait ? 1000 : 1600, bh = big.height = portrait ? 1500 : 1000;
     // never taller than the panel leaves room for (the legend sits below): keeps clicks mapped 1:1, no letterboxing
     big.style.width = `min(100%, ${Math.floor(Math.max(200, innerHeight * 0.86 - 140) * bw / bh)}px)`;
-    // fit the core campus (not the whole baked area) to the canvas
-    const core = { x0: -430, z0: -520, x1: 420, z1: 560 };
+    // fit the campus to the canvas: from Architecture in the north to the reactor and the labs in the south, along
+    // the line of the Mekelpark (centre in metres, length along that line, width across it)
+    const core = { x: 92, z: 178, along: 2150, across: 960 };
     const rot = portrait ? 0.41 : -Math.PI / 2 + 0.41;   // turn so Mekelpark runs along the long side of the screen
-    const cw = (core.x1 - core.x0) * ppm, ch = (core.z1 - core.z0) * ppm, cr = Math.abs(Math.cos(rot)), sr = Math.abs(Math.sin(rot));
-    const k = Math.min(bw / (cw * cr + ch * sr), bh / (cw * sr + ch * cr)) * 1.08;
+    const k = Math.min(bw / ((portrait ? core.across : core.along) * ppm), bh / ((portrait ? core.along : core.across) * ppm));
     bc.fillStyle = '#a9c08a'; bc.fillRect(0, 0, bw, bh);
     bc.save();
     bc.translate(bw / 2, bh / 2); bc.rotate(rot);
     bc.scale(k, k);
-    bc.translate(-X((core.x0 + core.x1) / 2), -Z((core.z0 + core.z1) / 2));
+    bc.translate(-X(core.x), -Z(core.z));
     view = bc.getTransform();
     bc.drawImage(base, 0, 0);
     // street names, upright, skipping any that would collide with one already drawn
@@ -133,7 +137,7 @@ export function createMap({ data, field, mini, big }) {
       bc.lineWidth = 4; bc.strokeStyle = 'rgba(255,255,255,.9)'; bc.strokeText(l.name, 0, 0); bc.fillStyle = '#44494f'; bc.fillText(l.name, 0, 0);
       bc.restore();
     }
-    for (const m of markers) { bc.save(); bc.translate(X(m.x), Z(m.z)); bc.rotate(-rot); drawMarker(bc, m, 1.6 / k); bc.restore(); }
+    for (const m of markers) { bc.save(); bc.translate(X(m.x), Z(m.z)); bc.rotate(-rot); drawMarker(bc, m, 1.6 / k, (bw - 8 - view.transformPoint(new DOMPoint(X(m.x), Z(m.z))).x) / k); bc.restore(); }
     bc.save(); bc.translate(X(p.x), Z(p.z)); bc.rotate(-p.yawPlayer); bc.scale(2 / k, 2 / k);
     bc.fillStyle = '#fff'; bc.strokeStyle = '#0C2340'; bc.lineWidth = 3;
     bc.beginPath(); bc.moveTo(0, -12); bc.lineTo(8, 9); bc.lineTo(0, 4); bc.lineTo(-8, 9); bc.closePath(); bc.stroke(); bc.fill();

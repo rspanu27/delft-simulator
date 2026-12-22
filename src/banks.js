@@ -95,11 +95,12 @@ export function buildBanks({ data, ground, heightAt, isFree = () => true, reeds 
   function slope(p0, p1, nx, nz, y) {
     const a = [p0[0] + nx * 0.25, y - 0.015, p0[1] + nz * 0.25], b = [p1[0] + nx * 0.25, y - 0.015, p1[1] + nz * 0.25];
     const c = [p1[0] - nx * 0.75, WATER_Y - 0.25, p1[1] - nz * 0.75], d = [p0[0] - nx * 0.75, WATER_Y - 0.25, p0[1] - nz * 0.75];
+    const e = [p1[0] + nx * 0.95, y - 0.02, p1[1] + nz * 0.95], f = [p0[0] + nx * 0.95, y - 0.02, p0[1] + nz * 0.95]; // a lip under the lawn: its painted edge is a little ragged
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...d, ...c, ...a, ...c, ...b], 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...d, ...c, ...a, ...c, ...b, ...f, ...a, ...b, ...f, ...b, ...e], 3));
     g.computeVertexNormals();
     if (g.attributes.normal.getY(0) < 0) { // face up, whichever way the edge ran
-      g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...d, ...a, ...b, ...c], 3));
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...d, ...a, ...b, ...c, ...f, ...b, ...a, ...f, ...e, ...b], 3));
       g.computeVertexNormals();
     }
     const out = std(g, EARTH), col = out.attributes.color, pos = out.attributes.position, top = new THREE.Color(GRASSY), mud = new THREE.Color(EARTH);

@@ -46,6 +46,14 @@ export class Grid {
 }
 const EMPTY = [];
 
+// The mapped roads, cycle paths and footpaths, for "is this spot on one?" (nothing may stand in the middle of them).
+// on(x, z, m): the widest one that covers the spot, m metres wider on each side, or null.
+export function pathIndex(paths) {
+  const g = new Grid(16);
+  for (const p of paths) { const q = toPts(p.p); for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], r = p.w / 2 + 2; g.add({ a, b, path: p }, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r); } }
+  return { on(x, z, m = 0, kinds = null) { let best = null; for (const s of g.at(x, z)) { const p = s.path; if ((kinds && !kinds.includes(p.k)) || (best && best.w >= p.w)) continue; const h = p.w / 2 + m; if (closest(x, z, s.a[0], s.a[1], s.b[0], s.b[1])[2] < h * h) best = p; } return best; } };
+}
+
 // Closest point on segment ab to p, as [x, z, distance squared].
 export function closest(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
