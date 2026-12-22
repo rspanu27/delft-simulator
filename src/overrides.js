@@ -40,3 +40,6 @@ export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 
 // Paving style of paths and paved areas: the 3mE causeway and forecourt are purple-brown clay brick.
 export const PATH_STYLE = { 868894157: 'brick', 724759524: 'brick', 461183275: 'brick' };
 export const AREA_STYLE = { w346083932: 'brick', w200770524: 'brick' };
+
+// the way to the doors of TPM from Jaffalaan is not on the map (seen on photos)
+export const TPM_WALK = [[-228.4, -390.4], [-222.8, -392.7], [-236.1, -423.6], [-241.6, -421.2]];

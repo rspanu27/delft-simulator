@@ -7,6 +7,27 @@ export const PLACES = {
       'The red end walls and the crown are visible from the polder for miles around.',
     ],
   },
+  tpm: {
+    name: 'TPM', full: 'Faculty of Technology, Policy and Management, Jaffalaan 5',
+    lines: [
+      'Where engineers study how technology and society change each other: energy, transport, safety, ethics.',
+      'The upper floors rest on a row of slanted white columns, out over a glass ground floor.',
+    ],
+  },
+  mining: {
+    name: 'Mining building', full: 'Former Mining Engineering building, Mijnbouwstraat 120',
+    lines: [
+      'Built in 1912 for the mining engineers. The stone bay and the curved gable mark the main door.',
+      'Its two courtyards have glass roofs. For years it was home to the Science Centre.',
+    ],
+  },
+  garden: {
+    name: 'Botanical garden', full: 'Hortus Botanicus TU Delft, Poortlandplein 6',
+    lines: [
+      'Founded in 1917 to study plants that industry could use: for fibres, rubber, oil and dyes.',
+      'The greenhouses carry the name of its founder, professor Van Iterson.',
+    ],
+  },
   library: {
     name: 'TU Delft Library', full: 'Library, Prometheusplein 1',
     lines: [

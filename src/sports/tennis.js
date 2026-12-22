@@ -3,6 +3,7 @@
 //
 // Hitting: a press looks at where the ball will be in the next half second and starts the stroke so that racket and ball
 // meet; how close you stood to the right spot (the yellow ring) decides how clean it is. The keys you hold aim it.
+import { _t } from '../lang.js';
 import { Ball, tennisBall, racket, Athlete, over, clamp, rand, marker } from './play.js';
 import { ACTS } from '../rig.js';
 
@@ -28,14 +29,14 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
   function point(w, why) {
     if (S.phase === 'over') return; const l = 1 - w; let head = why;
     S.fault = 0; S.pts[w]++;
-    if (S.pts[w] >= 4 && S.pts[w] - S.pts[l] >= 2) { S.games[w]++; S.pts = [0, 0]; S.server = 1 - S.server; head = `Game ${human(w) ? 'you' : name(w)}!`; audio.call('ding'); if (npc(w)) A[w].play('cheer'); }
+    if (S.pts[w] >= 4 && S.pts[w] - S.pts[l] >= 2) { S.games[w]++; S.pts = [0, 0]; S.server = 1 - S.server; head = _t('Game {name}!', { name: human(w) ? _t('you') : name(w) }); audio.call('ding'); if (npc(w)) A[w].play('cheer'); }
     say(`${head}`); begin('over', 1.9); ball.dead = true; share('point', { p: S.pts, g: S.games, s: S.server });
   }
-  const name = i => (human(i) ? 'You' : S.rival ? S.rival.name : A[i].name);
+  const name = i => (human(i) ? _t('You') : S.rival ? S.rival.name : A[i].name);
   function score() {
     const [a, b] = S.pts, me = Math.max(0, S.me), o = 1 - me; let t; const p = S.pts[me], q = S.pts[o];
-    if (a >= 3 && b >= 3) t = a === b ? 'Deuce' : `Advantage ${name(a > b ? 0 : 1).toLowerCase() === 'you' ? 'you' : name(a > b ? 0 : 1)}`; else t = `${CALL[Math.min(3, p)]} – ${CALL[Math.min(3, q)]}`;
-    return { a: name(me), b: name(o), score: t, sub: `Games ${S.games[me]} – ${S.games[o]}` };
+    if (a >= 3 && b >= 3) t = a === b ? 'Deuce' : _t('Advantage {name}', { name: human(a > b ? 0 : 1) ? _t('you') : name(a > b ? 0 : 1) }); else t = `${CALL[Math.min(3, p)]} – ${CALL[Math.min(3, q)]}`;
+    return { a: name(me), b: name(o), score: t, sub: _t('Games {score}', { score: `${S.games[me]} – ${S.games[o]}` }) };
   }
 
   // the ball leaves the racket of player i
@@ -146,7 +147,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
     join(z) { S.me = z > 0 ? 1 : 0; S.pts = [0, 0]; S.games = [0, 0]; S.server = S.me; S.fault = 0; player.character.hold('R', racket('#e2dd2c')); player.state.carry = true; player.state.stance = 0.75; player.state.pace = 1.35; const p = spot(S.me), [x, w] = f.world(p.x, p.z); player.pos.x = x; player.pos.z = w; ready(); S.t = 0.6; player.look(f.yaw(0, -side(S.me)), -0.2); share('hello', {}); },
     leave() { S.me = -1; S.rival = null; player.character.hold('R', null); ring.off(); S.pts = [0, 0]; S.games = [0, 0]; for (const a of A) a.out = false; A.forEach((a, i) => { const p = spot(i); a.place(f, p.x, p.z); }); ready(); },
     // online: whoever stands on the other half is your opponent
-    peers(list) { if (S.me < 0) return; const r = list.find(p => { const [x, z] = f.local(p.body.x, p.body.z); return Math.abs(x) < 7 && z * -side(S.me) > 0.5 && Math.abs(z) < 17; }) || null; if ((r?.id ?? null) !== (S.rival?.id ?? null)) { S.rival = r; S.pts = [0, 0]; S.games = [0, 0]; S.server = !r ? S.me : 0; say(r ? `${r.name} is playing` : `${A[1 - S.me].name} steps in`); ready(); } },
+    peers(list) { if (S.me < 0) return; const r = list.find(p => { const [x, z] = f.local(p.body.x, p.body.z); return Math.abs(x) < 7 && z * -side(S.me) > 0.5 && Math.abs(z) < 17; }) || null; if ((r?.id ?? null) !== (S.rival?.id ?? null)) { S.rival = r; S.pts = [0, 0]; S.games = [0, 0]; S.server = !r ? S.me : 0; say(_t(r ? '{name} is playing' : '{name} steps in', { name: r ? r.name : A[1 - S.me].name })); ready(); } },
     remote(m) { // a message from the other player
       if (!S.rival || m.c !== f.id) return;
       if (m.k === 'hit' && Array.isArray(m.b)) { const [x, y, z, vx, vy, vz] = m.b.map(Number); if (![x, y, z, vx, vy, vz].every(v => Math.abs(v) < 60)) return; ball.put(x, y, z); if (typeof m.a === 'string') S.rival.act = ACTS[m.a] ? { name: m.a, u: ACTS[m.a].hit, time: ACTS[m.a].time } : null; strike(1 - S.me, { vx, vy, vz }, !!m.v); }

@@ -44,7 +44,7 @@ function lampGeo() {
   ]);
 }
 
-export function buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist = () => 99 }) {
+export function buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist = () => 99, view = null }) { // view(x, z): in the picture of the letters, no lamp there
   const road = (x, z, m) => roads?.on(x, z, m) || trackDist(x, z) < 1.9; // nothing stands in a road, a path or the tram tracks
   const r = rng(7), group = new THREE.Group(), mat = solidMaterial();
   const inBuilding = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
@@ -193,7 +193,7 @@ export function buildProps({ data, heightAt, buildings, ground, crowd, roads, tr
   }
   // thin out lamps that ended up within 12 m of each other (parallel paths)
   const lampGrid = new Grid(12), kept = [];
-  for (const l of lamps) { if (Math.hypot(l.x, l.z) < 8) continue; /* the start: nothing between the camera and you */ if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
+  for (const l of lamps) { if (Math.hypot(l.x, l.z) < 8 || view?.(l.x, l.z)) continue; /* the start: nothing between the camera and you */ if (lampGrid.at(l.x, l.z).some(o => Math.hypot(o.x - l.x, o.z - l.z) < 12)) continue; lampGrid.add(l, l.x, l.z, l.x, l.z); kept.push(l); }
   for (const l of kept) crowd?.post(l.x, l.z, 0.09, 5);
   place(lampGeo(), kept, 520);
 

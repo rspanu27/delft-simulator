@@ -30,6 +30,9 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Landmarks** (`src/landmarks/`): EEMCS, Library, Aula, Echo, X, Industrial Design, Civil Engineering &
   Geosciences, Mechanical Engineering (3mE), BK City (Architecture), Pulse, Applied Sciences, Aerospace, each built from Wikimedia Commons photos and its OSM footprint; plus the two TU Delft letter signs
   (`src/sign.js`).
+- **More of the campus** (`src/landmarks/campus.js`): Technology, Policy & Management, the old Mining building, the
+  botanical garden's greenhouses, Flux, the Van Leeuwenhoek Laboratory, Bouwcampus, SW2, the towers and flats on the
+  Balthasar van der Polweg, and The Ridge.
 - **University south of the Kruithuisweg** (`src/landmarks/south.js`): The Fellowship, the aircraft hall, SIMONA,
   Applied Sciences South, the Reactor Institute and HollandPTC.
 - **The edge of campus** (`src/edgeline.js`, `src/edge.js`): the walkable area ends where the real one does, at the
@@ -60,6 +63,9 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Bridges** (`src/bridges.js`): railings, deck edges and fascias wherever a mapped bridge crosses water.
 - **Corrections** from people on campus live in `src/overrides.js`.
 - **Sky:** sun path for Delft, time of day, weather (clear, cloudy, rain, mist), sun shadows (`src/env.js`).
+- **Guided tour** (`src/guide.js`): 21 small tasks that show everything there is to do; `tools/tour.js` takes it by itself.
+- **English and Dutch** (`src/lang.js`, `src/nl.js`): the English text is the key, Dutch lives in `nl.js`. The browser
+  decides, Settings can change it. `smoke('lang')` lists texts without a Dutch version.
 - **Things to do:** discover landmarks (journal), ten golden ducks, three bike time trials (`src/challenges.js`).
 - **Multiplayer:** `src/net.js` + `server/` (see `server/README.md`). Off until a relay URL is set in
   `index.html` (`window.CAMPUS_CONFIG.multiplayer`).

@@ -3,6 +3,7 @@
 //
 // Every touch sends the ball on a computed arc and then `assign` works out who plays it next, where and when, so the
 // player is there with the right stroke as it arrives. For you that place is the yellow ring.
+import { _t } from '../lang.js';
 import { Ball, volleyball, Athlete, arc, over, clamp, rand, marker, G } from './play.js';
 import { ACTS } from '../rig.js';
 
@@ -102,7 +103,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
       const w = S.swing; if (w) { const d = f.dir(w.slide[0] * dt, w.slide[1] * dt); w.t -= dt; w.wait -= dt; player.pos.x += d[0]; player.pos.z += d[1];
         if (w.wait <= 0 && !w.on) { w.on = true; player.act(w.kind, () => { const q = pos(S.me); if (S.swing === w && S.phase === 'rally' && S.last !== S.me && Math.hypot(ball.x - q.x, ball.z - q.z) < 1.6) { const a = input.aim(f); if (w.now) a.now = true; play(S.me, w.kind, w.n, a, w.miss); } S.swing = null; }, w.from); } }
       const h = home(S.me); if (S.phase === 'serve' && server() === S.me && !S.toss && Math.hypot(p.x - h.x, p.z - h.z) > 0.6) { const [x, z] = f.world(h.x, h.z), k = Math.min(1, dt * 5); player.pos.x += (x - player.pos.x) * k; player.pos.z += (z - player.pos.z) * k; }
-      const me = mine(); hud.score({ a: 'Your team', b: 'Visitors', score: `${S.pts[me]} – ${S.pts[1 - me]}`, sub: `First to ${WIN}` });
+      const me = mine(); hud.score({ a: 'Your team', b: 'Visitors', score: `${S.pts[me]} – ${S.pts[1 - me]}`, sub: _t('First to {n}', { n: WIN }) });
     }
     ball.draw(f, dt);
   }

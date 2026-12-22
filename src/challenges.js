@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, paint, prep } from './look.js';
+import { _t } from './lang.js';
 
 const KEY = 'campusDelft.progress.v1';
 export const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -60,8 +61,8 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
         d.got = true; prog.ducks.push(d.id); save(prog);
         audio?.call('ding'); audio?.call('quack', 0);
         const n = ducks.filter(x => x.got).length;
-        toast(`<b>Golden duck ${n}/${ducks.length}</b><br>${d.hint || 'Found one!'}`);
-        if (n === ducks.length) toast('<b>All golden ducks found.</b> The geese are, grudgingly, impressed.');
+        toast(`<b>${_t('Golden duck {n}/{all}', { n, all: ducks.length })}</b><br>${_t(d.hint || 'Found one!')}`);
+        if (n === ducks.length) toast(_t('<b>All golden ducks found.</b> The geese are, grudgingly, impressed.'));
       }
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -74,14 +75,14 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
       trials.forEach((tr, k) => {
         const [x, z] = tr.points[0];
         if (Math.hypot(player.pos.x - x, player.pos.z - z) < 3.2) {
-          if (player.mode !== 'bike') { if (!state.toldBike) { toast(`<b>${tr.name}</b><br>Grab a bike first, then ride through the ring.`); state.toldBike = true; cooldown = 6; } return; }
+          if (player.mode !== 'bike') { if (!state.toldBike) { toast(`<b>${_t(tr.name)}</b><br>${_t('Grab a bike first, then ride through the ring.')}`); state.toldBike = true; cooldown = 6; } return; }
           run = { trial: tr, k, next: 1, t0: performance.now() / 1000 };
-          placeGate(); audio?.call('bell'); toast(`<b>${tr.name}</b> started. Ride through the yellow gates.`);
+          placeGate(); audio?.call('bell'); toast(_t('<b>{name}</b> started. Ride through the yellow gates.', { name: _t(tr.name) }));
         }
       });
     }
     if (run) {
-      if (player.mode !== 'bike') { toast('Time trial cancelled (you got off your bike).'); run = null; gate.visible = false; cooldown = 3; }
+      if (player.mode !== 'bike') { toast(_t('Time trial cancelled (you got off your bike).')); run = null; gate.visible = false; cooldown = 3; }
       else {
         const el = performance.now() / 1000 - run.t0, [gx, gz] = run.trial.points[run.next];
         const dist = Math.hypot(player.pos.x - gx, player.pos.z - gz);
@@ -93,7 +94,7 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
             const best = prog.best[run.trial.id];
             const rec = !best || el < best;
             if (rec) { prog.best[run.trial.id] = +el.toFixed(2); save(prog); }
-            toast(`<b>${run.trial.name}</b>: ${fmt(el)}${rec ? ' &middot; new best!' : ` &middot; best ${fmt(best)}`}`);
+            toast(`<b>${_t(run.trial.name)}</b>: ${fmt(el)} &middot; ${rec ? _t('new best!') : _t('best {time}', { time: fmt(best) })}`);
             run = null; gate.visible = false; cooldown = 4;
           } else placeGate();
         }

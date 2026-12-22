@@ -19,6 +19,7 @@ import pulse from './pulse.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
 import { fellowship, hangar, simona, speedlab, catalysis, physicsSouth, reactor, proton, garage } from './south.js';
+import { tpm, mining, greenhouses, roundTower, pleated, darkBlock, gridTower, flux, nanolab, bouwcampus, ridge } from './campus.js';
 
 export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
@@ -46,6 +47,18 @@ export const LANDMARKS = {
   r3399096: { key: 'reactor', build: reactor },
   w511756730: { key: 'proton', build: proton },
   w444296923: { key: 'garage', build: garage },
+  w641671605: { key: 'tpm', build: tpm },
+  r3400151: { key: 'mining', build: mining },
+  w44383140: { key: 'garden', build: greenhouses },
+  w44385418: { key: 'balpol1', build: roundTower },
+  w44385420: { key: 'balpol2', build: roundTower },
+  w238333092: { key: 'balpol3', build: pleated },
+  w1239342451: { key: 'balpol4', build: darkBlock },
+  w455235679: { key: 'sw2', build: gridTower },
+  w1147063317: { key: 'flux', build: flux },
+  w124259673: { key: 'nanolab', build: nanolab },
+  w253722355: { key: 'bouwcampus', build: bouwcampus },
+  w44384223: { key: 'ridge', build: ridge },
 };
 
 export function buildLandmarks(records, heightAt) {

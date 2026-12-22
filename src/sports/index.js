@@ -1,6 +1,7 @@
 // sports/index.js: everything that is being played on the grounds of X. Students fill the courts from early morning until
 // late (the lights are on); walk up and join and you take one of their places, leave and they take it back. A game is
 // built when you first come near, runs while you are around and sleeps when you are not.
+import { _t, current } from '../lang.js';
 import * as THREE from 'three';
 import { TENNIS, BEACH, FOOTBALL, BIGFIELD } from './courts.js';
 import { tennisGame } from './tennis.js';
@@ -15,8 +16,8 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   const group = new THREE.Group(); scene.add(group);
   const el = document.getElementById('sport'), big = el.querySelector('.s'), note = document.getElementById('sport-say'); let sayT = 0, shown = '', hint = '';
   const hud = {
-    say(m) { note.textContent = m; note.classList.add('on'); sayT = 1.7; }, pulse(m) { if (m) hud.say(m); },
-    score(s) { const k = [s.a, s.score, s.b, s.sub].join('|'); if (k === shown) return; shown = k; el.querySelector('.a').textContent = s.a; big.textContent = s.score; el.querySelector('.b').textContent = s.b; el.querySelector('.sub').textContent = s.sub; },
+    say(m) { note.textContent = _t(m); note.classList.add('on'); sayT = 1.7; }, pulse(m) { if (m) hud.say(m); },
+    score(s) { const k = [s.a, s.score, s.b, s.sub, current()].join('|'); if (k === shown) return; shown = k; el.querySelector('.a').textContent = _t(s.a); big.textContent = _t(s.score); el.querySelector('.b').textContent = _t(s.b); el.querySelector('.sub').textContent = _t(s.sub); },
   };
   const input = {
     aim(f) { const [x, z] = player.state.wish || [0, 0]; return [x * f.X[0] + z * f.X[1], x * f.Z[0] + z * f.Z[1]]; }, // the way you steer, in the field's frame
@@ -28,7 +29,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
     { f: FOOTBALL, make: footballGame, looks: (mobile ? [KIT.y, KIT.g, KIT.a, KIT.b, KIT.a, KIT.b] : [KIT.y, KIT.g, KIT.a, KIT.b, KIT.a, KIT.b, KIT.a, KIT.b]) },
     ...(mobile ? [] : [{ f: TENNIS[1], make: tennisGame, looks: [KIT.a, KIT.y] }, { f: BEACH[2], make: volleyGame, looks: [KIT.g, KIT.g, KIT.r, KIT.r] }]),
   ].map(p => ({ ...p, game: null, awake: false }));
-  const ball = looseBall({ scene, crowd, audio, f: BIGFIELD, start: [4, 34], player, net, id: 'loose', onGoal: () => { toast('<b>Goal!</b>'); audio.call('ding'); } });
+  const ball = looseBall({ scene, crowd, audio, f: BIGFIELD, start: [4, 34], player, net, id: 'loose', onGoal: () => { toast(_t('<b>Goal!</b>')); audio.call('ding'); } });
   // the host behind the desk in X
   const h = host && { char: createCharacter({ ...randomLook(), top: 3, topStyle: 0, extra: 0 }, { fine: !mobile }), rig: new THREE.Group() }; let hostAt = 0;
   if (h) { h.rig.add(h.char.root); h.rig.position.set(host[0][0], 0.03, host[0][1]); h.rig.rotation.y = host[1] + Math.PI; group.add(h.rig); crowd.body({ x: host[0][0], z: host[0][1], r: 0.28 }); }
@@ -38,9 +39,9 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   function join(p) {
     if (me) leave(); me = p; const [, z] = p.f.local(player.pos.x, player.pos.z), st = player.state; Object.assign(st, { vx: 0, vz: 0, bikeV: 0, zoom: p.game.kind === 'football' ? 8 : 6.5 }); st.onAct = () => p.game.press();
     p.game.join(z || 1); shown = ''; el.classList.remove('hidden'); document.body.classList.add('playing'); hint = '';
-    const how = { tennis: ['Stand on the yellow ring and hit as the ball arrives. The way you steer is where it goes.', 'to hit harder'], volleyball: ['Stand on the yellow ring and hit as the ball comes down. Pass, set, then attack.', 'to send it straight over the net'], football: ['Run into the ball to dribble. Steer to aim, then kick. Without the ball, call for it or tackle.', 'to shoot hard'] }[p.game.kind];
-    el.querySelector('.stop').innerHTML = mobile ? '<b>Use</b> to stop' : '<span class="key">E</span>to stop';
-    if (!told.has(p.game.kind)) { told.add(p.game.kind); toast(mobile ? `${how[0]}<br><b>Hit</b> plays the ball, <b>Run</b> ${how[1]}.` : `${how[0]}<br><span class="key">Space</span> or click plays the ball, <span class="key">Shift</span> ${how[1]}.`); }
+    const how = { tennis: ['Stand on the yellow ring and hit as the ball arrives. The way you steer is where it goes.', '{Shift} hits harder.'], volleyball: ['Stand on the yellow ring and hit as the ball comes down. Pass, set, then attack.', '{Shift} sends it straight over the net.'], football: ['Run into the ball to dribble. Steer to aim, then kick. Without the ball, call for it or tackle.', '{Shift} shoots hard.'] }[p.game.kind];
+    el.querySelector('.stop').innerHTML = _t('{E} to stop');
+    if (!told.has(p.game.kind)) { told.add(p.game.kind); toast(`${_t(how[0])}<br>${_t(mobile ? '{Space} plays the ball.' : '{Space} or click plays the ball.')} ${_t(how[1])}`); }
   }
   function leave() {
     if (!me) return; const p = me; me = null; p.game.leave(); Object.assign(player.state, { onAct: null, face: null, stance: 0, pace: 1, carry: false, act: null }); el.classList.add('hidden'); note.classList.remove('on'); document.body.classList.remove('playing');
@@ -48,7 +49,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   let peersAt = 0;
   function update(dt, focus, hour, playing) {
     const t = performance.now() / 1000, open = hour >= 8 && hour < 23, R = mobile ? 90 : 140; dt = Math.min(dt, 0.05); let built = false;
-    if (me) { const [x, z] = me.f.local(player.pos.x, player.pos.z); if (!me.game.inside(x, z) || player.mode !== 'walk') { const k = me.game.kind; leave(); if (playing) toast(`You left the ${NAME[k]}.`); } }
+    if (me) { const [x, z] = me.f.local(player.pos.x, player.pos.z); if (!me.game.inside(x, z) || player.mode !== 'walk') { const k = me.game.kind; leave(); if (playing) toast(_t(`You left the ${NAME[k]}.`)); } }
     peersAt -= dt; const ps = peersAt <= 0 ? (peersAt = 0.5, [...net.peers.values()].filter(p => p.body?.on)) : null; if (ps && me) me.game.peers?.(ps);
     for (const p of plans) {
       const d = near(p.f, focus.x, focus.z), awake = (d < R + (p.awake ? 15 : 0) && open) || p === me;
@@ -65,11 +66,11 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   }
   // what you can do here (main.js asks): play, stop playing, kick the loose ball
   function interaction() {
-    if (me) return { label: `Stop playing ${NAME[me.game.kind]}`, act: leave };
+    if (me) return { label: _t(`Stop playing ${NAME[me.game.kind]}`), act: leave };
     if (player.mode !== 'walk') return null; const { x, z } = player.pos;
-    if (Math.abs(player.pos.y) < 1 && ball.dist() < 1.7 && ball.ball.mesh.visible) return { label: 'Kick the ball', act: () => ball.kick(player.state.sprint) };
+    if (Math.abs(player.pos.y) < 1 && ball.dist() < 1.7 && ball.ball.mesh.visible) return { label: _t('Kick the ball'), act: () => ball.kick(player.state.sprint) };
     let b = null; for (const p of plans) { const [lx, lz] = p.f.local(x, z), hw = { football: 24, tennis: 8.4 }[p.make === footballGame ? 'football' : p.make === tennisGame ? 'tennis' : ''] || 6.2, hl = p.make === footballGame ? 35 : p.make === tennisGame ? 18.6 : 11.8; if (Math.abs(lx) < hw && Math.abs(lz) < hl && p.game) { const d = Math.hypot(lx, lz); if (!b || d < b.d) b = { d, p }; } }
-    return b && { label: b.p.game.kind === 'football' ? 'Join the football match' : `Play ${NAME[b.p.game.kind]}`, act: () => join(b.p) };
+    return b && { label: _t(b.p.game.kind === 'football' ? 'Join the football match' : `Play ${NAME[b.p.game.kind]}`), act: () => join(b.p) };
   }
   function remote(m) { const d = m.d; if (!d || typeof d !== 'object') return; if (d.k === 'kick' && Array.isArray(d.b)) ball.remote(d.b); else if (me?.game.S.rival?.id === m.id) me.game.remote?.(d); }
   const api = { group, update, interaction, leave, remote, press: () => me?.game.press(), join, plans, ball, onHint: null, get playing() { return me?.game.kind || null; }, get game() { return me?.game || null; } };

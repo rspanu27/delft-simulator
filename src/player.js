@@ -51,10 +51,10 @@ export function createPlayer({ camera, dom, world, look }) {
   }
 
   // ---- the world: ground height under a point, and what blocks it
-  function groundAt(x, z, y) {
+  function groundAt(x, z, y, stay = false) { // stay: do not count what hangs overhead (the Aula) as ground
     let g = world.heightAt(x, z);
     for (const f of world.surfaces) { const h = f(x, z); if (h !== null && h <= y + STEP && h > g) g = h; }
-    for (const b of world.grid.at(x, z)) if ((b.platform || b.top - b.base < 30) && !b.walkable && b.top <= y + STEP && b.top > g && inside(b.rings, x, z)) g = b.top;
+    for (const b of world.grid.at(x, z)) if (stay && (b.minY ?? b.base) > world.heightAt(x, z) + 1.9) continue; else if ((b.platform || b.top - b.base < 30) && !b.walkable && b.top <= y + STEP && b.top > g && inside(b.rings, x, z)) g = b.top;
     return g;
   }
   function blockedSurface(x, z, y) { // a walkable surface too high to step onto
@@ -282,12 +282,12 @@ export function createPlayer({ camera, dom, world, look }) {
     go(x, z) { endRide(); pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.vx = st.vz = 0; st.mode = 'walk'; loosen(); },
     // travel (the map, the journal): get up first if seated or on the letters, keep the bike if riding, and land on
     // the highest walkable surface there (a roof you can walk on, not the ground under it)
-    travel(x, z) {
+    travel(x, z, top = 1e4) { // top: stay under this height
       endRide();
       if (st.mode === 'climb') { st.mode = 'walk'; st.climb = null; }
       if (st.mode === 'sit' || st.mode === 'sitGround' || st.mode === 'lie' || st.mode === 'sign') stand();
       st.photo = null;
-      pos.set(x, groundAt(x, z, 1e4), z); st.vy = 0; st.ground = true; st.bikeV = 0; st.stuck = 0; st.vx = st.vz = 0; loosen();
+      pos.set(x, groundAt(x, z, top, true), z); st.vy = 0; st.ground = true; st.bikeV = 0; st.stuck = 0; st.vx = st.vz = 0; loosen();
     },
     look(yaw, pitch = st.camPitch) { st.camYaw = yaw; st.camPitch = pitch; },
   };

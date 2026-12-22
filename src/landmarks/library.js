@@ -317,6 +317,6 @@ export default function library({ building, solidMat }) {
     },
     solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }, ...edgeSolids,
       ...columns.map(([x, z], i) => ({ id: `library-column-${i}`, rings: [ccw(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * Math.PI / 3) * 0.2, z + Math.sin(k * Math.PI / 3) * 0.2]))], base: y0, top: y0 + 9, h: 9 }))],
-    spots: { cone: [coneX, coneZ, cy], steps: stepInfo, overhang },
+    spots: { low: lowTip, cone: [coneX, coneZ, cy], steps: stepInfo, overhang },
   };
 }

@@ -32,7 +32,7 @@ function sheet(S) {
     }
     if (shape === 'blade') { // willow: strands that hang from the top edge
       for (let s = 0; s < 9; s++) { const x = 24 + s * 26 + r() * 10, x1 = x + (r() - 0.5) * 40, end = 170 + r() * 80; twig([[x, 0], [x, end * 0.5], [x1, end]], 2); for (let t = 0.02; t < 1; t += 0.055) for (const e of [-1, 1]) leaf(x + (x1 - x) * t * t, end * t, Math.PI + e * (0.35 + r() * 0.35), size * (0.75 + r() * 0.4)); } return; }
-    const tips = []; for (let s = 0; s < 7; s++) { const a = -Math.PI / 2 + (s - 3) * 0.44 + (r() - 0.5) * 0.2, L = 150 + r() * 70, p = [128 + Math.cos(a) * L * 0.72, 232 + Math.sin(a) * L]; twig([[128, 254], [128 + Math.cos(a) * L * 0.2, 254 + Math.sin(a) * L * 0.55], p], 4); tips.push(p); }
+    const tips = []; for (let s = 0; s < 7; s++) { const a = -Math.PI / 2 + (s - 3) * 0.44 + (r() - 0.5) * 0.2, L = 150 + r() * 70, p = [128 + Math.cos(a) * L * 0.72, 232 + Math.sin(a) * L]; twig([[128, 254], [128 + Math.cos(a) * L * 0.2, 254 + Math.sin(a) * L * 0.55], p], 2.4); tips.push(p); }
     for (let n = 0; n < count; n++) { const q = tips[n % tips.length], t = 0.3 + 0.75 * Math.sqrt(r()), x = 128 + (q[0] - 128) * t + (r() - 0.5) * 46, y = 250 + (q[1] - 250) * t + (r() - 0.5) * 46; leaf(Math.max(size * 0.7, Math.min(256 - size * 0.7, x)), Math.max(size * 0.8, Math.min(250, y)), Math.atan2(x - 128, 262 - y) + (r() - 0.5) * 1.5, size * (0.75 + r() * 0.5)); }
   });
   const a = A.getImageData(0, 0, S * COLS, S * ROWS).data, b = B.getImageData(0, 0, S * COLS, S * ROWS).data; for (let i = 0; i < a.length; i += 4) a[i + 3] = b[i + 3];

@@ -31,27 +31,30 @@ import { installTouch } from './touch.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
+import { _t, setLang } from './lang.js';
+import { createGuide } from './guide.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, HEIGHTS, BEARDS, EXTRAS, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid, pathIndex } from './geom.js';
 import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT } from './overrides.js';
+import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_TREES, X_WALK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
 const params = new URLSearchParams(location.search);
 const MOBILE = matchMedia('(pointer: coarse)').matches;
-const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = text; };
+const bar = (p, text) => { $('bar').style.transform = `scaleX(${p})`; if (text) $('status').textContent = _t(text); };
 const tick = () => new Promise(r => setTimeout(r, 0));
 const fail = msg => { $('status').textContent = msg; $('load').classList.add('error'); throw new Error(msg); };
 const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return { ...d }; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const SETTINGS_KEY = 'campusDelft.settings.v1', LOOK_KEY = 'campusDelft.look.v1';
-const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, names: true, mp: true, clock: 1, weather: 'auto' });
+const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, names: true, mp: true, clock: 1, weather: 'auto', lang: 'auto' });
+setLang(settings.lang);
 const QUALITY = {
   low: { dpr: 1, px: 1.0e6, shadow: 0, shadowRange: 0, shadowEvery: 3, grass: false, treeFar: 700, label: 'Low' },
   medium: { dpr: Math.min(devicePixelRatio, 1.5), px: 2.3e6, shadow: 2048, shadowRange: 110, shadowEvery: 2, grass: true, treeFar: 1100, label: 'Medium' },
@@ -63,7 +66,7 @@ const quality = () => QUALITY[preset];
 
 async function load(name) {
   const res = await fetch(`data/${encodeURIComponent(name)}.json`, { cache: 'no-cache' }).catch(() => null);
-  if (!res || !res.ok) fail(`Could not load the campus data (data/${name}.json).`);
+  if (!res || !res.ok) fail(_t('Could not load the campus data ({file}).', { file: `data/${name}.json` }));
   const total = +res.headers.get('Content-Length') || 1.1e6, reader = res.body.getReader(), parts = [];
   for (let got = 0; ;) {
     const { done, value } = await reader.read();
@@ -76,7 +79,7 @@ async function load(name) {
 
 async function main() {
   const canvas = $('view');
-  if (!canvas.getContext('webgl2')) fail('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.');
+  if (!canvas.getContext('webgl2')) fail(_t('Campus Delft needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.'));
   bar(0.02, 'Fetching the campus map');
   const cityFile = fetch('data/outer.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
   const streetFile = fetch('data/streets.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // traffic and street furniture
@@ -89,6 +92,7 @@ async function main() {
   // the grounds of X (sports/courts.js draws the courts themselves)
   for (const a of data.areas) if (GROUNDS.has(a.id)) { a.k = 'court'; if (['w149267263', 'w28326876', 'w28326877', 'w149267264'].includes(a.id)) a.tone = '#6fae58'; if (a.id === 'w737860416') a.tone = '#dcc694'; }
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
+  data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
   data.trees.push(...X_TREES.flatMap(q => inX(...q)));
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
@@ -101,7 +105,7 @@ async function main() {
   renderer.setPixelRatio(quality().dpr);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
   camera.layers.enable(1); camera.layers.enable(2);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = 'The graphics context was lost. Tap to reload.'; $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = _t('The graphics context was lost. Tap to reload.'); $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
 
   // ---- world
   bar(0.45, 'Laying out lawns, canals and cycle paths'); await tick();
@@ -154,7 +158,7 @@ async function main() {
   const plan = planEdge({ edge, ground, isFree, roads, trackDist }), fence = buildEdge({ edge, runs: plan.runs, heightAt, crowd, ground }); scene.add(fence.group);
   data.trees.push(...plan.trees); const eaves = landmarks.byKey.library?.res.spots?.overhang; // no tree grows through the Library's roof slab
   const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 24 : 62, midLod: MOBILE ? 60 : 170, coarse: MOBILE, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
-  const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist });
+  const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist, view: (x, z) => signs.some(({ photo: p }) => { const dx = p.cx - p.x, dz = p.cz - p.z, L = Math.hypot(dx, dz), t = ((x - p.x) * dx + (z - p.z) * dz) / L, o = Math.abs(-(x - p.x) * dz + (z - p.z) * dx) / L; return t > -1 && t < L + 2 && o < Math.max(1.5, t * 0.8 + 1); }) });
   scene.add(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
   for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
@@ -197,13 +201,13 @@ async function main() {
   U.uBounds.value.set(...(city ? city.rect : [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D]));
   let edgeToastAt = -1e9;
   const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, edge, crowd,
-    onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.'); } } };
+    onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
   const spawn = () => { const [x, z] = freeNear(0, 0, 20); player.go(x, z); player.look(2.32, 0.05); };
   spawn();
   let hissT = 0;
-  player.onHiss = () => { if (hissT <= 0) { toast('A goose hisses at you. Fair enough.'); hissT = 30; } };
+  player.onHiss = () => { if (hissT <= 0) { toast(_t('A goose hisses at you. Fair enough.')); hissT = 30; } };
 
   // ---- landmarks: discovery, info, map markers
   const places = Object.entries(landmarks.byKey).filter(([key]) => PLACES[key]).map(([key, { rec }]) => {
@@ -277,7 +281,7 @@ async function main() {
     url: mpUrl, scene, camera, labels: $('names'), crowd,
     getSelf: () => ({ name: look.name, look, pos: player.pos, yaw: player.yaw, mode: player.mode, wave: player.state.waveT > 0, bikeColor: player.bikeColor }),
     onEvent: m => { if (m.e === 'sport') sports.remote(m); },
-    onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = `${n} online`; },
+    onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = _t('{n} online', { n }); },
   });
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host });
   if (mpUrl && settings.mp) net.connect();
@@ -304,7 +308,7 @@ async function main() {
     ['Trousers', 'bottom', CLOTHES], ['Trouser style', 'bottomStyle', BOTTOM_STYLES], ['Shoes', 'shoes', CLOTHES], ['Extra', 'extra', EXTRAS]];
   function fillCustom() {
     $('c-name').value = look.name || '';
-    $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${label}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${v}</button>`).join('')}</div>`).join('');
+    $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${_t(label)}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${_t(label)} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${_t(v)}</button>`).join('')}</div>`).join('');
     $('c-rows').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; applyLook(); fillCustom(); }));
   }
   function applyLook() { player.character.setLook(look); keep(LOOK_KEY, look); net.rename(look.name, look); }
@@ -313,8 +317,9 @@ async function main() {
   $('c-random').addEventListener('click', () => { Object.assign(look, randomLook(), { name: look.name }); applyLook(); fillCustom(); });
 
   // settings
-  const opts = (id, list, cur, fn) => { const el = $(id); el.innerHTML = list.map(([v, l]) => `<button class="opt${v === cur ? ' on' : ''}" data-v="${v}">${l}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); fillSettings(); })); };
+  const opts = (id, list, cur, fn) => { const el = $(id); el.innerHTML = list.map(([v, l]) => `<button class="opt${v === cur ? ' on' : ''}" data-v="${v}">${_t(l)}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); fillSettings(); })); };
   function fillSettings() {
+    opts('s-lang', [['auto', 'Automatic'], ['en', 'English'], ['nl', 'Nederlands']], settings.lang, v => { settings.lang = v; save(); applyLang(); });
     $('s-time').value = env.state.hour; $('s-time-v').textContent = clock(env.state.hour);
     opts('s-speed', [['0', 'Stopped'], ['1', 'Normal'], ['6', 'Fast']], String(settings.clock), v => { settings.clock = +v; env.state.speed = +v / 60; save(); });
     opts('s-weather', [['auto', 'Changing'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['mist', 'Mist']], settings.weather, v => { settings.weather = v; env.state.auto = v === 'auto'; if (v !== 'auto') env.state.weather = v; save(); });
@@ -332,39 +337,44 @@ async function main() {
 
   const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   function fillJournal() {
-    $('j-places').innerHTML = places.map(p => `<div class="item${seen.has(p.key) ? ' done' : ''}"><span class="dot"></span><div><b>${seen.has(p.key) ? p.info.name : 'Undiscovered'}</b><small>${seen.has(p.key) ? p.info.full : 'Keep exploring'}</small></div></div>`).join('');
+    $('j-places').innerHTML = places.map(p => `<div class="item${seen.has(p.key) ? ' done' : ''}"><span class="dot"></span><div><b>${_t(seen.has(p.key) ? p.info.name : 'Undiscovered')}</b><small>${_t(seen.has(p.key) ? p.info.full : 'Keep exploring')}</small></div></div>`).join('');
     $('j-places').querySelectorAll('.item.done').forEach((el, i) => {
       const p = places.filter(q => seen.has(q.key))[i]; el.style.cursor = 'pointer'; el.addEventListener('click', () => showInfo(p.key));
-      const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Go there';
-      go.addEventListener('click', e => { e.stopPropagation(); const [x, z] = outside(p); travelTo(x, z, p.info.name); });
+      const go = document.createElement('button'); go.className = 'go'; go.textContent = _t('Go there');
+      go.addEventListener('click', e => { e.stopPropagation(); guide.note('travel'); const [x, z] = outside(p); travelTo(x, z, _t(p.info.name)); });
       el.appendChild(go);
     });
-    $('j-trials').innerHTML = challenges.trials.map(t => `<div class="item${challenges.prog.best[t.id] ? ' done' : ''}"><span class="dot"></span><div><b>${t.name}</b><small>${challenges.prog.best[t.id] ? `Best ${challenges.fmt(challenges.prog.best[t.id])}` : `${t.points.length - 1} gates. Start ring on the map.`}</small></div></div>`).join('');
+    $('j-trials').innerHTML = challenges.trials.map(t => `<div class="item${challenges.prog.best[t.id] ? ' done' : ''}"><span class="dot"></span><div><b>${_t(t.name)}</b><small>${challenges.prog.best[t.id] ? _t('Best {time}', { time: challenges.fmt(challenges.prog.best[t.id]) }) : _t('{n} gates. Start ring on the map.', { n: t.points.length - 1 })}</small></div></div>`).join('');
     const n = challenges.ducks.filter(d => d.got).length;
-    $('j-ducks').textContent = `${n} of ${challenges.ducks.length} found.${n < challenges.ducks.length ? ' They glow a little at night.' : ' Every one of them!'}`;
+    $('j-ducks').textContent = `${_t('{n} of {all} found.', { n, all: challenges.ducks.length })} ${_t(n < challenges.ducks.length ? 'They glow a little at night.' : 'Every one of them!')}`;
   }
   function showInfo(key) {
     const p = PLACES[key]; if (!p) return;
-    $('i-name').textContent = p.name; $('i-full').textContent = p.full; $('i-lines').innerHTML = p.lines.map(l => `<p>${l}</p>`).join('');
+    $('i-name').textContent = _t(p.name); $('i-full').textContent = _t(p.full); $('i-lines').innerHTML = p.lines.map(l => `<p>${_t(l)}</p>`).join('');
     openPanel('panel-info');
   }
   const markers = () => [
-    ...places.filter(p => !p.area).map(p => ({ kind: 'landmark', x: p.cx, z: p.cz, done: seen.has(p.key), label: seen.has(p.key) ? p.info.name : '' })),
+    ...places.filter(p => !p.area).map(p => ({ kind: 'landmark', x: p.cx, z: p.cz, done: seen.has(p.key), label: seen.has(p.key) ? _t(p.info.name) : '' })),
     ...signs.map(s => ({ kind: 'sign', x: s.photo.cx, z: s.photo.cz })),
-    ...challenges.markers(),
+    ...challenges.markers(), ...guide.markers(),
     ...[...net.peers.values()].map(p => ({ kind: 'peer', x: p.rig.position.x, z: p.rig.position.z })),
   ];
   const drawBig = () => map.drawBig({ x: player.pos.x, z: player.pos.z, yawPlayer: player.yaw }, markers());
   // travel: click the big map, or "Go there" in the journal. Lands on a free spot near the target, inside the map;
   // a running time trial is cancelled (no shortcuts).
-  function travelTo(x, z, label) {
+  function travelTo(x, z, label, top) {
     [x, z] = edge.nearest(x, z, 8);
     [x, z] = freeNear(x, z, 40);
-    if (challenges.running) { challenges.cancel(); toast('Time trial cancelled: you travelled.'); }
+    if (challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled: you travelled.')); }
     closePanels();
-    player.travel(x, z);
-    toast(`Travelled to <b>${label || placeName(x, z) || 'campus'}</b>.`);
+    player.travel(x, z, top);
+    toast(_t('Travelled to <b>{name}</b>.', { name: label || placeName(x, z) || 'campus' }));
   }
+  // the guided tour (guide.js): where its tasks happen
+  const guidePlaces = () => {
+    const z = marks.zebras.filter(q => edge.inside(q.x, q.z)).sort((a, b) => Math.hypot(a.x - 100, a.z + 250) - Math.hypot(b.x - 100, b.z + 250))[0], side = z && [1, -1].map(s => [z.x - z.uz * s * (z.w / 2 + 2.2), z.z + z.ux * s * (z.w / 2 + 2.2)]).find(q => isFree(...q) && !crowd.hit(...q, 0.4)), stop = tram.trams.flatMap(t => t.halts).find(h => h.name === 'Mekelpark' && h.plat), xy = q => q && { x: q[0], z: q[1] }, court = sports.plans[0].f, go = trials[0]?.points, L = go && Math.hypot(go[1][0] - go[0][0], go[1][1] - go[0][1]), low = landmarks.byKey.library?.res.spots?.low;
+    return { aula: xy(placeOf('aula') && outside(placeOf('aula'))), letters: xy(sA), roof: xy(low && lib && freeNear(low[0] + (low[0] - lib[0]) / Math.hypot(low[0] - lib[0], low[1] - lib[1]) * 4, low[1] + (low[1] - lib[1]) / Math.hypot(low[0] - lib[0], low[1] - lib[1]) * 4, 12)), trial: go && { x: go[0][0] + (go[1][0] - go[0][0]) / L * 9, z: go[0][1] + (go[1][1] - go[0][1]) / L * 9 }, court: xy(court.world(0, -16.5)), zebra: side && { x: side[0], z: side[1], mid: [z.x, z.z] }, tram: stop && { x: stop.plat.x, z: stop.plat.z } };
+  };
   // where "Go there" lands: the free spot nearest the place's centre that is outside its outer outline (never an
   // enclosed inner courtyard). EEMCS: the start point in front of the tower (the user's chosen spawn).
   const ARRIVE = { eemcs: [0, 0] };
@@ -378,53 +388,54 @@ async function main() {
     }
     return [p.cx, p.cz];
   }
-  if (MOBILE) document.querySelector('#panel-map .legend b').textContent = 'Tap the map to travel there';
+  if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap the map to travel there');
   $('bigmap').addEventListener('click', e => {
     const r = $('bigmap').getBoundingClientRect(), w = map.bigToWorld(e.clientX - r.left, e.clientY - r.top);
-    if (w) travelTo(...w);
+    if (w) { guide.note('travel'); travelTo(...w); }
   });
 
+  const guide = createGuide({ mobile: MOBILE, player, env, settings, sports, challenges, places: guidePlaces(), travel: travelTo, openPanel, isOpen: id => !$(id).classList.contains('hidden'), groundAt: (x, z) => Math.max(heightAt(x, z), ...landmarks.surfaces.map(f => f(x, z) ?? 0)), scene, audio });
   // ---- interactions
   let riding = null, inter = null;
   function findInteraction() {
     const m = player.mode, p = player.pos, game = sports.interaction(); if (sports.playing) return game;
-    if (m === 'bike') return { label: 'Get off the bike', act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true, moved: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
-    if (m === 'ride') { const h = tram.atStop(aboard.T); return h ? { label: `Get off at ${h.name}`, act: getOff } : null; }
-    if (m === 'sign') return { label: 'Climb down', act: () => player.stand() };
-    if (m === 'sit' || m === 'sitGround' || m === 'lie') return { label: 'Stand up', act: () => player.stand() };
+    if (m === 'bike') return { label: _t('Get off the bike'), act: () => { const o = player.dismount(); if (riding) { Object.assign(riding, { x: o.x, z: o.z, yaw: o.yaw, parked: true, moved: true }); props.setBike(riding.i, true); props.bikeGrid.add(riding, o.x, o.z, o.x, o.z); riding = null; } } };
+    if (m === 'ride') { const h = tram.atStop(aboard.T); return h ? { label: _t('Get off at {name}', { name: h.name }), act: getOff } : null; }
+    if (m === 'sign') return { label: _t('Climb down'), act: () => player.stand() };
+    if (m === 'sit' || m === 'sitGround' || m === 'lie') return { label: _t('Stand up'), act: () => player.stand() };
     if (m !== 'walk') return null;
     let best = null;
     const consider = (d, max, it) => { if (d < max && (!best || d < best.d)) best = { d, ...it }; };
-    const dr = p.y < 1.5 && tram.door(p.x, p.z); if (dr) consider(dr.d, 2.5, { label: `Board line 19 to ${dr.T.to}`, act: () => getOn(dr) });
+    const dr = p.y < 1.5 && tram.door(p.x, p.z); if (dr) consider(dr.d, 2.5, { label: _t('Board line 19 to {name}', { name: dr.T.to }), act: () => getOn(dr) });
     for (const s of signs) for (const seat of s.seats) {
       const fx = -Math.sin(seat.yaw), fz = -Math.cos(seat.yaw);
-      consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: `Climb onto the "${seat.letter}"`, act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast(MOBILE ? 'Say cheese! Tap <b>Photo</b> to take it.' : 'Say cheese! <b>F</b> takes the photo.'), 1900); } });
+      consider(Math.hypot(p.x - (seat.x + fx * 0.8), p.z - (seat.z + fz * 0.8)) - 0.6, 1.4, { label: _t('Climb onto the "{letter}"', { letter: seat.letter }), act: () => { player.climbTo(seat, s.photo); setTimeout(() => toast(_t('Say cheese! {F} takes the photo.')), 1900); } });
     }
     for (let dx = -12; dx <= 12; dx += 12) for (let dz = -12; dz <= 12; dz += 12) for (const b of props.bikeGrid.at(p.x + dx, p.z + dz)) {
       if (!b.parked) continue;
-      consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: 'Ride this bike', act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(MOBILE ? 'Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : 'WASD to ride, <b>Shift</b> to pedal hard, <b>B</b> for the bell.'); ui.toldRide = true; } } });
+      consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: _t('Ride this bike'), act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(_t(MOBILE ? 'Use the stick to ride, {Shift} to pedal hard, {E} to get off.' : 'Ride with {WASD}, {Shift} to pedal hard, {B} for the bell, {E} to get off.')); ui.toldRide = true; } } });
     }
-    for (const s of props.seats) if (!s.busy) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table', act: () => player.sitAt(s) });
+    for (const s of props.seats) if (!s.busy) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: _t(s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table'), act: () => player.sitAt(s) });
     if (best) return best; if (game) return game;
-    for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: `About ${pl.info.name}`, act: () => showInfo(pl.key) };
-    return canSharedBike() ? { label: 'Get a bike', act: sharedBike } : null;
+    for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: _t('About {name}', { name: _t(pl.info.name) }), act: () => showInfo(pl.key) };
+    return canSharedBike() ? { label: _t('Get a bike'), act: sharedBike } : null;
   }
   // line 19: on at a stop, a seat by the window, off at another stop
   let aboard = null, saidNext = null, saidHere = null;
   function getOn(d) {
-    if (challenges.running) { challenges.cancel(); toast('Time trial cancelled: no trams in a time trial.'); }
+    if (challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled: no trams in a time trial.')); }
     aboard = tram.board(d); aboard.from = d.T.halt; saidNext = saidHere = d.T.halt; player.ride({ at: aboard.at, leave: () => { tram.leave(d.T); aboard = null; } }); audio.call('checkin');
-    toast(MOBILE ? '<b>On board line 19.</b> Drag to look out of the window. <b>Sit</b> shows the tram from outside.' : '<b>On board line 19.</b> Look around with the mouse. <span class="key">C</span> shows the tram from outside.');
+    toast(_t('<b>On board line 19.</b> Look out of the window. {C} shows the tram from outside.'));
   }
   function getOff() {
     const T = aboard.T, h = T.halt, [x, z] = tram.alight(T, (x, z) => isFree(x, z) && !crowd.hit(x, z, 0.4) && !ground.water(x, z)); player.travel(x, z); audio.call('checkin');
-    toast(`<b>${h.name}.</b> Mind the gap, and look left and right for bikes.`);
+    toast(_t('<b>{name}.</b> Mind the gap, and look left and right for bikes.', { name: h.name }));
   }
-  tram.onSoon = (T, h, s) => toast(`<b>Line 19 to ${T.to}</b> arrives in about ${s} seconds.`);
+  tram.onSoon = (T, h, s) => toast(_t('<b>Line 19 to {name}</b> arrives in about {s} seconds.', { name: T.to, s }));
   function rideAlong() { // the announcements; the last stop on campus is as far as you go
     if (!aboard) return; const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
-    if (h && h !== saidHere) { saidHere = h; audio.call('ding'); toast(h.last ? `<b>${h.name}.</b> The last stop on campus: everybody off here.` : MOBILE ? `<b>${h.name}.</b> Tap <b>Use</b> to get off.` : `<b>${h.name}.</b> <span class="key">E</span> to get off.`); }
-    if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('ding'); toast(`Next stop: <b>${n.name}</b>.`); }
+    if (h && h !== saidHere) { saidHere = h; audio.call('ding'); toast(_t(h.last ? '<b>{name}.</b> The last stop on campus: everybody off here.' : '<b>{name}.</b> {E} to get off.', { name: h.name })); }
+    if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('ding'); toast(_t('Next stop: <b>{name}</b>.', { name: n.name })); }
     if (h?.last && T.dwell < 6) getOff();
   }
   // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
@@ -433,7 +444,7 @@ async function main() {
   function sharedBike() {
     if (!canSharedBike()) return;
     riding = null; player.mount(SHARED[Math.floor(Math.random() * SHARED.length)]);
-    if (!ui.toldShared) { toast(MOBILE ? '<b>Shared bike.</b> Use the stick to ride, <b>Run</b> to pedal hard, <b>Use</b> to get off.' : '<b>Shared bike.</b> Ride with WASD, <b>Shift</b> to pedal hard, <b>B</b> for the bell. <b>E</b> to get off.'); ui.toldShared = true; }
+    if (!ui.toldShared) { toast(`<b>${_t('Shared bike.')}</b> ${_t(MOBILE ? 'Use the stick to ride, {Shift} to pedal hard, {E} to get off.' : 'Ride with {WASD}, {Shift} to pedal hard, {B} for the bell, {E} to get off.')}`); ui.toldShared = true; }
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
   const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'ride') { player.state.rideOut = !player.state.rideOut; return; } if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
@@ -443,6 +454,7 @@ async function main() {
     if (e.target?.tagName === 'INPUT') return;
     if (e.code === 'Escape') { if (anyPanel()) closePanels(); else if (state === 'play') pause(); return; }
     if (state !== 'play') return;
+    if (!anyPanel() && guide.key(e.code)) return;
     if (e.code === 'KeyE') interact();
     else if (e.code === 'KeyC') sit();
     else if (e.code === 'KeyG') wave();
@@ -452,29 +464,34 @@ async function main() {
     else if (e.code === 'KeyM') anyPanel() ? closePanels() : openPanel('panel-map');
     else if (e.code === 'KeyJ') anyPanel() ? closePanels() : openPanel('panel-journal');
     else if (e.code === 'KeyH') anyPanel() ? closePanels() : openPanel('panel-help');
-    else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast('Time trial cancelled.'); }
+    else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled.')); }
   });
   const lock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ } };
   canvas.addEventListener('mousedown', e => { if (state === 'play' && e.button === 0 && !MOBILE && document.pointerLockElement === canvas) sports.press(); });
   canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
   const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else wave(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
-  sports.onHint = h => touch?.setJump(h);
+  sports.onHint = h => touch?.setJump(_t(h), h !== 'Jump');
   $('prompt').addEventListener('click', () => { if (MOBILE) interact(); });     // phones: the prompt itself is a button
   if (MOBILE) document.body.classList.add('touch');
 
   // ---- title, play, pause
   let state = 'title';
   const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
-  $('keys').innerHTML = KEYS;
+  const playLabel = () => { $('m-play').textContent = _t(ui.played ? 'Resume' : 'Explore'); $('m-tour').textContent = _t(guide.begun ? 'Go on with the tour' : 'Guided tour'); };
+  function applyLang() { // every text that is on the screen right now
+    setLang(settings.lang); $('keys').innerHTML = KEYS.replace(/<\/span>([a-z]+)/g, (m, w) => `</span>${_t(w)}`); playLabel(); guide.redraw();
+    if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap the map to travel there');
+    placeAt = streetAt = 0;
+  }
   function play() {
     state = 'play'; closePanels();
     $('title').classList.add('gone'); $('hud').classList.remove('hidden'); $('credit').classList.remove('hidden');
-    $('m-play').textContent = 'Resume';
+    ui.played = true; playLabel();
     if (!MOBILE) lock();
     $('touch').classList.toggle('hidden', !MOBILE);
-    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => toast(`<b>Welcome to campus.</b><br>${MOBILE ? 'Stick to walk, drag to look, <b>Use</b> to interact. The <b>&#9776;</b> menu has your journal and help.' : 'Click to look around. WASD to walk, E to interact, H for help.'}`), 600); }
+    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => { toast(`<b>${_t('Welcome to campus.')}</b><br>${_t(MOBILE ? 'Stick to walk, drag to look, {E} to interact. The {Esc} menu has your journal and help.' : 'Click to look around. {WASD} to walk, {E} to interact, {H} for help.')}`); guide.invite(); }, 600); }
   }
-  function pause() { state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
+  function pause() { playLabel(); state = 'title'; document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
   let created = !firstVisit;
   const customise = () => { fillCustom(); $('c-go').classList.toggle('hidden', state === 'play'); openPanel('panel-custom'); };
   $('m-play').addEventListener('click', () => { if (created) play(); else { created = true; customise(); } });
@@ -482,11 +499,12 @@ async function main() {
   $('c-go').addEventListener('click', () => { created = true; play(); });
   $('m-settings').addEventListener('click', () => openPanel('panel-settings'));
   $('m-help').addEventListener('click', () => openPanel('panel-help'));
+  $('m-tour').addEventListener('click', () => { created = true; play(); guide.start(); });
   $('m-credits').addEventListener('click', () => openPanel('panel-credits'));
   $('m-journal').addEventListener('click', () => openPanel('panel-journal'));
 
   // flyover targets: the landmarks, circled one after another
-  const fly = places.filter(p => !p.area).map(p => { const rec = landmarks.byKey[p.key].rec; return { x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
+  const fly = places.filter(p => !p.area).sort((p, q) => (q.key === 'eemcs') - (p.key === 'eemcs')).map(p => { const rec = landmarks.byKey[p.key].rec; return { x: p.cx, z: p.cz, h: Math.min(90, rec.h), r: Math.max(70, Math.sqrt(Math.abs(area(rec.rings[0]))) * 1.1) }; });
   const eem = fly[0]; if (eem) { eem.h = 90; eem.r = 140; }
   let flyT = 0;
   const flyPos = (f, t) => { const a = t * 0.06 + f.x * 0.01; return [f.x + Math.cos(a) * f.r, Math.max(28, f.h * 0.55 + 18), f.z + Math.sin(a) * f.r]; };
@@ -509,13 +527,14 @@ async function main() {
   addEventListener('resize', resize); resize();
   const lookDir = new THREE.Vector3();
   let waterAt = 0, waterAhead = false, placeAt = 0, discAt = 0, miniAt = 0, streetAt = 0, fpsAcc = 0, fpsN = 0, qVotes = 0, qCool = 0;
+  applyLang();
   const named = data.areas.filter(a => a.name && a.k !== 'campus').map(a => ({ name: a.name, rings: a.rings.map(toPts), size: Math.abs(area(toPts(a.rings[0]))) })).sort((a, b) => a.size - b.size);
   // the place label: as specific as possible. A building you are in or right next to, a tram stop, the smallest
   // named area you are standing in, else the street you are on.
   const streets = new Grid(30);
   for (const pth of data.paths) if (pth.name) { const q = toPts(pth.p); for (let i = 0; i < q.length - 1; i++) { const s0 = [...q[i], ...q[i + 1], pth.name]; streets.add(s0, Math.min(q[i][0], q[i + 1][0]), Math.min(q[i][1], q[i + 1][1]), Math.max(q[i][0], q[i + 1][0]), Math.max(q[i][1], q[i + 1][1])); } }
   function placeName(x, z) {
-    for (const pl of places) if (!pl.area && distTo(pl, x, z) < 6) return pl.info.name;
+    for (const pl of places) if (!pl.area && distTo(pl, x, z) < 6) return _t(pl.info.name);
     let best = null;
     for (let dx = -8; dx <= 8; dx += 8) for (let dz = -8; dz <= 8; dz += 8) for (const b of buildings.grid.at(x + dx, z + dz)) {
       if (!b.name || b.walkable) continue;
@@ -524,7 +543,7 @@ async function main() {
       if (d < 5 && (!best || d < best.d)) best = { d, name: b.name };
     }
     if (best) return best.name;
-    for (const st of data.stops || []) if (Math.hypot(st[1] - x, st[2] - z) < 22) return `Tram stop ${st[0]}`;
+    for (const st of data.stops || []) if (Math.hypot(st[1] - x, st[2] - z) < 22) return _t('Tram stop {name}', { name: st[0] });
     const area = named.find(a => a.size < 90000 && inside(a.rings, x, z));
     if (area) return area.name;
     let road = null;
@@ -535,14 +554,14 @@ async function main() {
     const p = player.pos;
     if (t - placeAt > 250) {
       placeAt = t;
-      $('place').textContent = aboard ? (MOBILE ? 'Line 19' : `Line 19 to ${aboard.T.to}`) : placeName(p.x, p.z);
+      $('place').textContent = aboard ? _t(MOBILE ? 'Line 19' : 'Line 19 to {name}', { name: aboard.T.to }) : placeName(p.x, p.z);
       inter = findInteraction();
       const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
-      $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">Tap</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
-      if (!sports.playing) touch?.setJump('Jump');
-      touch?.setWave(player.mode === 'sign' ? 'Photo' : 'Wave');   // on the letters the Wave button takes the photo
+      $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">${_t('Tap')}</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
+      if (!sports.playing) touch?.setJump(_t('Jump'), false);
+      touch?.setWave(_t(player.mode === 'sign' ? 'Photo' : 'Wave'));   // on the letters the Wave button takes the photo
       $('time').textContent = clock(env.state.hour);
-      $('weather').textContent = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather];
+      $('weather').textContent = _t({ clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather]);
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
       if (player.mode === 'sign' && document.pointerLockElement) document.exitPointerLock?.(); // posing: no need to look around
     }
@@ -550,11 +569,11 @@ async function main() {
       discAt = t;
       for (const pl of places) if (!seen.has(pl.key) && distTo(pl, p.x, p.z) < (pl.area ? 1 : 28)) {
         seen.add(pl.key); challenges.prog.seen = [...seen]; keep('campusDelft.progress.v1', challenges.prog);
-        banner(pl.info.name); audio.call('ding'); toast(MOBILE ? `<b>${pl.info.name}</b> added to your journal. Tap to open it.` : `<b>${pl.info.name}</b> added to your journal. <span class="key">J</span>`, () => openPanel('panel-journal'));
+        banner(_t(pl.info.name)); audio.call('ding'); toast(_t(MOBILE ? '<b>{name}</b> added to your journal. Tap to open it.' : '<b>{name}</b> added to your journal. {J}', { name: _t(pl.info.name) }), () => openPanel('panel-journal'));
       }
     }
     if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }
-    if (t - streetAt > 500) { streetAt = t; const n = aboard && (tram.atStop(aboard.T) || tram.ahead(aboard.T)), sn = aboard ? (n ? `${tram.atStop(aboard.T) ? 'Now at' : 'Next stop'}: ${n.name}` : '') : map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
+    if (t - streetAt > 500) { streetAt = t; const n = aboard && (tram.atStop(aboard.T) || tram.ahead(aboard.T)), sn = aboard ? (n ? _t(tram.atStop(aboard.T) ? 'Now at: {name}' : 'Next stop: {name}', { name: n.name }) : '') : map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
   }
 
   function frame(dt) {
@@ -571,7 +590,8 @@ async function main() {
     animals.update(dt, player);
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
-    if (trial) $('timer').innerHTML = `${trial.time}<small>${trial.name} &middot; gate ${trial.gate} &middot; ${Math.round(trial.dist)} m</small>`;
+    if (trial) $('timer').innerHTML = `${trial.time}<small>${_t(trial.name)} &middot; ${_t('gate {n}', { n: trial.gate })} &middot; ${Math.round(trial.dist)} m</small>`;
+    if (state === 'play') guide.update(dt);
     net.update(dt, settings.names);
     const customising = !$('panel-custom').classList.contains('hidden');
     if (state === 'title' && !customising) flyover(dt);
@@ -619,7 +639,7 @@ async function main() {
     }
     water.userData.reflect(renderer, scene, camera, !!quality().reflect && waterAhead);
     renderer.render(scene, camera);
-    if (photoReq) { photoReq = false; takePhoto(); }
+    if (photoReq) { photoReq = false; takePhoto(); guide.note('photo'); }
     if (state === 'play') hud(t);
   }
   function takePhoto() {
@@ -630,7 +650,7 @@ async function main() {
       document.getElementById('polaroid')?.remove();
       const el = document.createElement('div'); el.id = 'polaroid';
       const name = `campus-delft-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-      el.innerHTML = `<img src="${url}" alt="Your photo"><a href="${url}" download="${name}">Save photo</a> &middot; <a href="#" data-x>Close</a>`;
+      el.innerHTML = `<img src="${url}" alt="${_t('Your photo')}"><a href="${url}" download="${name}">${_t('Save photo')}</a> &middot; <a href="#" data-x>${_t('Close')}</a>`;
       el.querySelector('[data-x]').addEventListener('click', e => { e.preventDefault(); el.remove(); });
       document.body.appendChild(el);
       document.exitPointerLock?.(); // show the cursor so the photo can be saved
@@ -639,7 +659,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
@@ -651,4 +671,4 @@ async function main() {
   if (params.has('play')) play();
 }
 
-main().catch(e => { console.error(e); if (!$('load').classList.contains('error')) fail(`Something went wrong: ${e.message}`); });
+main().catch(e => { console.error(e); if (!$('load').classList.contains('error')) fail(_t('Something went wrong: {what}', { what: e.message })); });

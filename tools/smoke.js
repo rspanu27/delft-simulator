@@ -78,7 +78,7 @@ export async function smoke(part) {
     info.found = got.length; info.list = got.slice(0, 10); check(!got.length, `raised ground away from any building in ${got.length} places`);
   }
   if (part.startsWith('paths:')) {
-    const [k, n] = part.slice(6).split('/').map(Number), got = []; let tried = 0; T.setState('play');
+    const [k, n] = part.slice(6).split('/').map(Number), got = []; let tried = 0; for (const v of T.traffic?.vehicles || []) v.body.on = false; // cars come and go T.setState('play');
     T.data.paths.forEach((p, i) => { if (i % n !== k) return; const q = p.p;
       for (let j = 2; j < q.length; j += 2) { const ax = q[j - 2], az = q[j - 1], L = Math.hypot(q[j] - ax, q[j + 1] - az); if (L < 4) continue; const ux = (q[j] - ax) / L, uz = (q[j + 1] - az) / L;
         for (let t = 1; t < L - 2.5; t += 7) { const x = ax + ux * t, z = az + uz * t, ok = d => T.isFree(x + ux * d, z + uz * d) && T.edge.inside(x + ux * d, z + uz * d); if (![-1, 0, 1, 2, 3].every(ok)) continue;
@@ -86,7 +86,18 @@ export async function smoke(part) {
           P.pos.set(x, Math.max(T.heightAt(x, z), ...T.landmarks.surfaces.map(f => f(x, z) ?? 0)), z); st.mode = 'walk'; st.vx = st.vz = st.vy = 0; st.yaw = st.camYaw = Math.atan2(-ux, -uz);
           dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); for (let u = 0; u < 20; u++) P.update(0.05); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
           tried++; const m = Math.hypot(P.pos.x - x, P.pos.z - z); if (m < 0.8) got.push([Math.round(x), Math.round(z), p.k, p.id, +m.toFixed(1)]); } } });
+    for (const v of T.traffic?.vehicles || []) v.body.on = v.on;
     info.tried = tried; info.found = got.length; info.list = got.slice(0, 25); check(!got.length, `${got.length} of ${tried} spots on paths cannot be walked`);
+  }
+  // every text has a Dutch version: the page, _t('...') in the sources, the places, the choices of your student
+  if (part === 'lang') {
+    const urls = performance.getEntriesByType('resource').map(r => r.name).filter(n => /\/src\/.*\.js/.test(n)), find = k => urls.find(n => n.includes(`/src/${k}.js`));
+    const NL = (await import(find('nl'))).default, L = await import(find('lang')), I = await import(find('info')), C = await import(find('character')), keys = new Set(L.pageTexts().filter(k => /[A-Za-z]{2}/.test(k.replace(/<span class="key">[^<]*<\/span>/g, '')))); // not the bare key caps
+    for (const u of urls.filter(n => !/\/(nl|lang)\.js/.test(n))) { const s = await (await fetch(u)).text(); for (const m of s.matchAll(/_t\(([^\n]*)/g)) for (const q of m[1].split(/\)\)|, \{|\}\)/)[0].matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (/[A-Za-z]{2}/.test(q[1]) && !/^( on|\.sub|[a-z]+(-[a-z]+)*)$/.test(q[1])) keys.add(q[1].replace(/\\'/g, "'")); }
+    for (const st of T.guide.STEPS) { keys.add(st.t); keys.add(st.d); if (st.panel) keys.add(st.panel[1]); }
+    for (const p of Object.values(I.PLACES)) [p.name, p.full, ...p.lines].forEach(k => keys.add(k)); for (const l of [C.HAIR_STYLES, C.TOP_STYLES, C.BOTTOM_STYLES, C.BUILDS, C.HEIGHTS, C.BEARDS, C.EXTRAS]) l.forEach(k => keys.add(k)); for (const d of T.challenges.ducks) keys.add(d.hint); for (const t of T.challenges.trials) keys.add(t.name);
+    const miss = [...keys].filter(k => k && NL[k] === undefined), holes = Object.entries(NL).filter(([a, b]) => [...a.matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join() !== [...b.matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join()).map(e => e[0]);
+    info.keys = keys.size; info.miss = miss.slice(0, 30); info.holes = holes; check(!miss.length, `${miss.length} texts have no Dutch version`); check(!holes.length, `${holes.length} Dutch texts miss a {part}`);
   }
   if (part === 'bench') { place(4, -14); info.bench = await T.bench(30); }
   // sweep:<key>: walk into a landmark from four sides and back out. Fails on any frame below the ground (fell
