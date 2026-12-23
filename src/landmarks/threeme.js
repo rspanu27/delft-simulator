@@ -6,7 +6,7 @@
 // statues standing on the roof edge above it.
 // Footprint: OSM r3400150; the five-storey wings from its building parts (20 m), labs and halls at 11 m.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, frame, offset, placeIn, gridMaterial, passageParts } from './kit.js';
+import { std, walls, cap, band, merge, ccw, frame, offset, placeIn, gridMaterial, passageParts, boxGeo } from './kit.js';
 import { edges, edgeOf, placer, front, room, table, shelf, awning, railing, lit, pendant, box } from './detail.js';
 import { clearGlass, stick } from './kit.js';
 
@@ -71,13 +71,13 @@ export default function threeme({ building, solidMat }) {
     const [cx, cz] = F.world(east(F) * (F.L / 2 + 1.6), 0), R = 2.3, H = h + 3.0;
     // you can see the stairs wind up through the glass, with a light on every landing
     GL.push(std(new THREE.CylinderGeometry(R, R, H, 20, 1, true).translate(cx, y0 + H / 2, cz), '#a9c4c6')); S.push(std(new THREE.CylinderGeometry(0.22, 0.22, H, 10).translate(cx, y0 + H / 2, cz), '#c9cccb'));
-    for (let k = 0, n = Math.floor((H - 1) / 0.2); k < n; k++) { const a = k * 0.42; S.push(std(new THREE.BoxGeometry(1.75, 0.05, 0.5).translate(1.05, 0, 0).rotateY(-a).translate(cx, y0 + 0.3 + k * 0.2, cz), '#8f979b')); if (k % 3 === 0) S.push(std(new THREE.BoxGeometry(0.03, 0.95, 0.03).translate(1.9, 0.48, 0).rotateY(-a).translate(cx, y0 + 0.3 + k * 0.2, cz), '#4b5256')); }
+    for (let k = 0, n = Math.floor((H - 1) / 0.2); k < n; k++) { const a = k * 0.42; S.push(std(boxGeo(1.75, 0.05, 0.5).translate(1.05, 0, 0).rotateY(-a).translate(cx, y0 + 0.3 + k * 0.2, cz), '#8f979b')); if (k % 3 === 0) S.push(std(boxGeo(0.03, 0.95, 0.03).translate(1.9, 0.48, 0).rotateY(-a).translate(cx, y0 + 0.3 + k * 0.2, cz), '#4b5256')); }
     for (let y = 3.3; y < H; y += 3.6) S.push(std(new THREE.CylinderGeometry(0.5, 0.5, 0.07, 12).translate(cx, y0 + y, cz), '#fff0cf', 1));
     // canvas blinds on the sunny side, a railing round the roof and the plant on it
     for (const e of edges(r)) if (e.L > 20 && e.n[1] > 0.5) { const n = Math.floor((e.L - 6.4) / CELL[0]), g0 = (e.L - n * CELL[0]) / 2; for (let c = 0; c < n; c++) for (let q = 0; q < 4; q++) if ((c * 7 + q * 5 + Math.round(cx)) % 9 < 5) awning(S, e, g0 + (c + 0.5) * CELL[0], y0 + GF + q * 3.5 + 2.62, 2.35); }
     for (const e of edges(offset(r, -0.5))) railing(S, e, 0, e.L, 0, y0 + h + 0.6, { h: 0.7, step: 3, bars: 2, hex: '#6a7074' });
     for (const [s, t, w, d, hh] of [[-6, 1.2, 7, 3.4, 2.2], [4, -1.6, 2.6, 2, 1.5], [9.5, 1.8, 1.8, 1.8, 1.1]]) put(new THREE.BoxGeometry(w, hh, d), s, t, h + hh / 2, '#a9acaa');
-    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; S.push(std(new THREE.BoxGeometry(0.08, H, 0.08).translate(cx + Math.cos(a) * (R + 0.03), y0 + H / 2, cz + Math.sin(a) * (R + 0.03)), '#e8e8e4')); }
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; S.push(std(boxGeo(0.08, H, 0.08).translate(cx + Math.cos(a) * (R + 0.03), y0 + H / 2, cz + Math.sin(a) * (R + 0.03)), '#e8e8e4')); }
     for (let y = 3.6; y < H; y += 3.6) S.push(std(new THREE.TorusGeometry(R + 0.02, 0.05, 3, 20).rotateX(Math.PI / 2).translate(cx, y0 + y, cz), '#e8e8e4'));
     S.push(std(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 0.6, 20).translate(cx, y0 + H + 0.3, cz), WHITE));
     S.push(std(new THREE.CylinderGeometry(0.08, 0.12, 5, 6).translate(cx, y0 + H + 3.1, cz), '#d9d9d6'));

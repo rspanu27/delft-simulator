@@ -12,11 +12,15 @@ import { toPts, Grid } from './geom.js';
 // Nieuwe Kerk (109 m, stone and dark stages under a spire) and the Oude Kerk (75 m, leaning, four corner turrets)
 const CHURCH = { w227924236: { h: 14, roof: 27, tower: 'new' }, w239895200: { h: 13, roof: 24, tower: 'old' } };
 
-export function buildOuter({ outer, data, heightAt, renderer, coarse = false }) {
-  const [x0, z0, x1, z1] = outer.rect, field = { x0, z0, W: x1 - x0, D: z1 - z0 }, group = new THREE.Group();
+// its ground: painted first, so the graphics card can take it in while everything else is being built
+export function paintOuter({ outer, data, renderer, coarse = false }) {
+  const [x0, z0, x1, z1] = outer.rect, field = { x0, z0, W: x1 - x0, D: z1 - z0 };
   const all = { areas: [...outer.areas, ...data.areas], paths: [...outer.paths, ...data.paths], waterways: [...data.waterways, ...outer.waterways], tram: data.tram, bridges: data.bridges };
-  const texture = paintGround(all, field, renderer, { max: coarse ? 2048 : 4096, masks: false }).texture;
+  return paintGround(all, field, renderer, { max: coarse ? 2048 : 4096, masks: false }).texture;
+}
 
+export function buildOuter({ outer, texture, heightAt, coarse = false }) {
+  const [x0, z0, x1, z1] = outer.rect, group = new THREE.Group();
   const houses = { ...outer, parts: [], paths: [], buildings: outer.buildings.filter(b => !CHURCH[b.id]) };
   if (coarse) houses.buildings = houses.buildings.filter((b, i) => b.h > 16 || i % 2 === 0 || b.rings[0].length > 16); // phones: thinned out, it is far away
   const b = buildBuildings(houses, heightAt, new Set(), { lite: true, chunk: 700 }); group.add(b.group);
@@ -39,5 +43,5 @@ export function buildOuter({ outer, data, heightAt, renderer, coarse = false }) 
   }
   if (S.length) group.add(new THREE.Mesh(merge(S), solidMaterial()));
   group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) o.geometry.computeBoundingSphere(); o.castShadow = false; });
-  return { group, texture, rect: [x0, z0, field.W, field.D], update: (cam, far) => trees.update(cam, far), stats: { buildings: b.stats, trees: trees.stats } };
+  return { group, texture, rect: [x0, z0, x1 - x0, z1 - z0], update: (cam, far) => trees.update(cam, far), stats: { buildings: b.stats, trees: trees.stats } };
 }

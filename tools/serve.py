@@ -16,6 +16,7 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 5390
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('Document-Policy', 'js-profiling')  # lets tools/load.html see where loading time goes
         super().end_headers()
 
     def do_POST(self):

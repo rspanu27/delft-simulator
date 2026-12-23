@@ -2,10 +2,10 @@
 // terraces, flags, totems, sun blinds. Everything is drawn from an `edge` of a footprint: at(s, t) is s metres along it
 // and t metres out from the wall. Parts go into S (plain), G (clear glass) and M (signs, meshes of their own).
 import * as THREE from 'three';
-import { std, ccw, stick, cap, clearGlass, merge } from './kit.js';
+import { std, ccw, stick, cap, clearGlass, merge, boxGeo } from './kit.js';
 import { label } from '../label.js';
 
-export const box = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(new THREE.BoxGeometry(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
+export const box = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(boxGeo(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
 export const pole = (S, x, y0, y1, z, r, hex, n = 10, glow = 0) => S.push(std(new THREE.CylinderGeometry(r, r, y1 - y0, n).translate(x, (y0 + y1) / 2, z), hex, glow));
 export const edgeOf = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; return { a, b, L, u, n: [u[1], -u[0]], yaw: Math.atan2(-u[1], u[0]), at: (s, t = 0) => [a[0] + u[0] * s + u[1] * t, a[1] + u[1] * s - u[0] * t] }; };
 export const edges = r => r.map((a, i) => edgeOf(a, r[(i + 1) % r.length]));
@@ -20,7 +20,7 @@ export const placer = (S, e, y0) => (s, t, y, w, h, d, hex, glow = 0) => { const
 // a pane of clear glass in the front, with its frame: posts every `step` metres and a rail at each height
 export function front(S, G, e, s0, s1, y0, lo, hi, { t = 0, step = 1.8, frame = '#23282b', rails = [] } = {}) {
   const put = placer(S, e, y0), n = Math.max(1, Math.round((s1 - s0) / step)), [x, z] = e.at((s0 + s1) / 2, t);
-  G.push(std(new THREE.BoxGeometry(s1 - s0, hi - lo, 0.02).rotateY(e.yaw).translate(x, y0 + (lo + hi) / 2, z), '#a9c4c6'));
+  G.push(std(boxGeo(s1 - s0, hi - lo, 0.02).rotateY(e.yaw).translate(x, y0 + (lo + hi) / 2, z), '#a9c4c6'));
   for (let k = 0; k <= n; k++) put(s0 + (s1 - s0) * k / n, t, (lo + hi) / 2, 0.07, hi - lo, 0.13, frame);
   for (const y of [lo + 0.04, ...rails, hi - 0.04]) put((s0 + s1) / 2, t, y, s1 - s0, 0.08, 0.12, frame);
 }
@@ -39,7 +39,7 @@ export function table(S, e, s, t, y0, { chair = '#2f8fd0', top = '#d9d7d1', seat
   for (let q = 0; q < seats; q++) {
     const a = a0 + q * Math.PI * 2 / seats, d = high ? 0.62 : 0.72, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, yaw = Math.PI / 2 - a, sh = high ? 0.76 : 0.45;
     if (high) { pole(S, cx, y0, y0 + sh, cz, 0.025, '#3a3e41', 5); S.push(std(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 10).translate(cx, y0 + sh, cz), chair)); continue; }
-    const p = (lx, ly, lz, w, h, l) => S.push(std(new THREE.BoxGeometry(w, h, l).translate(lx, ly, lz).rotateY(yaw).translate(cx, y0, cz), chair)); // the back stands on the far side of the table
+    const p = (lx, ly, lz, w, h, l) => S.push(std(boxGeo(w, h, l).translate(lx, ly, lz).rotateY(yaw).translate(cx, y0, cz), chair)); // the back stands on the far side of the table
     p(0, sh, 0, 0.42, 0.035, 0.42); p(0, sh + 0.24, 0.2, 0.42, 0.24, 0.03); for (const u of [-0.18, 0.18]) { p(u, sh / 2, -0.18, 0.03, sh, 0.03); p(u, sh / 2 + 0.17, 0.2, 0.03, sh + 0.36, 0.03); }
   }
   if (shade) { pole(S, x, y0, y0 + 2.55, z, 0.03, '#e8e6e0', 6); S.push(std(new THREE.ConeGeometry(1.55, 0.5, 8).translate(x, y0 + 2.5, z), shade), std(new THREE.CylinderGeometry(1.55, 1.55, 0.05, 8).translate(x, y0 + 2.24, z), shade)); }
@@ -52,7 +52,7 @@ export function planter(S, e, s, t, y0, w, { hex = '#26282a', h = 0.7, d = 0.5, 
 }
 export function flag(S, M, x, z, y0, h, hex, text, yaw) { // a tall banner on a white pole
   pole(S, x, y0, y0 + h, z, 0.06, '#e9eaea', 8); const c = Math.cos(yaw), s = Math.sin(yaw), w = 1.05, H = h * 0.52;
-  S.push(std(new THREE.BoxGeometry(w, H, 0.02).translate(w / 2 + 0.07, 0, 0).rotateY(yaw).translate(x, y0 + h - H / 2 - 0.15, z), hex)); pole(S, x, y0 + h, y0 + h + 0.08, z, 0.09, '#c9cccd', 8);
+  S.push(std(boxGeo(w, H, 0.02).translate(w / 2 + 0.07, 0, 0).rotateY(yaw).translate(x, y0 + h - H / 2 - 0.15, z), hex)); pole(S, x, y0 + h, y0 + h + 0.08, z, 0.09, '#c9cccd', 8);
   if (text) for (const k of [1, -1]) { const m = label(text, 0.42, { color: '#ffffff', weight: 700, glow: 0.2 }); m.rotation.order = 'YXZ'; m.rotation.set(0, yaw + (k > 0 ? 0 : Math.PI), -Math.PI / 2 * k); m.position.set(x + c * (w / 2 + 0.07) + s * 0.02 * k, y0 + h - H / 2 - 0.15, z - s * (w / 2 + 0.07) + c * 0.02 * k); m.scale.setScalar(Math.min(1, H * 0.9 / m.geometry.parameters.width)); M.push(m); }
 }
 export function totem(S, M, x, z, y0, yaw, number, lines, hex = '#2b7de0') { // the campus way-finding column: a dark head with the building's number, a blue body

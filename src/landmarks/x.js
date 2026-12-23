@@ -14,7 +14,7 @@
 //           red-brown boards with small square white windows
 // The corridor is a real gap between the two halves of the footprint, so nothing invisible stands in it.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, gridMaterial, tris, NOGRID, withUV } from './kit.js';
+import { std, walls, cap, band, merge, ccw, gridMaterial, tris, NOGRID, withUV, boxGeo } from './kit.js';
 import { U } from '../look.js';
 import { Wire } from '../mesh.js';
 import { label } from '../label.js';
@@ -38,7 +38,7 @@ export default function x({ building, solidMat }) {
   const y0 = building.base, S = [], G = [], BIG = [], I = [], wire = new Wire(), group = new THREE.Group(), solids = [];
   const ring = pts => ccw(pts.map(p => at(...p))), rect = (w0, w1, v0, v1) => ring([[w0, v0], [w1, v0], [w1, v1], [w0, v1]]);
   // an upright box in the plot's frame
-  const box = (L, w0, w1, v0, v1, a, b, hex, glow = 0) => { const [x, z] = at((w0 + w1) / 2, (v0 + v1) / 2); L.push(std(new THREE.BoxGeometry(Math.abs(w1 - w0), b - a, Math.abs(v1 - v0)).rotateY(TURN).translate(x, y0 + (a + b) / 2, z), hex, glow)); };
+  const box = (L, w0, w1, v0, v1, a, b, hex, glow = 0) => { const [x, z] = at((w0 + w1) / 2, (v0 + v1) / 2); L.push(std(boxGeo(Math.abs(w1 - w0), b - a, Math.abs(v1 - v0)).rotateY(TURN).translate(x, y0 + (a + b) / 2, z), hex, glow)); };
   const flat = (L, pts, hex, up, glow = 0) => { // a flat convex face through points [w, v, y], turned toward `up` [dw, dv, dy]
     const p = pts.map(([w, v, y]) => { const [x, z] = at(w, v); return new THREE.Vector3(x, y0 + y, z); }), out = new THREE.Vector3(PLOT.w[0] * up[0] + PLOT.v[0] * up[1], up[2], PLOT.w[1] * up[0] + PLOT.v[1] * up[1]).normalize(), P = [], N = [], UV = [];
     for (let i = 1; i < p.length - 1; i++) for (const q of [p[0], p[i], p[i + 1]]) { P.push(q.x, q.y, q.z); N.push(out.x, out.y, out.z); UV.push(NOGRID, NOGRID); }
@@ -203,7 +203,7 @@ export default function x({ building, solidMat }) {
     const w0 = 20.6, w1 = 24.4, v0 = 50.9, v1 = 53.3, fr = (a, b, c, d, lo, hi) => box(I, a, b, c, d, lo, hi, '#eceae6'); for (const w of [w0, w1]) for (const v of [v0, v1]) fr(w - 0.05, w + 0.05, v - 0.05, v + 0.05, 0.03, 2.7);
     for (const y of [[0.03, 0.14], [2.6, 2.7]]) { fr(w0, w1, v0 - 0.05, v0 + 0.05, ...y); fr(w0, w1, v1 - 0.05, v1 + 0.05, ...y); fr(w0 - 0.05, w0 + 0.05, v0, v1, ...y); fr(w1 - 0.05, w1 + 0.05, v0, v1, ...y); } box(I, w0, w1, v0, v1, 0.05, 0.16, '#e2c48f');
     // the pod: a barrel of plywood ribs with a pointed arch, open toward the entrance
-    const n = 22; for (let i = 0; i < n; i++) { const a = -0.25 + (Math.PI + 0.5) * i / (n - 1), r = 0.98, vv = (v0 + v1) / 2 + Math.cos(a) * r * 0.94, y = 0.2 + Math.max(0, Math.sin(a) + 0.24) * r * 1.62 + 0.16; const [x, z] = at((w0 + w1) / 2 + 0.2, vv); I.push(std(new THREE.BoxGeometry(2.5, 0.05, 0.33).rotateX((a - Math.PI / 2) * 0.92).rotateY(TURN).translate(x, y0 + y, z), i % 2 ? PLY : '#c99d63')); }
+    const n = 22; for (let i = 0; i < n; i++) { const a = -0.25 + (Math.PI + 0.5) * i / (n - 1), r = 0.98, vv = (v0 + v1) / 2 + Math.cos(a) * r * 0.94, y = 0.2 + Math.max(0, Math.sin(a) + 0.24) * r * 1.62 + 0.16; const [x, z] = at((w0 + w1) / 2 + 0.2, vv); I.push(std(boxGeo(2.5, 0.05, 0.33).rotateX((a - Math.PI / 2) * 0.92).rotateY(TURN).translate(x, y0 + y, z), i % 2 ? PLY : '#c99d63')); }
     for (const y of [0.75, 1.2, 1.65]) box(I, w0 + 1.4, w0 + 2.9, v1 - 0.5, v1 - 0.28, y, y + 0.04, PLY);
     const g = new Wire(); void g; solidBox('cabin', w0 - 0.05, w1 + 0.05, v0 - 0.05, v1 + 0.05, 2.7);
     // table tennis
@@ -226,11 +226,11 @@ export default function x({ building, solidMat }) {
     for (let s = 0.4; s < W; s += 0.5) put(s, -D / 2, H - 0.12, 0.12, 0.16, D - 0.2, PLY); for (let k = 0; k < 6; k++) for (const t of [-2.6, -5.2]) put(1.8 + k * 3, t, H - 0.24, 1.7, 0.05, 0.08, '#fffdf4', 1);
     // the bar along the back: ply boards, a lime top, taps, the coffee machine, bottles, stools
     put(W / 2, -7.0, 0.58, 11, 1.04, 0.8, '#8a6b45'); for (let q = -5.4; q < 5.5; q += 0.36) put(W / 2 + q, -6.58, 0.58, 0.3, 1.0, 0.04, Math.round(q / 0.36) % 3 ? PLY : '#c09a64'); put(W / 2, -6.98, 1.14, 11.2, 0.08, 1.0, LIME); shelf(S, e, W / 2 - 5.2, W / 2 + 5.2, -D + 0.45, y0 + 1.25, { levels: 3, h: 1.6, d: 0.3, frame: '#d2ad78', glow: 0.35, colours: ['#3f7d3a', '#b5742c', '#d9e2dc', '#7a2430', '#e3b53a', '#2f6b8f'] });
-    { const [x, z] = e.at(W / 2 - 3.4, -7.1); S.push(std(new THREE.BoxGeometry(0.95, 0.5, 0.5).rotateY(e.yaw).translate(x, y0 + 1.44, z), '#c9cdcf')); for (let k = 0; k < 4; k++) { const [tx, tz] = e.at(W / 2 + 0.6 + k * 0.28, -6.9); S.push(std(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 8).translate(tx, y0 + 1.39, tz), '#d5d8d9'), std(new THREE.CylinderGeometry(0.03, 0.02, 0.16, 8).translate(tx, y0 + 1.66, tz), ['#c63d33', LIME, '#2f6fc0', '#17181a'][k])); } }
+    { const [x, z] = e.at(W / 2 - 3.4, -7.1); S.push(std(boxGeo(0.95, 0.5, 0.5).rotateY(e.yaw).translate(x, y0 + 1.44, z), '#c9cdcf')); for (let k = 0; k < 4; k++) { const [tx, tz] = e.at(W / 2 + 0.6 + k * 0.28, -6.9); S.push(std(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 8).translate(tx, y0 + 1.39, tz), '#d5d8d9'), std(new THREE.CylinderGeometry(0.03, 0.02, 0.16, 8).translate(tx, y0 + 1.66, tz), ['#c63d33', LIME, '#2f6fc0', '#17181a'][k])); } }
     for (let k = 0; k < 9; k++) { const s = W / 2 - 4.8 + k * 1.2, [x, z] = e.at(s, -6.05); pendant(S, e, s, -6.9, y0, H, 2.45, k % 2 ? BLACK : LIME, 0.15); S.push(std(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6).translate(x, y0 + 0.42, z), '#2c2e31'), std(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 14).translate(x, y0 + 0.8, z), k % 2 ? YELLOW : '#2c2e31'), std(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 14).translate(x, y0 + 0.08, z), '#2c2e31')); }
     for (const [s, w, t, c] of [[W / 2 - 3.7, 3.2, ['COFFEE', 'espresso  cappuccino', 'tea  chocolate'], '#f1efe8'], [W / 2, 3.2, ['TODAY', 'soup and bread', 'toasties  salads'], '#e6e234'], [W / 2 + 3.7, 3.2, ['AFTER THE MATCH', 'draught  lemonade', 'bitterballen'], '#f1efe8']]) { put(s, -D + 0.95, 3.05, w, 0.72, 0.05, '#17181a'); t.forEach((l, i) => M.push(lit(l, i ? 0.13 : 0.2, e, s, -D + 0.99, y0 + 3.24 - i * 0.19 - (i ? 0.03 : 0), { color: i ? '#d9d6cc' : c, weight: i ? 500 : 700, glow: 1 }))); }
     for (const [k, [s, t]] of [[2.2, -2.2], [5.4, -2.6], [8.7, -2.1], [12, -2.6], [15.4, -2.2], [3.8, -4.4], [13.6, -4.4]].entries()) table(S, e, s, t, y0 + 0.06, { chair: k % 2 ? YELLOW : '#2c2e31', top: PLY, k, high: k > 4, seats: k > 4 ? 3 : 4 });
-    { const [x, z] = e.at(0.14, -4.6); S.push(std(new THREE.BoxGeometry(0.05, 1.7, 3.6).rotateY(e.yaw).translate(x, y0 + 1.95, z), LIME, 0.06)); }
+    { const [x, z] = e.at(0.14, -4.6); S.push(std(boxGeo(0.05, 1.7, 3.6).rotateY(e.yaw).translate(x, y0 + 1.95, z), LIME, 0.06)); }
     group.add(clearGlass(null, 0, 0, { list: GL }), ...M);
     // on the terrace: strings of lamps between four poles, boxes of grasses along the edge, a board
     const P = [[45.5, 62.5], [45.5, 76.5], [63, 76.5], [63, 62.5]].map(([w, v]) => at(w, v)); for (const [k, [x, z]] of P.entries()) { S.push(std(new THREE.CylinderGeometry(0.05, 0.06, 4, 8).translate(x, y0 + 2, z), BLACK)); solidBox(`pole${k}`, ...(([w, v]) => [w - 0.12, w + 0.12, v - 0.12, v + 0.12])([[45.5, 62.5], [45.5, 76.5], [63, 76.5], [63, 62.5]][k]), 4); }
@@ -240,7 +240,7 @@ export default function x({ building, solidMat }) {
   // ================= the forecourt: racks are mapped; a low kerb round the trees, the terrace of Café X behind
   for (const [w, v] of [[47, 65], [51, 68.5], [47.5, 73], [55.5, 65.5], [59.5, 69.5], [55, 74], [61.5, 74.5]]) { // tables with four chairs
     cyl(S, w, v, 0.03, 0.03, 0.02, 0.72, '#2c2e31', 6); cyl(S, w, v, 0.42, 0.42, 0.72, 0.76, '#c9a26a', 14); cyl(S, w, v, 0.2, 0.2, 0.01, 0.04, '#2c2e31', 10); solidBox(`table${w}`, w - 0.32, w + 0.32, v - 0.32, v + 0.32, 0.76);
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5 + w, cw = w + Math.cos(a) * 0.78, cv = v + Math.sin(a) * 0.78, [x, z] = at(cw, cv), yaw = yawOf(Math.cos(a), Math.sin(a)), c = k % 2 ? '#e2dd2c' : '#2c2e31'; S.push(std(new THREE.BoxGeometry(0.42, 0.04, 0.42).rotateY(yaw).translate(x, y0 + 0.45, z), c), std(new THREE.BoxGeometry(0.42, 0.42, 0.04).translate(0, 0, 0.2).rotateY(yaw).translate(x, y0 + 0.7, z), c)); for (const [a1, b1] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.push(std(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 4).translate(a1 * 0.18, 0.225, b1 * 0.18).rotateY(yaw).translate(x, y0, z), '#2c2e31')); }
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5 + w, cw = w + Math.cos(a) * 0.78, cv = v + Math.sin(a) * 0.78, [x, z] = at(cw, cv), yaw = yawOf(Math.cos(a), Math.sin(a)), c = k % 2 ? '#e2dd2c' : '#2c2e31'; S.push(std(boxGeo(0.42, 0.04, 0.42).rotateY(yaw).translate(x, y0 + 0.45, z), c), std(boxGeo(0.42, 0.42, 0.04).translate(0, 0, 0.2).rotateY(yaw).translate(x, y0 + 0.7, z), c)); for (const [a1, b1] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.push(std(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 4).translate(a1 * 0.18, 0.225, b1 * 0.18).rotateY(yaw).translate(x, y0, z), '#2c2e31')); }
   }
   for (const [w, v] of [[51, 68.5], [59.5, 69.5], [47.5, 73], [55.5, 65.5]]) { cyl(S, w, v, 0.025, 0.025, 0.7, 2.5, '#e6e4de', 6); const [x, z] = at(w, v); S.push(std(new THREE.ConeGeometry(1.7, 0.55, 8).translate(x, y0 + 2.55, z), '#e2dd2c'), std(new THREE.CylinderGeometry(1.7, 1.7, 0.06, 8).translate(x, y0 + 2.26, z), '#cfca2a')); }
   sign('CAFÉ X', 0.7, 40.35, 69, 3.25, 1, 0, { color: '#e6e234', glow: 0.8 });
@@ -266,7 +266,7 @@ export function culture({ building, solidMat }) {
   const y0 = building.base, r = ccw(building.rings[0].map(p => [...p])), H = 12.4, S = [], G = [], group = new THREE.Group();
   G.push(walls(r, y0 + 2.6, y0 + H, '#a2543a', { gridY: y0 + 3.4, cell: [4.6, 3.0], margin: 1.6, blank: 7 }));
   S.push(walls(r, y0, y0 + 2.6, '#4a4744', { grid: false }), cap([r], y0 + H, '#7e7c78'), ...band(r, y0 + H - 0.2, y0 + H + 0.45, 0.08, '#8a4630'), ...band(r, y0 + 2.45, y0 + 2.7, 0.14, '#7a3c29'));
-  for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 2.3; t < L - 1; t += 4.6) { const x = a[0] + (b[0] - a[0]) * t / L, z = a[1] + (b[1] - a[1]) * t / L; S.push(std(new THREE.BoxGeometry(0.5, 2.6, 0.5).translate(x, y0 + 1.3, z), '#a9a59c')); } }
+  for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 2.3; t < L - 1; t += 4.6) { const x = a[0] + (b[0] - a[0]) * t / L, z = a[1] + (b[1] - a[1]) * t / L; S.push(std(boxGeo(0.5, 2.6, 0.5).translate(x, y0 + 1.3, z), '#a9a59c')); } }
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), gridMaterial({ cell: [4.6, 3.0], glass: [0.3, 0.52], frameHex: '#f0eeea', glassHex: '#46535b', lit: 0.4, boards: 0.3 })));
   void withUV; return { object: group };
 }

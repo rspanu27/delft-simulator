@@ -12,7 +12,7 @@
 // Where the cone stands, how wide it is, the ring of glass round it and the glass along the two long sides follow the
 // architects' roof plan. The doors are open: the inside is libraryhall.js.
 import * as THREE from 'three';
-import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick, clearGlass } from './kit.js';
+import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick, clearGlass, boxGeo } from './kit.js';
 import { buildHall, frameOf } from './libraryhall.js';
 import { CONE, F, TILE, HMAX } from './librarysize.js';
 import { inside } from '../geom.js';
@@ -63,7 +63,7 @@ export default function library({ building, solidMat }) {
   // the grass roof: the footprint triangulated, lifted onto the slope (finely enough to follow the slight curve)
   // split every triangle along its longest edge until no edge is longer than 2 m (the outline stays exact), then lift
   // each vertex onto the profile, so the kink between the steep front and the long lawn is followed
-  const flatRoof = cap([ring], 0, GRASS).toNonIndexed(), fp = flatRoof.attributes.position, outT = [];
+  const flatRoof = cap([ring], 0, GRASS), fp = flatRoof.attributes.position, outT = [];
   const split = (A, B, C, depth) => {
     const e = [[A, B, C], [B, C, A], [C, A, B]].map(([u, v, w]) => [Math.hypot(u[0] - v[0], u[2] - v[2]), u, v, w]).sort((a, b) => b[0] - a[0])[0];
     if (e[0] <= 2 || depth > 14) { outT.push(A, B, C); return; }
@@ -239,13 +239,13 @@ export default function library({ building, solidMat }) {
       const slab = (d0, d1, y, hex) => {
         const e = extent((d0 + d1) / 2); if (!e) return;
         const md = (d0 + d1) / 2, mw = (e[0] + e[1]) / 2, x = A[0] - ux * md + vx * mw, z = A[1] - uz * md + vz * mw;
-        S.push(std(new THREE.BoxGeometry(e[1] - e[0], y + 0.1, Math.abs(d1 - d0) + 0.01).translate(0, y / 2 - 0.05, 0).rotateY(yaw).translate(x, y0, z), hex));
+        S.push(std(boxGeo(e[1] - e[0], y + 0.1, Math.abs(d1 - d0) + 0.01).translate(0, y / 2 - 0.05, 0).rotateY(yaw).translate(x, y0, z), hex));
       };
       for (let k = 0; k < NS; k++) {
         const d0 = dFront - k * TREAD, y = (k + 1) * RISE;
         slab(d0, d0 - TREAD, y, k % 2 ? '#7f7a72' : '#8b867d');
         const e = extent(d0 - 0.03);
-        if (e) { const mw = (e[0] + e[1]) / 2, x = A[0] - ux * (d0 - 0.03) + vx * mw, z = A[1] - uz * (d0 - 0.03) + vz * mw; S.push(std(new THREE.BoxGeometry(e[1] - e[0] - 0.8, 0.02, 0.06).rotateY(yaw).translate(x, y0 + y + 0.005, z), '#c9c6bf')); }
+        if (e) { const mw = (e[0] + e[1]) / 2, x = A[0] - ux * (d0 - 0.03) + vx * mw, z = A[1] - uz * (d0 - 0.03) + vz * mw; S.push(std(boxGeo(e[1] - e[0] - 0.8, 0.02, 0.06).rotateY(yaw).translate(x, y0 + y + 0.005, z), '#c9c6bf')); }
       }
       for (let d = dLand; d > -0.5; d -= 0.5) slab(d, d - 0.5, NS * RISE, '#9a9790'); // the landing, right into the corner
       const top = NS * RISE;
@@ -286,7 +286,7 @@ export default function library({ building, solidMat }) {
     const rail = new THREE.CylinderGeometry(0.035, 0.035, A.distanceTo(B), 5);
     rail.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
     S.push(std(rail.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#8e9497'));
-    for (let t = 0; t <= ln; t += 2) { const f = t / ln, y = ha + (hb - ha) * f + (i === east ? 0 : 0.55); S.push(std(new THREE.BoxGeometry(0.04, 1.05, 0.04).translate(p0[0] + (p1[0] - p0[0]) * f + nx * off, y + 0.52, p0[1] + (p1[1] - p0[1]) * f + nz * off), '#8e9497')); }
+    for (let t = 0; t <= ln; t += 2) { const f = t / ln, y = ha + (hb - ha) * f + (i === east ? 0 : 0.55); S.push(std(boxGeo(0.04, 1.05, 0.04).translate(p0[0] + (p1[0] - p0[0]) * f + nx * off, y + 0.52, p0[1] + (p1[1] - p0[1]) * f + nz * off), '#8e9497')); }
   }
 
   // the hall inside, and the cone: a white frustum that hangs in the hall and goes up through the roof, then an open steel spire

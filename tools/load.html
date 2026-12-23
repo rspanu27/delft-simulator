@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Loading profile</title>
+<!-- Where does loading time go? Open /tools/load.html?play on the local server (tools/serve.py) in Chrome or Edge, wait until
+     the game runs, then in the console: await loadProfile(). Everything in milliseconds:
+       stages   when each stage of the title screen began, when the menu was ready, when the first frames were done
+       times    each step that main.js calls, by the clock (add these up first)
+       waits    calls to the graphics card that took over 3 ms: when, how long, which
+       self     time inside each function itself; total: with what it calls; files: self, per file. From samples: they miss long
+                loops and the browser tidying up memory, so these are for looking inside a step, not for adding up -->
+<script>
+(async () => {
+  const html = (await (await fetch('/index.html')).text()).replaceAll('three.module.min.js', 'three.module.js'), // with readable names
+    code = await (await fetch('/src/main.js')).text();
+  // main.js with a stopwatch round everything it calls from other files
+  const main = code.split('\n').map(line => {
+    const m = line.match(/^import \{([^}]*)\} from '\.\/([^']*)';/); if (!m) return line;
+    const names = m[1].split(',').map(n => n.trim()).filter(Boolean); if (names.some(n => n.includes(' '))) return line.replace("'./", "'./src/");
+    return `import { ${names.map(n => `${n} as $${n}`).join(', ')} } from './src/${m[2]}'; ${names.map(n => `const ${n} = __time('${n}', $${n});`).join(' ')}`;
+  }).join('\n');
+  const start = `<base href="/"><script>
+    window.STAGES = []; window.TIMES = new Map(); window.__p = new Profiler({ sampleInterval: 4, maxBufferSize: 60000 });
+    window.__time = (name, f) => (typeof f !== 'function' || !/^(build|create|find|paint|make|pave|street|plan|track|path)/.test(name) ? f : (...a) => { const t = performance.now(), r = f(...a); TIMES.set(name, (TIMES.get(name) || 0) + performance.now() - t); return r; });
+    window.GL = []; const G = WebGL2RenderingContext.prototype; // calls to the graphics card that made us wait
+    for (const k of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, k); if (typeof d.value !== 'function') continue; const f = d.value; G[k] = function (...a) { const t = performance.now(), r = f.apply(this, a), w = performance.now() - t; if (w > 3 && GL.length < 5000) GL.push([Math.round(t), Math.round(w), k]); return r; }; }
+    addEventListener('DOMContentLoaded', () => {
+      let last; const t = document.getElementById('title'), s = document.getElementById('status'), put = v => STAGES.push([Math.round(performance.now()), v]);
+      const look = () => { const v = t.classList.contains('loading') ? s.textContent : 'ready'; if (v === last) return; put(last = v); if (v === 'ready') { let n = 0; const f = () => { put('frame ' + ++n); if (n < 8) requestAnimationFrame(f); }; requestAnimationFrame(f); } };
+      look(); new MutationObserver(look).observe(t, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    window.loadProfile = async (top = 40) => {
+      const t = window.__trace ||= await __p.stop(), self = new Map(), total = new Map(), files = new Map(), add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+      const end = (STAGES.find(s => s[1] === 'frame 8') || [1e9])[0], short = r => (r || '').replace(/^.*\\/(src|build)\\//, '').replace(/\\?.*/, ''), name = f => (f.name || '(top)') + ' ' + short(t.resources[f.resourceId]) + ':' + (f.line || 0);
+      for (let i = 0; i < t.samples.length - 1; i++) {
+        const s = t.samples[i], dt = t.samples[i + 1].timestamp - s.timestamp; if (s.timestamp > end || s.stackId === undefined) continue; const once = new Set();
+        for (let k = s.stackId; k !== undefined; k = t.stacks[k].parentId) { const f = t.frames[t.stacks[k].frameId], n = name(f); if (k === s.stackId) { add(self, n, dt); add(files, short(t.resources[f.resourceId]) || '(browser)', dt); } if (!once.has(n)) { once.add(n); add(total, n, dt); } }
+      }
+      const list = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, v]) => Math.round(v) + ' ' + k);
+      return { stages: STAGES.map(s => s.join(' ')), times: list(TIMES), waits: GL.filter(g => g[0] < end).map(g => g.join(' ')), self: list(self), total: list(total), files: list(files) };
+    };
+  <\/script>`;
+  document.open(); document.write(html.replace('<head>', () => '<head>' + start).replace(/<script type="module" src="src\/main[^>]*><\/script>/, () => `<script type="module">${main}<\/script>`)); document.close();
+})();
+</script>

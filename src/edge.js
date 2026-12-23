@@ -18,7 +18,10 @@ export function createEdge(poly = EDGE) {
     for (let k = 0; k <= n; k++) { const cx = Math.floor((a[0] + (b[0] - a[0]) * k / n - x0) / C), cz = Math.floor((a[1] + (b[1] - a[1]) * k / n - z0) / C);
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= W || z >= D) continue; const c = z * W + x; cell[c] = 2; if (!near.has(c)) near.set(c, new Set()); near.get(c).add(i); } }
   });
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (!cell[z * W + x]) cell[z * W + x] = within([poly], x0 + (x + 0.5) * C, z0 + (z + 0.5) * C) ? 1 : 0;
+  for (let z = 0; z < D; z++) { // row by row: campus lies between the first and second place where the row crosses the line, the third and fourth, and so on
+    const q = z0 + (z + 0.5) * C, cuts = []; poly.forEach(([ax, az], i) => { const [bx, bz] = poly[(i + 1) % poly.length]; if ((az > q) !== (bz > q)) cuts.push((bx - ax) * (q - az) / (bz - az) + ax); }); cuts.sort((a, b) => a - b);
+    for (let x = 0, k = 0; x < W; x++) { while (k < cuts.length && cuts[k] <= x0 + (x + 0.5) * C) k++; if (!cell[z * W + x]) cell[z * W + x] = k & 1; }
+  }
   const at = (x, z) => { const i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i < 0 || j < 0 || i >= W || j >= D ? 0 : cell[j * W + i]; };
   const inside = (x, z) => { const c = at(x, z); return c === 2 ? within([poly], x, z) : c === 1; };
   const line = (x, z, list) => { let best = null; for (const i of list) { const c = closest(x, z, ...poly[i], ...poly[(i + 1) % poly.length]); if (!best || c[2] < best[2]) best = c; } return best; };

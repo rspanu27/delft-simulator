@@ -6,7 +6,7 @@
 // copper-green cupola over the entrance; beside it the tall ribbed brick tower of the old boiler house with its green dome.
 // Footprint: OSM w44383236; the chimney stands on the Ketelhuis (w44383240).
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, gridMaterial, tris, NOGRID } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, gridMaterial, tris, NOGRID, boxGeo } from './kit.js';
 
 const BRICK = '#573229', BRICK_D = '#42291f', STONE = '#c9bb9f', SLATE = '#4e545b', COPPER = '#6fa893', WHITE = '#ece8de';
 const COLOURS = ['#e0402e', '#f2b632', '#2f8fd0', '#3fa35a', '#e5732a', '#8a5bb5', '#e85d9c', '#1fb3a6'];
@@ -30,7 +30,7 @@ export default function bkcity({ building, solidMat }) {
   for (let i = 0; i < strip.length; i++) {
     const a = strip[i], b = strip[(i + 1) % strip.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1.5) continue;
     const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux, n = Math.max(1, Math.round(L / 1.15)), yaw = Math.atan2(nx, nz);
-    for (let j = 0; j <= n; j++) S.push(std(new THREE.BoxGeometry(0.2, EAVE - H, 0.3).rotateY(yaw).translate(a[0] + ux * L * j / n + nx * 0.06, y0 + (H + EAVE) / 2, a[1] + uz * L * j / n + nz * 0.06), COLOURS[(k++ * 5 + i) % COLOURS.length]));
+    for (let j = 0; j <= n; j++) S.push(std(boxGeo(0.2, EAVE - H, 0.3).rotateY(yaw).translate(a[0] + ux * L * j / n + nx * 0.06, y0 + (H + EAVE) / 2, a[1] + uz * L * j / n + nz * 0.06), COLOURS[(k++ * 5 + i) % COLOURS.length]));
   }
   S.push(...band(strip, y0 + H + 0.08, y0 + H + 0.24, 0.16, WHITE), ...band(strip, y0 + EAVE - 0.18, y0 + EAVE + 0.08, 0.6, WHITE), cap([offset(strip, 0.6)], y0 + EAVE - 0.18, WHITE, true));
   // hipped slate roofs, standing seams and all in one pitch so that crossing wings meet in clean valleys

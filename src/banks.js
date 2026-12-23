@@ -8,14 +8,14 @@
 import * as THREE from 'three';
 import { along, stretch } from './cover.js';
 import { solidMaterial } from './look.js';
-import { std, merge } from './landmarks/kit.js';
+import { Floats } from './geom.js';
 import { WATER_Y } from './water.js';
 
 const STEP = 3;                 // edge pieces at most this long (metres)
-const [wall, coping, earth, grassy] = ['#a7a59e', '#cfccc4', '#4d4a38', '#5c7a37'].map(c => new THREE.Color(c));
+const [wall, coping, earth, grassy] = ['#a7a59e', '#cfccc4', '#4d4a38', '#5c7a37'].map(c => new THREE.Color(c)), STEMS = ['#a39f68', '#56722f', '#6e8a3e'].map(c => new THREE.Color(c));
 
 export function buildBanks({ cover, ground, heightAt, built = () => false, reeds = 1 }) {
-  const W = ground.water, faces = { P: [], N: [], C: [] }, count = { hard: 0, soft: 0 }, reed = new Map(); let clumps = 0;
+  const W = ground.water, bag = () => ({ P: new Floats(), N: new Floats(), C: new Floats() }), faces = bag(), count = { hard: 0, soft: 0 }, reed = new Map(); let clumps = 0;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -41,18 +41,16 @@ export function buildBanks({ cover, ground, heightAt, built = () => false, reeds
         if (patch > 0.35) for (let t = 0; t < L; t += 1.3 / reeds) {
           if (rnd() < 0.35) continue;
           const o = 0.35 + rnd() * 0.6, x = p.x + (q.x - p.x) * t / L - p.nx * o, z = p.z + (q.z - p.z) * t / L - p.nz * o;
-          if (W(x, z)) { const cell = `${Math.floor(x / 150)},${Math.floor(z / 150)}`; if (!reed.has(cell)) reed.set(cell, []); reed.get(cell).push(clump(x, z, 1.4 + rnd() * 0.8)); clumps++; }
+          if (W(x, z)) { const cell = `${Math.floor(x / 150)},${Math.floor(z / 150)}`; if (!reed.has(cell)) reed.set(cell, bag()); clump(reed.get(cell), x, z, 1.4 + rnd() * 0.8); clumps++; }
         }
       } }
   }
 
   // the walls and slopes are one mesh; the reeds (most of the triangles) one per 150 m cell, drawn when near
   const group = new THREE.Group(), mat = solidMaterial({ glow: false }), reedMat = solidMaterial({ glow: false, side: THREE.DoubleSide });
-  if (faces.P.length) {
-    const g = new THREE.BufferGeometry(), n = faces.P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(faces.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(faces.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(faces.C, 3)); g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n), 1));
-    group.add(new THREE.Mesh(g, mat));
-  }
-  const beds = [...reed.values()].map(c => new THREE.Mesh(merge(c), reedMat));
+  const solid = b => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.P.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.N.done(), 3)); g.setAttribute('color', new THREE.BufferAttribute(b.C.done(), 3)); return g; };
+  if (faces.P.length) group.add(new THREE.Mesh(solid(faces), mat));
+  const beds = [...reed.values()].map(b => new THREE.Mesh(solid(b), reedMat));
   for (const m of beds) { m.geometry.computeBoundingSphere(); group.add(m); }
   group.userData.update = cam => { for (const m of beds) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam) - s.radius < 260; } };
   group.traverse(o => { if (o.isMesh) o.layers.set(1); });   // receive the sun shadow, never cast it
@@ -62,7 +60,7 @@ export function buildBanks({ cover, ground, heightAt, built = () => false, reeds
   // two triangles, turned so that they face along n; the colour of each corner
   function quad(a, b, c, d, n, cols) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], q = [a, b, c, d];
-    for (const i of (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { faces.P.push(...q[i]); faces.N.push(...n); const k = cols[i]; faces.C.push(k.r, k.g, k.b); }
+    for (const i of (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { const p = q[i], k = cols[i]; faces.P.add3(p[0], p[1], p[2]); faces.N.add3(n[0], n[1], n[2]); faces.C.add3(k.r, k.g, k.b); }
   }
   // a quay: a vertical wall face over the water from the ground down past the water line, and a light coping on top
   // (two flat faces: the water side of the wall and the top of the coping; nothing else is ever seen)
@@ -78,16 +76,15 @@ export function buildBanks({ cover, ground, heightAt, built = () => false, reeds
     quad(at(p, 0.95, p.y - 0.02), at(q, 0.95, q.y - 0.02), at(q, 0.25, q.y - 0.015), at(p, 0.25, p.y - 0.015), [0, 1, 0], [grassy, grassy, grassy, grassy]); count.soft++; // a lip under the lawn: its painted edge is a little ragged
   }
   // a reed clump: thin tapered blades leaning out a little, green with paler tips (two tones in one clump)
-  function clump(x, z, h) {
-    const parts = [], blades = 11 + Math.floor(rnd() * 5);
+  function clump(b, x, z, h) {
+    const blades = 11 + Math.floor(rnd() * 5), w = 0.05;
     for (let i = 0; i < blades; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * 0.3, lean = (rnd() - 0.5) * 0.45, bh = h * (0.6 + rnd() * 0.5);
-      const g = new THREE.BufferGeometry(), w = 0.05;
-      g.setAttribute('position', new THREE.Float32BufferAttribute([-w, 0, 0, w, 0, 0, 0, bh, 0], 3));
-      g.computeVertexNormals();
-      g.rotateZ(lean).rotateY(a).translate(x + Math.cos(a) * r, WATER_Y, z + Math.sin(a) * r);
-      parts.push(std(g, rnd() < 0.35 ? '#a39f68' : rnd() < 0.5 ? '#56722f' : '#6e8a3e'));   // some dry, pale stems
+      const c = Math.cos(a), s = Math.sin(a), cl = Math.cos(lean), sl = Math.sin(lean), k = STEMS[rnd() < 0.35 ? 0 : rnd() < 0.5 ? 1 : 2]; // some dry, pale stems
+      for (let j = 0; j < 3; j++) { // the two feet and the tip: u along the blade's flat side, v up
+        const u = j === 2 ? -bh * sl : (j ? w : -w) * cl, v = j === 2 ? bh * cl : (j ? w : -w) * sl;
+        b.P.add3(x + c * r + u * c, WATER_Y + v, z + s * r - u * s); b.N.add3(s, 0, c); b.C.add3(k.r, k.g, k.b);
+      }
     }
-    return parts;
   }
 }

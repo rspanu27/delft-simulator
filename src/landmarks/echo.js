@@ -6,7 +6,7 @@
 // A dark portal on the long sides, a round slatted timber wall beside it, solar panels in rows on top.
 // Footprint: OSM w886526035.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions, stick, skirt } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions, stick, skirt, boxGeo } from './kit.js';
 
 const DARK = '#212427', TIMBER = ['#c1915c', '#b5834e', '#cb9d69'];
 
@@ -35,9 +35,9 @@ export default function echo({ building, solidMat }) {
 
   // ---- the two entrances, where the paths arrive, each with its portal and the round timber wall beside it
   for (const [sx, sz] of [[234, -38], [268, -50]]) {
-    const [s, tt] = F.local(sx, sz), sg = Math.sign(tt), t = sg * (F.W / 2 - 1.6), B = (l, h, d, ds, y, dt, hex, glow) => S.push(placeIn(F, std(new THREE.BoxGeometry(l, h, d), hex, glow), s + ds, t + sg * dt, y0 + y));
+    const [s, tt] = F.local(sx, sz), sg = Math.sign(tt), t = sg * (F.W / 2 - 1.6), B = (l, h, d, ds, y, dt, hex, glow) => S.push(placeIn(F, std(boxGeo(l, h, d), hex, glow), s + ds, t + sg * dt, y0 + y));
     for (const e of [-1, 1]) B(0.3, 3.4, 1.3, e * 3.1, 1.75, 0.15, DARK); B(6.5, 0.32, 1.3, 0, 3.5, 0.15, DARK); for (const e of [-1.5, 0, 1.5]) B(0.07, 3.2, 0.1, e, 1.7, 0.05, '#3a3e42'); for (const e of [-0.12, 0.12]) B(0.03, 1.1, 0.05, e, 1.25, 0.16, '#c9ccce'); B(5.8, 0.03, 1.4, 0, 0.17, 0.9, '#55585a');
-    const R = 3.6, cs = s + 8.6 * sg, ct = t - sg * 4.6; for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, [x, z] = F.world(cs + Math.cos(a) * R, ct + Math.sin(a) * R); S.push(std(new THREE.BoxGeometry(0.16, hc - 0.1, 0.3).rotateY(-a - Math.atan2(F.uz, F.ux)).translate(x, y0 + hc / 2 + 0.05, z), TIMBER[i % 3], 0.2)); }
+    const R = 3.6, cs = s + 8.6 * sg, ct = t - sg * 4.6; for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, [x, z] = F.world(cs + Math.cos(a) * R, ct + Math.sin(a) * R); S.push(std(boxGeo(0.16, hc - 0.1, 0.3).rotateY(-a - Math.atan2(F.uz, F.ux)).translate(x, y0 + hc / 2 + 0.05, z), TIMBER[i % 3], 0.2)); }
     S.push(placeIn(F, std(new THREE.CylinderGeometry(R - 0.1, R - 0.1, hc - 0.1, 24, 1, true), '#7d5833'), cs, ct, y0 + hc / 2 + 0.05));
   }
 
@@ -50,7 +50,7 @@ export default function echo({ building, solidMat }) {
   // ---- the roof: a blade, dark underneath, with a light line along its edge
   const roofR = offset(ring, 3.2);
   S.push(skirt(offset(ring, 0.5), y0 + TOP - 0.45, roofR, y0 + TOP + 0.12, '#26292c'), cap([offset(ring, 0.5)], y0 + TOP - 0.45, '#26292c', true), walls(roofR, y0 + TOP + 0.12, y0 + TOP + 0.42, DARK, { grid: false }), cap([roofR], y0 + TOP + 0.42, '#55595c'), ...band(roofR, y0 + TOP + 0.36, y0 + TOP + 0.45, 0.03, '#8b9094'));
-  for (let s = -F.L / 2 + 5; s < F.L / 2 - 14; s += 1.75) S.push(placeIn(F, std(new THREE.BoxGeometry(1.25, 0.05, F.W - 9).rotateZ(0.16).translate(0, 0.24, 0), s % 3.5 < 1.75 ? '#1f3052' : '#24375c'), s, 0, y0 + TOP + 0.42));
+  for (let s = -F.L / 2 + 5; s < F.L / 2 - 14; s += 1.75) S.push(placeIn(F, std(boxGeo(1.25, 0.05, F.W - 9).rotateZ(0.16).translate(0, 0.24, 0), s % 3.5 < 1.75 ? '#1f3052' : '#24375c'), s, 0, y0 + TOP + 0.42));
 
   // ---- cables from the roof edge to the first floor, climbers on some of them
   const rod = offset(ring, 2.45), y1 = y0 + F1 + 0.1, y2 = y0 + TOP + 0.05;

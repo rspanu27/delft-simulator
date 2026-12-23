@@ -12,7 +12,7 @@ import { buildSign } from './sign.js';
 import { buildTram, trackFinder } from './tram.js';
 import { createCrowd } from './crowd.js';
 import { createEdge, planEdge, buildEdge } from './edge.js';
-import { buildOuter } from './outer.js';
+import { paintOuter, buildOuter } from './outer.js';
 import { buildTraffic } from './traffic.js';
 import { pavements, streetMarks, buildStreet } from './street.js';
 import { buildBridges } from './bridges.js';
@@ -72,8 +72,9 @@ let preset = settings.quality === 'auto' ? (MOBILE ? 'medium' : 'high') : settin
 let renderScale = 1;
 const quality = () => QUALITY[preset];
 
+const fetched = name => window.DATA?.[name] || fetch(`data/${encodeURIComponent(name)}.json`, { cache: 'no-cache' }).catch(() => null); // index.html has asked for the usual ones already
 async function load(name) {
-  const res = await fetch(`data/${encodeURIComponent(name)}.json`, { cache: 'no-cache' }).catch(() => null);
+  const res = await fetched(name);
   if (!res || !res.ok) fail(_t('Could not load the campus data ({file}).', { file: `data/${name}.json` }));
   const total = +res.headers.get('Content-Length') || 1.1e6, reader = res.body.getReader(), parts = [];
   for (let got = 0; ;) {
@@ -89,8 +90,8 @@ async function main() {
   const canvas = $('view');
   if (!canvas.getContext('webgl2')) fail(_t('Delft Simulator needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.'));
   bar(0.02, 'Fetching the campus map');
-  const cityFile = fetch('data/outer.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
-  const streetFile = fetch('data/streets.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null); // traffic and street furniture
+  const cityFile = fetched('outer').then(r => (r?.ok ? r.json() : null)).catch(() => null); // the city beyond, fetched alongside
+  const streetFile = fetched('streets').then(r => (r?.ok ? r.json() : null)).catch(() => null); // traffic and street furniture
   const data = await load(params.get('data') || 'tudelft');
   data.buildings = data.buildings.filter(b => !REMOVE_BUILDINGS.has(b.id));
   // a little block nobody gave a height or a use: a transformer hut or a shed, not a three-storey tower
@@ -115,19 +116,24 @@ async function main() {
   renderer.setPixelRatio(quality().dpr);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
   camera.layers.enable(1); camera.layers.enable(2);
+  // hand the shaders of what is ready to the graphics driver: it compiles them while we go on building, so the first picture does not have to wait for them
+  const warm = (...things) => { for (const o of things) renderer.compile(o, camera, scene); };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('title').classList.remove('gone'); $('menu').classList.add('hidden'); $('status').textContent = _t('The graphics context was lost. Tap to reload.'); $('load').classList.remove('hidden'); $('load').classList.add('error'); addEventListener('pointerdown', () => location.reload(), { once: true }); });
 
   // ---- world
   bar(0.45, 'Laying out lawns, canals and cycle paths'); await tick();
   const field = makeHeightField(data.terrain), { heightAt } = field;
-  const ground = paintGround(data, field, renderer);
+  const ground = paintGround(data, field, renderer), city = await cityFile;
   const water = buildWater(field);
   const terrain = buildTerrain(field, ground.texture); scene.add(terrain, water);
 
   bar(0.55, 'Raising the buildings'); await tick();
+  // the big ground pictures and the first shaders go to the graphics card now, at the start of the longest step: it needs about a second for them
+  const cityGround = city && paintOuter({ outer: city, data, renderer, coarse: MOBILE });
+  renderer.initTexture(ground.texture); if (city) renderer.initTexture(cityGround); warm(terrain, water);
   const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)));
   const landmarks = buildLandmarks(buildings.records, heightAt);
-  scene.add(buildings.group, landmarks.group);
+  scene.add(buildings.group, landmarks.group); warm(buildings.group, landmarks.group);
   const addSolid = s => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of s.rings[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
@@ -137,6 +143,7 @@ async function main() {
   const isFree = (x, z) => !ground.water(x, z) && !buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && !passageAt(b, x, z) && inside(b.rings, x, z));
   // the walkable campus: free ground on this side of its edge
   const edge = createEdge(), inPlay = (x, z) => edge.inside(x, z) && isFree(x, z), trackDist = trackFinder(data);
+  const map = createMap({ data, field, edge: edge.poly, mini: $('mini').querySelector('canvas'), big: $('bigmap') }); // drawn here, so the browser can work it out while we go on
   // everybody and everything that takes up room, and how people get past each other
   const crowd = createCrowd({ isFree: inPlay, trackDist });
   const built = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && inside(b.rings, x, z)), cover = findCover(data, field), banks = buildBanks({ cover, ground, heightAt, built, reeds: MOBILE ? 0.5 : 1 });
@@ -169,7 +176,7 @@ async function main() {
   data.trees.push(...plan.trees); const eaves = landmarks.byKey.library?.res.spots?.overhang; // no tree grows through the Library's roof slab
   const trees = buildTrees(data, heightAt, buildings, ground, { nearLod: MOBILE ? 24 : 62, midLod: MOBILE ? 60 : 170, coarse: MOBILE, space: 5.1, clear: (x, z) => !roads.on(x, z, 0.55) && trackDist(x, z) > 2 && !(eaves && inside([eaves], x, z)) });
   const props = buildProps({ data, heightAt, buildings, ground, crowd, roads, trackDist, view: (x, z) => signs.some(({ photo: p }) => { const dx = p.cx - p.x, dz = p.cz - p.z, L = Math.hypot(dx, dz), t = ((x - p.x) * dx + (z - p.z) * dz) / L, o = Math.abs(-(x - p.x) * dz + (z - p.z) * dx) / L; return t > -1 && t < L + 2 && o < Math.max(1.5, t * 0.8 + 1); }) });
-  scene.add(trees.group, props.group);
+  scene.add(trees.group, props.group); warm(trees.group, props.group);
   // a few extra bikes at the popular spots: by the signs and the landmarks' doors
   for (const s of signs) for (let i = 0; i < 6; i++) { const [x, z] = freeNear(s.photo.cx + Math.cos(s.yaw) * (7 + i * 0.7), s.photo.cz - Math.sin(s.yaw) * (7 + i * 0.7), 8); props.addBike(x, z, s.yaw, ['#1f1f22', '#2a2f3a', '#7b2a26', '#d8d4cc'][i % 4]); }
 
@@ -179,7 +186,7 @@ async function main() {
   env.state.hour = 15.5;
   env.state.speed = settings.clock / 60;
   if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
-  scene.add(env.sky, env.rain);
+  scene.add(env.sky, env.rain); warm(env.sky, env.rain);
   const courts = buildCourts({ heightAt, crowd, coarse: MOBILE, roads });
   scene.add(courts.group);
   scene.add(buildLights({ lamps: props.lamps, floods: courts.lights, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
@@ -206,9 +213,10 @@ async function main() {
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
   // the city beyond the canals: ground, buildings, woods; far out it ends in haze (look.js)
+  warm(grass.mesh, courts.group, animals.group, tram.group, traffic.group, surfaces.mesh);
   bar(0.88, 'Building the rest of Delft'); await tick();
-  const city = await cityFile; let beyond = null;
-  if (city) { beyond = buildOuter({ outer: city, data, heightAt, renderer, coarse: MOBILE }); scene.add(beyond.group); terrain.userData.outer(beyond.texture, beyond.rect); }
+  let beyond = null;
+  if (city) { beyond = buildOuter({ outer: city, texture: cityGround, heightAt, coarse: MOBILE }); scene.add(beyond.group); terrain.userData.outer(beyond.texture, beyond.rect); }
   U.uBounds.value.set(...(city ? city.rect : [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D]));
   let edgeToastAt = -1e9, doorToastAt = -1e9;
   // inside a building you can walk into: the Library, the corridor of X. No bikes and no rain there
@@ -290,8 +298,7 @@ async function main() {
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
 
-  // ---- map, multiplayer
-  const map = createMap({ data, field, edge: edge.poly, mini: $('mini').querySelector('canvas'), big: $('bigmap') });
+  // ---- multiplayer
   const mpUrl = params.get('mp') || CFG.multiplayer;
   const net = createNet({
     url: mpUrl, scene, camera, labels: $('names'), crowd,

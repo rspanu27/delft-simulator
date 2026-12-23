@@ -9,8 +9,8 @@
 //   (no textures, no extra geometry), and fades the detail out with distance before it can shimmer.
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
 import * as THREE from 'three';
-import { U, LIGHT, FOG, GLASS, palette } from './look.js';
-import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, hollow, inside as insideRings } from './geom.js';
+import { U, LIGHT, FOG, GLASS, palette, tone } from './look.js';
+import { toPts, hash, area, Grid, Floats, clipConvex, corridorQuad, passageInteriors, findPassages, hollow, inside as insideRings } from './geom.js';
 
 const CHUNK = 250;
 let lite = false; // the city beyond the map: plain roofs, no chimneys, dormers or plant rooms
@@ -30,33 +30,32 @@ const WALLS = {
 // aStyle (floor height, window width, bay width, span of whole bays). kind 0 = roof, 1 to 1.45 = facade (the fraction is
 // the window height: kind - 0.55 of a floor), 2 = plain wall.
 class Batch {
-  constructor() { this.P = []; this.N = []; this.C = []; this.F = []; this.S = []; }
-  tri(verts, n, col, fac = [], style = NO_STYLE) { // verts: [[x, y, z], [u, v]?]
-    // wind each triangle so that its front face agrees with the normal (the material draws front faces only)
-    verts = [...verts];
-    for (let i = 0; i < verts.length; i += 3) {
-      const a = verts[i][0], b = verts[i + 1][0], c = verts[i + 2][0], ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = c[0] - a[0], fy = c[1] - a[1], fz = c[2] - a[2];
-      if ((ey * fz - ez * fy) * n[0] + (ez * fx - ex * fz) * n[1] + (ex * fy - ey * fx) * n[2] < 0) [verts[i + 1], verts[i + 2]] = [verts[i + 2], verts[i + 1]];
-    }
-    for (const [p, uv] of verts) {
-      this.P.push(...p); this.N.push(...n); this.C.push(...col);
-      this.F.push(uv ? uv[0] : 0, uv ? uv[1] : 0, fac[0] ?? 0, fac[1] ?? 0); this.S.push(...style);
-    }
+  constructor() { this.P = new Floats(); this.N = new Floats(); this.C = new Floats(); this.F = new Floats(); this.S = new Floats(); }
+  tri(verts, n, col, fac, style) { for (let i = 0; i < verts.length; i += 3) this.one(verts[i], verts[i + 1], verts[i + 2], n, col, fac, style); }
+  quad(a, b, c, d, n, col, fac, style) { this.one(a, b, c, n, col, fac, style); this.one(a, c, d, n, col, fac, style); }
+  one(p, q, r, n, col, fac = NO_FAC, style = NO_STYLE) { // each corner: [[x, y, z], [u, v]?]
+    // wound so that its front face agrees with the normal (the material draws front faces only)
+    const a = p[0], b = q[0], c = r[0], ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = c[0] - a[0], fy = c[1] - a[1], fz = c[2] - a[2];
+    const back = (ey * fz - ez * fy) * n[0] + (ez * fx - ex * fz) * n[1] + (ex * fy - ey * fx) * n[2] < 0;
+    this.corner(p, n, col, fac, style); this.corner(back ? r : q, n, col, fac, style); this.corner(back ? q : r, n, col, fac, style);
   }
-  quad(a, b, c, d, n, col, fac, style) { this.tri([a, b, c, a, c, d], n, col, fac, style); }
+  corner(v, n, col, fac, style) {
+    const p = v[0], uv = v[1]; this.P.add3(p[0], p[1], p[2]); this.N.add3(n[0], n[1], n[2]); this.C.add3(col[0], col[1], col[2]);
+    this.F.add4(uv ? uv[0] : 0, uv ? uv[1] : 0, fac[0] ?? 0, fac[1] ?? 0); this.S.add4(style[0], style[1], style[2], style[3]);
+  }
   mesh(material) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
-    g.setAttribute('aFac', new THREE.Float32BufferAttribute(this.F, 4));
-    g.setAttribute('aStyle', new THREE.Float32BufferAttribute(this.S, 4));
+    g.setAttribute('position', new THREE.BufferAttribute(this.P.done(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.N.done(), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.C.done(), 3));
+    g.setAttribute('aFac', new THREE.BufferAttribute(this.F.done(), 4));
+    g.setAttribute('aStyle', new THREE.BufferAttribute(this.S.done(), 4));
     g.computeBoundingSphere();
     return new THREE.Mesh(g, material);
   }
 }
-const NO_STYLE = [3.6, 0, 1, 0];
-const rgb = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+const NO_STYLE = [3.6, 0, 1, 0], NO_FAC = [];
+const rgb = (hex, k = 1) => { const c = tone(hex); return [c.r * k, c.g * k, c.b * k]; };
 
 // Outward wall normal of edge a->b (outer rings are counter-clockwise in x/z, holes the other way; fetch_campus.py
 // orients them), so this points away from the solid for both.

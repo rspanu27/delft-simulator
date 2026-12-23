@@ -22,66 +22,68 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://delft-simulator-relay.<you>.workers.dev' (server/README.md) */ };</script>
 <script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message))); addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));</script>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<script>window.DATA = {}; for (const n of ['tudelft', 'outer', 'streets']) DATA[n] = fetch(`data/${n}.json`, { cache: 'no-cache' }).catch(() => null); // the map: on its way before any of the code is</script>
 <script type="importmap">
 {
  "imports": {
-  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/",
   "./src/animals.js": "./src/animals.js?v=4153b956ba",
   "./src/audio.js": "./src/audio.js?v=bbab940c23",
-  "./src/banks.js": "./src/banks.js?v=b2be90048d",
+  "./src/banks.js": "./src/banks.js?v=001cc6afd6",
   "./src/bike.js": "./src/bike.js?v=2d85748f2b",
   "./src/bridges.js": "./src/bridges.js?v=192f8dbc7f",
-  "./src/buildings.js": "./src/buildings.js?v=e4e9650422",
+  "./src/buildings.js": "./src/buildings.js?v=3af0d94fd1",
   "./src/challenges.js": "./src/challenges.js?v=efcba1f14f",
   "./src/character.js": "./src/character.js?v=75efb6a9c3",
   "./src/clouds.js": "./src/clouds.js?v=e61f399095",
-  "./src/cover.js": "./src/cover.js?v=e6e519324c",
+  "./src/cover.js": "./src/cover.js?v=f2b8be4515",
   "./src/crowd.js": "./src/crowd.js?v=e6e9fc3d72",
   "./src/debug.js": "./src/debug.js?v=d845361a98",
-  "./src/edge.js": "./src/edge.js?v=f3ba03b3dc",
+  "./src/edge.js": "./src/edge.js?v=924034a66b",
   "./src/edgeline.js": "./src/edgeline.js?v=1638e198c3",
   "./src/env.js": "./src/env.js?v=16ecf797e2",
-  "./src/foliage.js": "./src/foliage.js?v=3135965874",
-  "./src/geom.js": "./src/geom.js?v=b748e1c12b",
+  "./src/foliage.js": "./src/foliage.js?v=ed03a99c73",
+  "./src/geom.js": "./src/geom.js?v=9cbaf70303",
   "./src/grass.js": "./src/grass.js?v=0cf4f2b46e",
   "./src/ground.js": "./src/ground.js?v=0b1491f656",
   "./src/guide.js": "./src/guide.js?v=45009ea230",
   "./src/info.js": "./src/info.js?v=373ca56dc0",
   "./src/junctions.js": "./src/junctions.js?v=13fe2e1e02",
   "./src/label.js": "./src/label.js?v=7d3d4ba945",
-  "./src/landmarks/aerospace.js": "./src/landmarks/aerospace.js?v=2ba1339674",
+  "./src/landmarks/aerospace.js": "./src/landmarks/aerospace.js?v=04b5ad2675",
   "./src/landmarks/appsci.js": "./src/landmarks/appsci.js?v=4645327092",
-  "./src/landmarks/aula.js": "./src/landmarks/aula.js?v=67dd30e9eb",
-  "./src/landmarks/bkcity.js": "./src/landmarks/bkcity.js?v=b9e40f6cb5",
-  "./src/landmarks/campus.js": "./src/landmarks/campus.js?v=808a5b721a",
-  "./src/landmarks/citg.js": "./src/landmarks/citg.js?v=d1773be751",
-  "./src/landmarks/detail.js": "./src/landmarks/detail.js?v=0a76509167",
-  "./src/landmarks/echo.js": "./src/landmarks/echo.js?v=4e7905e616",
-  "./src/landmarks/eemcs.js": "./src/landmarks/eemcs.js?v=e66d4954bc",
-  "./src/landmarks/ide.js": "./src/landmarks/ide.js?v=a31c5e76a0",
+  "./src/landmarks/aula.js": "./src/landmarks/aula.js?v=ed8c0f3d06",
+  "./src/landmarks/bkcity.js": "./src/landmarks/bkcity.js?v=acc15d47a1",
+  "./src/landmarks/campus.js": "./src/landmarks/campus.js?v=a6d0fed647",
+  "./src/landmarks/citg.js": "./src/landmarks/citg.js?v=1e9487a0d9",
+  "./src/landmarks/detail.js": "./src/landmarks/detail.js?v=9201ceff32",
+  "./src/landmarks/echo.js": "./src/landmarks/echo.js?v=c93f0f4fb8",
+  "./src/landmarks/eemcs.js": "./src/landmarks/eemcs.js?v=51b95f9c74",
+  "./src/landmarks/ide.js": "./src/landmarks/ide.js?v=38ed1255ca",
   "./src/landmarks/index.js": "./src/landmarks/index.js?v=da0a525fba",
-  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=21277a4112",
-  "./src/landmarks/library.js": "./src/landmarks/library.js?v=b6dffa695f",
+  "./src/landmarks/kit.js": "./src/landmarks/kit.js?v=09c0d65e07",
+  "./src/landmarks/library.js": "./src/landmarks/library.js?v=501fc13081",
   "./src/landmarks/libraryhall.js": "./src/landmarks/libraryhall.js?v=30adb7c888",
   "./src/landmarks/librarysize.js": "./src/landmarks/librarysize.js?v=fd896e8c0c",
   "./src/landmarks/parted.js": "./src/landmarks/parted.js?v=83b31af81d",
-  "./src/landmarks/pulse.js": "./src/landmarks/pulse.js?v=7e83d9a45d",
+  "./src/landmarks/pulse.js": "./src/landmarks/pulse.js?v=2b0e3537f1",
   "./src/landmarks/script.js": "./src/landmarks/script.js?v=080073a8d8",
-  "./src/landmarks/skybridge.js": "./src/landmarks/skybridge.js?v=9b1daeb67e",
-  "./src/landmarks/south.js": "./src/landmarks/south.js?v=ff40c32b9a",
-  "./src/landmarks/sw2.js": "./src/landmarks/sw2.js?v=36088df27b",
-  "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=753fcf614a",
-  "./src/landmarks/x.js": "./src/landmarks/x.js?v=9a0ae555b3",
+  "./src/landmarks/skybridge.js": "./src/landmarks/skybridge.js?v=3b2a55f68e",
+  "./src/landmarks/south.js": "./src/landmarks/south.js?v=08fc1ab425",
+  "./src/landmarks/sw2.js": "./src/landmarks/sw2.js?v=c0e2761499",
+  "./src/landmarks/threeme.js": "./src/landmarks/threeme.js?v=d07ebe48ce",
+  "./src/landmarks/x.js": "./src/landmarks/x.js?v=ae10ce1977",
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
-  "./src/look.js": "./src/look.js?v=a97f898f99",
-  "./src/main.js": "./src/main.js?v=cab4de5bdf",
+  "./src/look.js": "./src/look.js?v=581c582457",
+  "./src/main.js": "./src/main.js?v=d1678fdfe7",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=88a0a6c4ef",
   "./src/nl.js": "./src/nl.js?v=8104dab28e",
-  "./src/outer.js": "./src/outer.js?v=cbd3f6e5ad",
+  "./src/outer.js": "./src/outer.js?v=3e09d8f6ce",
   "./src/overrides.js": "./src/overrides.js?v=cc11fd567e",
   "./src/people.js": "./src/people.js?v=6ab04555eb",
   "./src/player.js": "./src/player.js?v=807f7afe0b",
@@ -94,14 +96,14 @@
   "./src/sports/courts.js": "./src/sports/courts.js?v=0b534bd63d",
   "./src/sports/football.js": "./src/sports/football.js?v=9d62d6903e",
   "./src/sports/index.js": "./src/sports/index.js?v=e1041567d6",
-  "./src/sports/play.js": "./src/sports/play.js?v=7493ec972c",
+  "./src/sports/play.js": "./src/sports/play.js?v=931e69d452",
   "./src/sports/tennis.js": "./src/sports/tennis.js?v=7f244f1630",
   "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=2de36d3008",
   "./src/street.js": "./src/street.js?v=2f23a66b24",
-  "./src/surfaces.js": "./src/surfaces.js?v=1c56ddce0f",
+  "./src/surfaces.js": "./src/surfaces.js?v=9b20feb379",
   "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=005b0a0504",
-  "./src/traffic.js": "./src/traffic.js?v=7b0b0426c2",
+  "./src/traffic.js": "./src/traffic.js?v=b1de08ad8c",
   "./src/tram.js": "./src/tram.js?v=4b9ddbd3d9",
   "./src/trees.js": "./src/trees.js?v=8d57aec3d7",
   "./src/vehicles.js": "./src/vehicles.js?v=8f30b9e5f3",
@@ -109,6 +111,89 @@
  }
 }
 </script>
+<!-- preload -->
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="./src/animals.js?v=4153b956ba">
+<link rel="modulepreload" href="./src/audio.js?v=bbab940c23">
+<link rel="modulepreload" href="./src/banks.js?v=001cc6afd6">
+<link rel="modulepreload" href="./src/bike.js?v=2d85748f2b">
+<link rel="modulepreload" href="./src/bridges.js?v=192f8dbc7f">
+<link rel="modulepreload" href="./src/buildings.js?v=3af0d94fd1">
+<link rel="modulepreload" href="./src/challenges.js?v=efcba1f14f">
+<link rel="modulepreload" href="./src/character.js?v=75efb6a9c3">
+<link rel="modulepreload" href="./src/clouds.js?v=e61f399095">
+<link rel="modulepreload" href="./src/cover.js?v=f2b8be4515">
+<link rel="modulepreload" href="./src/crowd.js?v=e6e9fc3d72">
+<link rel="modulepreload" href="./src/debug.js?v=d845361a98">
+<link rel="modulepreload" href="./src/edge.js?v=924034a66b">
+<link rel="modulepreload" href="./src/edgeline.js?v=1638e198c3">
+<link rel="modulepreload" href="./src/env.js?v=16ecf797e2">
+<link rel="modulepreload" href="./src/foliage.js?v=ed03a99c73">
+<link rel="modulepreload" href="./src/geom.js?v=9cbaf70303">
+<link rel="modulepreload" href="./src/grass.js?v=0cf4f2b46e">
+<link rel="modulepreload" href="./src/ground.js?v=0b1491f656">
+<link rel="modulepreload" href="./src/guide.js?v=45009ea230">
+<link rel="modulepreload" href="./src/info.js?v=373ca56dc0">
+<link rel="modulepreload" href="./src/junctions.js?v=13fe2e1e02">
+<link rel="modulepreload" href="./src/label.js?v=7d3d4ba945">
+<link rel="modulepreload" href="./src/landmarks/aerospace.js?v=04b5ad2675">
+<link rel="modulepreload" href="./src/landmarks/appsci.js?v=4645327092">
+<link rel="modulepreload" href="./src/landmarks/aula.js?v=ed8c0f3d06">
+<link rel="modulepreload" href="./src/landmarks/bkcity.js?v=acc15d47a1">
+<link rel="modulepreload" href="./src/landmarks/campus.js?v=a6d0fed647">
+<link rel="modulepreload" href="./src/landmarks/citg.js?v=1e9487a0d9">
+<link rel="modulepreload" href="./src/landmarks/detail.js?v=9201ceff32">
+<link rel="modulepreload" href="./src/landmarks/echo.js?v=c93f0f4fb8">
+<link rel="modulepreload" href="./src/landmarks/eemcs.js?v=51b95f9c74">
+<link rel="modulepreload" href="./src/landmarks/ide.js?v=38ed1255ca">
+<link rel="modulepreload" href="./src/landmarks/index.js?v=da0a525fba">
+<link rel="modulepreload" href="./src/landmarks/kit.js?v=09c0d65e07">
+<link rel="modulepreload" href="./src/landmarks/library.js?v=501fc13081">
+<link rel="modulepreload" href="./src/landmarks/libraryhall.js?v=30adb7c888">
+<link rel="modulepreload" href="./src/landmarks/librarysize.js?v=fd896e8c0c">
+<link rel="modulepreload" href="./src/landmarks/parted.js?v=83b31af81d">
+<link rel="modulepreload" href="./src/landmarks/pulse.js?v=2b0e3537f1">
+<link rel="modulepreload" href="./src/landmarks/script.js?v=080073a8d8">
+<link rel="modulepreload" href="./src/landmarks/skybridge.js?v=3b2a55f68e">
+<link rel="modulepreload" href="./src/landmarks/south.js?v=08fc1ab425">
+<link rel="modulepreload" href="./src/landmarks/sw2.js?v=c0e2761499">
+<link rel="modulepreload" href="./src/landmarks/threeme.js?v=d07ebe48ce">
+<link rel="modulepreload" href="./src/landmarks/x.js?v=ae10ce1977">
+<link rel="modulepreload" href="./src/lang.js?v=5503f9ebb2">
+<link rel="modulepreload" href="./src/lights.js?v=a01ff54a45">
+<link rel="modulepreload" href="./src/look.js?v=581c582457">
+<link rel="modulepreload" href="./src/main.js?v=d1678fdfe7">
+<link rel="modulepreload" href="./src/map.js?v=77922d6868">
+<link rel="modulepreload" href="./src/mesh.js?v=f2c89b61a6">
+<link rel="modulepreload" href="./src/net.js?v=88a0a6c4ef">
+<link rel="modulepreload" href="./src/nl.js?v=8104dab28e">
+<link rel="modulepreload" href="./src/outer.js?v=3e09d8f6ce">
+<link rel="modulepreload" href="./src/overrides.js?v=cc11fd567e">
+<link rel="modulepreload" href="./src/people.js?v=6ab04555eb">
+<link rel="modulepreload" href="./src/player.js?v=807f7afe0b">
+<link rel="modulepreload" href="./src/props.js?v=79db6ff86c">
+<link rel="modulepreload" href="./src/readers.js?v=1aa0f70dd8">
+<link rel="modulepreload" href="./src/rig.js?v=4bf3f6fa76">
+<link rel="modulepreload" href="./src/route.js?v=affc2ba186">
+<link rel="modulepreload" href="./src/sign.js?v=2b71006247">
+<link rel="modulepreload" href="./src/soundscape.js?v=fe0a6e40a1">
+<link rel="modulepreload" href="./src/sports/courts.js?v=0b534bd63d">
+<link rel="modulepreload" href="./src/sports/football.js?v=9d62d6903e">
+<link rel="modulepreload" href="./src/sports/index.js?v=e1041567d6">
+<link rel="modulepreload" href="./src/sports/play.js?v=931e69d452">
+<link rel="modulepreload" href="./src/sports/tennis.js?v=7f244f1630">
+<link rel="modulepreload" href="./src/sports/volleyball.js?v=2de36d3008">
+<link rel="modulepreload" href="./src/street.js?v=2f23a66b24">
+<link rel="modulepreload" href="./src/surfaces.js?v=9b20feb379">
+<link rel="modulepreload" href="./src/terrain.js?v=3fcd48429e">
+<link rel="modulepreload" href="./src/touch.js?v=005b0a0504">
+<link rel="modulepreload" href="./src/traffic.js?v=b1de08ad8c">
+<link rel="modulepreload" href="./src/tram.js?v=4b9ddbd3d9">
+<link rel="modulepreload" href="./src/trees.js?v=8d57aec3d7">
+<link rel="modulepreload" href="./src/vehicles.js?v=8f30b9e5f3">
+<link rel="modulepreload" href="./src/water.js?v=35cacb068c">
+<!-- /preload -->
 <style>
   :root { --navy: #0C2340; --cyan: #00A6D6; --panel: rgb(12 35 64 / .82); --line: rgb(255 255 255 / .14); --safe-b: env(safe-area-inset-bottom, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-t: env(safe-area-inset-top, 0px); }
   * { box-sizing: border-box; }
@@ -506,6 +591,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=cab4de5bdf"></script>
+<script type="module" src="src/main.js?v=d1678fdfe7"></script>
 </body>
 </html>

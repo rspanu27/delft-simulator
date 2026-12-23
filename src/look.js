@@ -308,10 +308,37 @@ export function solidMaterial(opts = {}) {
   return m;
 }
 
+// the colour of a hex string, looked up once: the same few hundred come back for thousands of parts
+const tones = new Map();
+export function tone(hex) { if (hex?.isColor) return hex; let c = tones.get(hex); if (!c) tones.set(hex, c = new THREE.Color(hex)); return c; }
+
+// what geometry.toNonIndexed() does, without its detour over plain arrays of numbers
+export function flat(geo, skip = '') { // skip: an attribute that is not needed any more
+  if (!geo.index) return geo;
+  const out = new THREE.BufferGeometry(), ix = geo.index.array, n = ix.length;
+  for (const k in geo.attributes) {
+    if (k === skip) continue; const { array: a, itemSize: s, normalized } = geo.attributes[k], b = new a.constructor(n * s);
+    for (let i = 0, j = 0; i < n; i++) for (let q = ix[i] * s, e = q + s; q < e; q++) b[j++] = a[q];
+    out.setAttribute(k, new THREE.BufferAttribute(b, s, normalized));
+  }
+  for (const g of geo.groups) out.addGroup(g.start, g.count, g.materialIndex);
+  return out;
+}
+
+// new THREE.BoxGeometry(w, h, d), quicker: buildings are made of tens of thousands of these
+let cube = null;
+export function boxGeo(w, h, d) {
+  cube ||= new THREE.BoxGeometry(2, 2, 2); const { position, normal, uv } = cube.attributes, P = new Float32Array(position.array), g = new THREE.BufferGeometry();
+  for (let i = 0; i < P.length; i += 3) { P[i] *= w / 2; P[i + 1] *= h / 2; P[i + 2] *= d / 2; }
+  g.setIndex(new THREE.BufferAttribute(cube.index.array, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal.array.slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv.array.slice(), 2));
+  return g;
+}
+
 // Paint a geometry with one colour as a vertex attribute (so differently coloured parts merge into one mesh).
 export function paint(geo, hex, glow = 0) {
-  const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  const { r, g, b } = tone(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i += 3) { a[i] = r; a[i + 1] = g; a[i + 2] = b; }
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
   geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
   return geo;
@@ -319,7 +346,7 @@ export function paint(geo, hex, glow = 0) {
 
 // Merge-ready: non-indexed, no uv, colour + glow present.
 export function prep(geo) {
-  if (geo.index) geo = geo.toNonIndexed();
+  geo = flat(geo, 'uv');
   if (geo.attributes.uv) geo.deleteAttribute('uv');
   if (geo.attributes.uv1) geo.deleteAttribute('uv1');
   if (!geo.attributes.color) paint(geo, '#ffffff');

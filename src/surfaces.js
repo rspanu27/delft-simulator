@@ -10,7 +10,7 @@
 // "Mekelpark"). One mesh, one shader; ribbons carry (u along, v across) in metres so the patterns follow the path.
 import * as THREE from 'three';
 import { U, LIGHT, FOG } from './look.js';
-import { toPts } from './geom.js';
+import { toPts, Floats } from './geom.js';
 import { AREA_STYLE } from './overrides.js';
 import { cornerFan } from './junctions.js';
 
@@ -24,8 +24,8 @@ const ORDER = [4, 5, 6, 2, 12, 8, 3, 9, 1, 10, 11, 0, 'path+', 'rim+', 'cycle+',
 const KERB = 0.16, GUTTER = 0.07, RIM = 0.07;
 
 export function buildSurfaces({ data, heightAt, marks = [], joints = null }) { // marks: painted quads (street.js); joints: findJunctions()
-  const B = Object.fromEntries(ORDER.map(k => [k, { P: [], UV: [], A: [] }])); // per layer: position, (u, v), (kind, halfWidth, length, lanes + 8 * what is not painted)
-  const push = (x, y, z, u, v, k, hw, L, f = 0, into = k) => { const b = B[into]; b.P.push(x, y, z); b.UV.push(u, v); b.A.push(k, hw, L, f); };
+  const B = Object.fromEntries(ORDER.map(k => [k, { P: new Floats(), UV: new Floats(), A: new Floats() }])); // per layer: position, (u, v), (kind, halfWidth, length, lanes + 8 * what is not painted)
+  const push = (x, y, z, u, v, k, hw, L, f = 0, into = k) => { const b = B[into]; b.P.add3(x, y, z); b.UV.add2(u, v); b.A.add4(k, hw, L, f); };
 
   // one strip along a way, from v0 to v1 metres across and s0 to s1 along it; mitred at the bends
   const strip = (w, k, v0, v1, s0, s1, f = 0, into = k) => {
@@ -33,7 +33,7 @@ export function buildSurfaces({ data, heightAt, marks = [], joints = null }) { /
     for (let i = 0; i < pts.length - 1; i++) {
       const a = Math.max(s0, len[i]), b = Math.min(s1, len[i + 1]); if (b - a < 0.004) continue; const l = len[i + 1] - len[i], e = [];
       for (const s of [a, b]) for (const v of [v0, v1]) { const t = (s - len[i]) / l, x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t + (nrm[i][0] + (nrm[i + 1][0] - nrm[i][0]) * t) * v, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t + (nrm[i][1] + (nrm[i + 1][1] - nrm[i][1]) * t) * v; e.push([x, heightAt(x, z) + LIFT, z, s, v]); }
-      for (const c of [e[0], e[2], e[3], e[0], e[3], e[1]]) push(...c, k, hw, L, f, into);
+      for (const c of [e[0], e[2], e[3], e[0], e[3], e[1]]) push(c[0], c[1], c[2], c[3], c[4], k, hw, L, f, into);
     }
   };
   const fan = (pts, k, into = k) => { for (let i = 2; i < pts.length; i++) for (const [x, z] of [pts[0], pts[i - 1], pts[i]]) push(x, heightAt(x, z) + LIFT, z, x, z, k, 0, 0, 0, into); };
@@ -77,11 +77,11 @@ export function buildSurfaces({ data, heightAt, marks = [], joints = null }) { /
   for (const b of data.bridges || []) polygon(b.map(toPts), KIND.paving);
   for (const q of marks) for (const j of [0, 1, 2, 0, 2, 3]) push(q[j][0], heightAt(q[j][0], q[j][1]) + LIFT + 0.002, q[j][1], q[j][0], q[j][1], KIND.paint, 0, 0);
 
-  const P = ORDER.flatMap(k => B[k].P), UV = ORDER.flatMap(k => B[k].UV), A = ORDER.flatMap(k => B[k].A);
+  const all = a => Floats.join(ORDER.map(k => B[k][a])), P = all('P');
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  geo.setAttribute('aUV', new THREE.Float32BufferAttribute(UV, 2));
-  geo.setAttribute('aInfo', new THREE.Float32BufferAttribute(A, 4));
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  geo.setAttribute('aUV', new THREE.BufferAttribute(all('UV'), 2));
+  geo.setAttribute('aInfo', new THREE.BufferAttribute(all('A'), 4));
   geo.computeBoundingSphere();
   const C = hex => new THREE.Color(hex);
   const mat = new THREE.ShaderMaterial({

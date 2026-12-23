@@ -4,7 +4,7 @@
 // hall screened by vertical silver fins; inside, a big daylit atrium under a steel roof.
 // Footprint: OSM w775124204.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, frame, gridMaterial, tris, NOGRID, passageParts } from './kit.js';
+import { std, walls, cap, band, merge, ccw, frame, gridMaterial, tris, NOGRID, passageParts, boxGeo } from './kit.js';
 import { clearGlass, stick } from './kit.js';
 import { edgeOf, placer, front, table, lit, pendant, flag, totem, box } from './detail.js';
 
@@ -65,7 +65,7 @@ export default function ide({ building, solidMat }) {
       const [x, z] = at(h1 + 0.6, 10.5); totem(S, M, x, z, y0, Math.atan2(e.n[0], e.n[1]), 32, ['TU Delft', 'Industrial', 'Design', 'Engineering']); solids.push({ id: 'ide-totem', rings: [ccw([[x - 0.35, z - 0.35], [x + 0.35, z - 0.35], [x + 0.35, z + 0.35], [x - 0.35, z + 0.35]])], base: y0, top: y0 + 3.5, h: 3.5 }); }
   }
   // floors marked on the long fronts, plant on the roof
-  for (let y = 4.4; y < H - 1; y += 3.5) S.push(...band(ring, y0 + y - 0.12, y0 + y, 0.05, '#e8e7e2')); { const F = frame(ring); for (const [s, t, w, d, h] of [[-38, 16, 9, 5, 2.6], [30, -14, 7, 5, 2.4], [-14, 18, 4, 3, 1.6], [40, 12, 5, 4, 2]]) { const [x, z] = F.world(s, t); S.push(std(new THREE.BoxGeometry(d, h, w).rotateY(F.yaw).translate(x, y0 + H + h / 2, z), '#a3a7a8')); } }
+  for (let y = 4.4; y < H - 1; y += 3.5) S.push(...band(ring, y0 + y - 0.12, y0 + y, 0.05, '#e8e7e2')); { const F = frame(ring); for (const [s, t, w, d, h] of [[-38, 16, 9, 5, 2.6], [30, -14, 7, 5, 2.4], [-14, 18, 4, 3, 1.6], [40, 12, 5, 4, 2]]) { const [x, z] = F.world(s, t); S.push(std(boxGeo(d, h, w).rotateY(F.yaw).translate(x, y0 + H + h / 2, z), '#a3a7a8')); } }
   // the atrium roof: a long glazed vault along the building's axis
   const F = frame(ring), len = Math.min(70, F.L * 0.55), R = 8, segs = 10, P = [], N = [], UV = [];
   for (let i = 0; i < segs; i++) {
@@ -79,7 +79,7 @@ export default function ide({ building, solidMat }) {
   for (let s = -len / 2; s <= len / 2; s += 4) {
     for (let i = 0; i < segs; i++) {
       const a = Math.PI * (i + 0.5) / segs, [x, z] = F.world(s, Math.cos(a) * R);
-      S.push(std(new THREE.BoxGeometry(0.15, 0.15, R * Math.PI / segs).rotateX(a).rotateY(F.yaw).translate(x, y0 + H + Math.sin(a) * R * 0.55 + 0.1, z), '#e1e3e4'));
+      S.push(std(boxGeo(0.15, 0.15, R * Math.PI / segs).rotateX(a).rotateY(F.yaw).translate(x, y0 + H + Math.sin(a) * R * 0.55 + 0.1, z), '#e1e3e4'));
     }
   }
   const glassMat = gridMaterial({ cell: [1.8, 3.5], glass: [0.72, 0.58], frameHex: '#e2e1dc', glassHex: '#3c4852', lit: 0.55, deep: 0.14 });

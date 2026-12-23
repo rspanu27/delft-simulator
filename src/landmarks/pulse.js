@@ -5,7 +5,7 @@
 // their foot a low glass wing with a roof terrace, blue chairs before it, and the food market inside.
 // Footprint: OSM w385279659.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, gridMaterial, withUV } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, gridMaterial, withUV, boxGeo } from './kit.js';
 import { wordmark } from '../sign.js';
 import { edges, edgeOf, placer, front, room, table, railing, lit, pendant, group, box, pole } from './detail.js';
 
@@ -38,7 +38,7 @@ export default function pulse({ building, solidMat }) {
     }
   }
   S.push(...band(top, y0 + H - 0.05, y0 + H + 0.25, 0.06, '#8a8378')); for (const [s, t] of [[-6, -14], [7, -4], [-3, 9], [8, 18]]) { const x = -204.1 + 0.918 * s - 0.396 * t, z = -259.8 - 0.396 * s - 0.918 * t; box(S, x, y0 + H + 0.8, z, 4.2, 1.5, 2.4, 0.407, '#9a9d9e'); pole(S, x + 3, y0 + H, y0 + H + 3.4, z, 0.03, '#c9cccd', 5); }
-  for (let k = 0; k < 7; k++) for (let q = 0; q < 12; q++) { const s = -11 + k * 3.6, t = -20 + q * 3.4, x = -204.1 + 0.918 * s - 0.396 * t, z = -259.8 - 0.396 * s - 0.918 * t; if ((k + q) % 5) S.push(std(new THREE.BoxGeometry(3.0, 0.05, 1.7).rotateX(0.2).rotateY(0.407).translate(x, y0 + H + 0.4, z), '#1c2a44')); } // it makes its own electricity
+  for (let k = 0; k < 7; k++) for (let q = 0; q < 12; q++) { const s = -11 + k * 3.6, t = -20 + q * 3.4, x = -204.1 + 0.918 * s - 0.396 * t, z = -259.8 - 0.396 * s - 0.918 * t; if ((k + q) % 5) S.push(std(boxGeo(3.0, 0.05, 1.7).rotateX(0.2).rotateY(0.407).translate(x, y0 + H + 0.4, z), '#1c2a44')); } // it makes its own electricity
   // spots under the overhang
   { const e = edgeOf(N0, N1); for (let s = 2; s < e.L; s += 3.8) for (const t of [-1.4, -3.6]) { const [x, z] = e.at(s, t * (e.n[1] < 0 ? 1 : -1)); S.push(std(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 10).translate(x, y0 + GF - 0.03, z), '#fff0cf', 1)); } }
   // the low glass wing: the food market inside, chairs outside, a terrace on the roof

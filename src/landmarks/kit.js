@@ -7,15 +7,16 @@
 //     so a 90 m glass tower costs a few triangles, not thousands. uv.x < -1000 means "no grid" (plain colour).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, LIGHT, FOG, GLASS } from '../look.js';
+import { U, LIGHT, FOG, GLASS, flat, tone, boxGeo } from '../look.js';
+export { boxGeo };
 import { clipConvex, corridorQuad, passageInteriors } from '../geom.js';
 
 export const NOGRID = -9999;
 
 export function std(g, hex, glow = 0, keepUV = false) {
-  if (g.index) g = g.toNonIndexed();
-  const n = g.attributes.position.count, c = new THREE.Color(hex), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  g = flat(g, keepUV ? '' : 'uv');
+  const n = g.attributes.position.count, { r, g: gr, b } = tone(hex), col = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i += 3) { col[i] = r; col[i + 1] = gr; col[i + 2] = b; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
   if (!keepUV || !g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(NOGRID), 2));
@@ -329,8 +330,8 @@ export function mullions(ring, y0, y1, step, hex, { w = 0.06, d = 0.12, rails = 
   for (let i = 0; i < r.length; i++) {
     const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1 || skip?.(a, b)) continue;
     const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, yaw = Math.atan2(-uz, ux), n = Math.max(1, Math.round(L / step));
-    for (let k = 0; k < n; k++) out.push(std(new THREE.BoxGeometry(w, y1 - y0, d).rotateY(yaw).translate(a[0] + ux * L * k / n, (y0 + y1) / 2, a[1] + uz * L * k / n), hex));
-    for (const y of rails) out.push(std(new THREE.BoxGeometry(L, w * 1.3, d).rotateY(yaw).translate(a[0] + ux * L / 2, y, a[1] + uz * L / 2), hex));
+    for (let k = 0; k < n; k++) out.push(std(boxGeo(w, y1 - y0, d).rotateY(yaw).translate(a[0] + ux * L * k / n, (y0 + y1) / 2, a[1] + uz * L * k / n), hex));
+    for (const y of rails) out.push(std(boxGeo(L, w * 1.3, d).rotateY(yaw).translate(a[0] + ux * L / 2, y, a[1] + uz * L / 2), hex));
   }
   return out;
 }
@@ -339,7 +340,7 @@ export function mullions(ring, y0, y1, step, hex, { w = 0.06, d = 0.12, rails = 
 export function stick(A, B, w, d, hex, side = [0, 0, 1], glow = 0) {
   const a = new THREE.Vector3(...A), b = new THREE.Vector3(...B), y = b.clone().sub(a), L = y.length(); y.normalize();
   const x = new THREE.Vector3(...side).normalize(), z = new THREE.Vector3().crossVectors(x, y).normalize(); x.crossVectors(y, z);
-  return std(new THREE.BoxGeometry(w, L, d).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), hex, glow);
+  return std(boxGeo(w, L, d).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), hex, glow);
 }
 
 // a sloping surface between two rings of the same outline (the underside of a roof edge)

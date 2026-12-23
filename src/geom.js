@@ -3,6 +3,18 @@
 
 export const toPts = flat => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i], flat[i + 1]]); return p; };
 
+// A growing list of numbers for the graphics card. A plain array of millions of numbers costs several times the memory
+// and keeps the browser busy tidying up while the campus loads.
+export class Floats {
+  constructor(n = 3072) { this.a = new Float32Array(n); this.length = 0; }
+  room(k) { const n = this.length + k; if (n > this.a.length) { const b = new Float32Array(Math.max(n, this.a.length * 2)); b.set(this.a); this.a = b; } }
+  add2(x, y) { let n = this.length; if (n + 2 > this.a.length) this.room(2); const a = this.a; a[n++] = x; a[n++] = y; this.length = n; }
+  add3(x, y, z) { let n = this.length; if (n + 3 > this.a.length) this.room(3); const a = this.a; a[n++] = x; a[n++] = y; a[n++] = z; this.length = n; }
+  add4(x, y, z, w) { let n = this.length; if (n + 4 > this.a.length) this.room(4); const a = this.a; a[n++] = x; a[n++] = y; a[n++] = z; a[n++] = w; this.length = n; }
+  done() { return this.a.slice(0, this.length); } // exactly as long as it is full
+  static join(list) { const out = new Float32Array(list.reduce((n, l) => n + l.length, 0)); let n = 0; for (const l of list) { out.set(l.a.subarray(0, l.length), n); n += l.length; } return out; }
+}
+
 // Deterministic 0..1 hash of a string or number, for per-building and per-tree jitter that stays put across reloads.
 export function hash(s) {
   let h = 2166136261;
@@ -19,9 +31,13 @@ export function rng(seed) {
 // Even-odd point in polygon over all rings (holes count as outside).
 export function inside(rings, x, z) {
   let c = false;
-  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const [xi, zi] = r[i], [xj, zj] = r[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+  for (let k = 0; k < rings.length; k++) {
+    const r = rings[k], n = r.length; if (!n) continue;
+    for (let i = 0, q = r[n - 1]; i < n; i++) { // q: the corner before p
+      const p = r[i], zi = p[1], zj = q[1];
+      if ((zi > z) !== (zj > z) && x < (q[0] - p[0]) * (z - zi) / (zj - zi) + p[0]) c = !c;
+      q = p;
+    }
   }
   return c;
 }

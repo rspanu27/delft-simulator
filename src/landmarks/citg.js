@@ -5,7 +5,7 @@
 // railings on every ledge; the big "23" by the entrance.
 // Footprint: OSM w253721837; heights from its building parts (wings 10 m, north block 24 m, slab 26.7 m).
 import * as THREE from 'three';
-import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts, stick } from './kit.js';
+import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts, stick, boxGeo } from './kit.js';
 import { inside, post } from '../geom.js';
 import { fixedBike } from '../bike.js';
 import { edgeOf, placer, flag, totem, lit, planter } from './detail.js';
@@ -72,7 +72,7 @@ export default function citg({ building, solidMat }) {
       flat([[E - e * 8, 3.4], [E - e * 12, 3.4], [E - e * 13.2, 4.6], [E - e * 12, 5.6], [E - e * 7.2, 5.6]], '#2f6fc0', 0.03);
       flat([[E - e * 8.4, 3.7], [E - e * 11.8, 3.7], [E - e * 12.7, 4.6], [E - e * 11.8, 5.3], [E - e * 7.8, 5.3]], '#33424e', 0.05);
     }
-    for (let s = -F.L / 2 + 0.6; s < F.L / 2; s += 1.2) { const [x, z] = F.world(s, west * (F.W / 2 + 0.2)); S.push(std(new THREE.BoxGeometry(0.1, 2.2, 0.1).translate(x, y0 + 9.5, z), '#8f8675')); }
+    for (let s = -F.L / 2 + 0.6; s < F.L / 2; s += 1.2) { const [x, z] = F.world(s, west * (F.W / 2 + 0.2)); S.push(std(boxGeo(0.1, 2.2, 0.1).translate(x, y0 + 9.5, z), '#8f8675')); }
   }
   // every floor of the slab: a projecting concrete ledge and a yellow railing in front of the glass (user's photos)
   for (const [r, h] of [[slab, 22.9]]) {
@@ -88,13 +88,13 @@ export default function citg({ building, solidMat }) {
     const L = Math.hypot(p.bx - p.ax, p.bz - p.az), ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L;
     for (let t = 3; t < L - 1; t += 6) for (const sd of [-1, 1]) {
       const x = p.ax + ux * t - uz * (p.hw - 0.4) * sd, z = p.az + uz * t + ux * (p.hw - 0.4) * sd;
-      if (inside([ring], x, z)) { S.push(std(new THREE.BoxGeometry(0.7, p.clear, 0.7).translate(x, y0 + p.clear / 2, z), '#8f877c')); columns.push(post('ceg-column', x, z, 0.35, y0, p.clear)); }
+      if (inside([ring], x, z)) { S.push(std(boxGeo(0.7, p.clear, 0.7).translate(x, y0 + p.clear / 2, z), '#8f877c')); columns.push(post('ceg-column', x, z, 0.35, y0, p.clear)); }
     }
   }
   // the "23" by the entrance, on the slab's west face near the north end
   const [ex, ez] = at(10, 71.6), yaw = Math.atan2(-V[0], -V[1]);
-  S.push(std(new THREE.BoxGeometry(2.4, 3.4, 0.3).rotateY(yaw).translate(ex, y0 + 4.5, ez), '#2a2730'));
-  for (const [dx, w, h, y] of [[-0.55, 0.7, 0.18, 1.2], [0.55, 0.7, 0.18, 1.2]]) S.push(std(new THREE.BoxGeometry(w, h, 0.1).rotateY(yaw).translate(ex + Math.cos(yaw) * dx - V[0] * 0.2, y0 + 3.3 + y, ez - Math.sin(yaw) * dx - V[1] * 0.2), '#e94c8a'));
+  S.push(std(boxGeo(2.4, 3.4, 0.3).rotateY(yaw).translate(ex, y0 + 4.5, ez), '#2a2730'));
+  for (const [dx, w, h, y] of [[-0.55, 0.7, 0.18, 1.2], [0.55, 0.7, 0.18, 1.2]]) S.push(std(boxGeo(w, h, 0.1).rotateY(yaw).translate(ex + Math.cos(yaw) * dx - V[0] * 0.2, y0 + 3.3 + y, ez - Math.sin(yaw) * dx - V[1] * 0.2), '#e94c8a'));
   // the way in, between the two lecture-hall blocks (photos): the faculty's name on the slab, a wall of coloured glass, the
   // column with the building's number, flags, two-storey bike racks under the overhang, lamps everywhere
   const M = [], more = [], lot = (id, x, z, r, h) => more.push({ id, rings: [ccw([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]])], base: y0, top: y0 + h, h });

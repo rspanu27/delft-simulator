@@ -5,7 +5,7 @@
 //   over(x, z)    does a road, path, paved area, bridge deck or tram track lie here
 //   wet(x, z)     open water, where you cannot stand: further than the stone edge (0.4 m) from anything that lies over it
 // chains: the edges of everything that can lie over water, as lines; along() walks a line and reports its stretches.
-import { toPts, closest } from './geom.js';
+import { toPts } from './geom.js';
 import { cornerFan } from './junctions.js';
 
 const C = 8;
@@ -31,10 +31,11 @@ class Shapes {
   }
   at(x, z) {
     const c = this.cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)); if (!c) return false; if (c.full) return true;
-    for (const s of c.segs) if (closest(x, z, s[0], s[1], s[2], s[3])[2] < s[4]) return true;
-    for (const p of c.polys) { // how often is an edge crossed on the way from the middle of the square?
-      let on = p.in; const dx = x - p.x, dz = z - p.z;
-      for (const [ax, az, bx, bz] of p.e) if (((ax - p.x) * dz - (az - p.z) * dx > 0) !== ((bx - p.x) * dz - (bz - p.z) * dx > 0)) { const ex = bx - ax, ez = bz - az; if (((p.x - ax) * ez - (p.z - az) * ex > 0) !== ((x - ax) * ez - (z - az) * ex > 0)) on = !on; }
+    // asked hundreds of thousands of times while the campus is built: no lists are made here
+    for (let i = 0; i < c.segs.length; i++) { const s = c.segs[i], ex = s[2] - s[0], ez = s[3] - s[1], L = ex * ex + ez * ez, t = L ? Math.min(1, Math.max(0, ((x - s[0]) * ex + (z - s[1]) * ez) / L)) : 0, u = x - (s[0] + ex * t), v = z - (s[1] + ez * t); if (u * u + v * v < s[4]) return true; }
+    for (let j = 0; j < c.polys.length; j++) { // how often is an edge crossed on the way from the middle of the square?
+      const p = c.polys[j], dx = x - p.x, dz = z - p.z; let on = p.in;
+      for (let i = 0; i < p.e.length; i++) { const e = p.e[i], ax = e[0], az = e[1], bx = e[2], bz = e[3]; if (((ax - p.x) * dz - (az - p.z) * dx > 0) !== ((bx - p.x) * dz - (bz - p.z) * dx > 0)) { const ex = bx - ax, ez = bz - az; if (((p.x - ax) * ez - (p.z - az) * ex > 0) !== ((x - ax) * ez - (z - az) * ex > 0)) on = !on; } }
       if (on) return true;
     }
     return false;

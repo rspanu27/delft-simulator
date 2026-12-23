@@ -3,7 +3,8 @@
 GitHub Pages lets browsers keep files for 10 minutes. ES modules import each other by plain relative paths, so after a
 deploy a browser can run a new main.js against an old cached module (or the reverse). This rewrites the import map in
 index.html to point every src/**/*.js at "<file>?v=<hash of its content>", and the entry script
-the same way. Run it before each commit that changes code:  python tools/stamp.py
+the same way. It also lists them all as modulepreload: without that a browser finds out about each file only after reading
+the one that imports it, a long chain of waits on a slow connection. Run it before each commit that changes code:  python tools/stamp.py
 """
 import hashlib, json, pathlib, re
 
@@ -22,6 +23,10 @@ imap['imports'] = imports
 html = html[:m.start(2)] + '\n' + json.dumps(imap, indent=1) + '\n' + html[m.end(2):]
 html = re.sub(r'<script type="module" src="src/main\.js[^"]*"></script>',
               f'<script type="module" src="src/main.js?v={h(ROOT / "src" / "main.js")}"></script>', html)
+ready = [imap['imports']['three'], imap['imports']['three/addons/'] + 'utils/BufferGeometryUtils.js'] + [v for k, v in imports.items() if k.startswith('./src/')]
+links = '\n'.join(f'<link rel="modulepreload" href="{u}"' + (' crossorigin' if u.startswith('http') else '') + '>' for u in ready)
+html, n = re.subn(r'<!-- preload -->.*?<!-- /preload -->', lambda _: f'<!-- preload -->\n{links}\n<!-- /preload -->', html, flags=re.S)
+assert n == 1, 'index.html needs one <!-- preload --> ... <!-- /preload --> block after the import map'
 INDEX.write_text(html, encoding='utf-8')
 
 print(f'stamped {len(imports) - 2} modules')

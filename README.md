@@ -92,7 +92,8 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 ## Before each deploy
 
 ```sh
-python tools/stamp.py   # stamps every module with a content hash, so browsers never mix old and new files
+python tools/stamp.py   # stamps every module with a content hash, so browsers never mix old and new files,
+                        # and lists them for the browser to fetch all at once
 ```
 
 ## Re-bake the map
@@ -105,6 +106,11 @@ python fetch_streets.py               # data/streets.json (driving network, bus 
 The raw Overpass download is cached in `data/osm-outer.raw.json` (git-ignored); delete it to download again.
 
 ## Debugging
+
+Loading time: open `/tools/load.html?play` on the local server and call `await loadProfile()` in the console; it shows what
+each step of the start-up costs. Big meshes are collected in `Floats` (`src/geom.js`), not in plain arrays: that keeps the
+browser from spending seconds on tidying up memory. Shaders and big textures go to the graphics card while the campus is
+still being built (`warm()` in `src/main.js`).
 
 `window.toolkit` in the console: `go(x, z)`, `look(yaw, pitch)`, `step(n)`, `bench(n)`, `snap(name)`,
 `freeCam = { pos: [x, y, z], at: [x, y, z] }`, `info`, `env.state.hour = 21`, `env.state.weather = 'rain'`.

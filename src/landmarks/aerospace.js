@@ -4,7 +4,7 @@
 // columns beside low wings and a glazed blue entrance hall, set back from Kluyverweg behind trees.
 // Footprint: OSM w531561222; the slab is its 53 m part (w155200359), the low wings its 4 to 12 m parts.
 import * as THREE from 'three';
-import { walls, cap, band, merge, ccw, frame, offset, placeIn, gridMaterial, std } from './kit.js';
+import { walls, cap, band, merge, ccw, frame, offset, placeIn, gridMaterial, std, boxGeo } from './kit.js';
 import { makeParted } from './parted.js';
 import { post } from '../geom.js';
 
@@ -24,7 +24,7 @@ export default function aerospace(args) {
     G.push(walls(offset(r, -2.4), y0, y0 + LEGS, BLUE, { gridY: y0 + 1.6 }));
     solids.push({ id: 'aero-foot', rings: [offset(r, -2.4)], base: y0, top: y0 + LEGS, h: LEGS, passages: args.building.passages }, { id: 'aero-slab', rings: [r], base: y0 + LEGS, minY: y0 + LEGS, mh: LEGS, top: y0 + H, h: H - LEGS });
     S.push(cap([r], y0 + LEGS, '#c9d2d6', true));
-    for (let s = -F.L / 2 + 1; s <= F.L / 2 - 0.9; s += (F.L - 2) / 8) for (const t of [-F.W / 2 + 0.8, F.W / 2 - 0.8]) { S.push(placeIn(F, std(new THREE.BoxGeometry(0.55, LEGS, 0.55).translate(0, LEGS / 2, 0), BLUE), s, t, y0)); solids.push(post('aero-leg', ...F.world(s, t), 0.28, y0, LEGS)); }
+    for (let s = -F.L / 2 + 1; s <= F.L / 2 - 0.9; s += (F.L - 2) / 8) for (const t of [-F.W / 2 + 0.8, F.W / 2 - 0.8]) { S.push(placeIn(F, std(boxGeo(0.55, LEGS, 0.55).translate(0, LEGS / 2, 0), BLUE), s, t, y0)); solids.push(post('aero-leg', ...F.world(s, t), 0.28, y0, LEGS)); }
     // thirteen storeys: strips of blue glass between white bands that stand proud, stopping short of the white corners
     const ch = 3.55;
     G.push(walls(r, y0 + LEGS, y0 + top, WHITE, { gridY: y0 + LEGS, cell: [2.4, 3.55], margin: 1.5 }));

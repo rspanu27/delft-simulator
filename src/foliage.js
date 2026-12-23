@@ -111,7 +111,7 @@ class Mesh { // a little triangle bag
   }
   // a leaf mass: an uneven ball (far trees, cores, shadows)
   lump(c, r, detail, shade, tint, mid) {
-    const g = new THREE.IcosahedronGeometry(1, detail).toNonIndexed(), a = g.attributes.position, q = V(0, 0, 0);
+    const g = new THREE.IcosahedronGeometry(1, detail), a = g.attributes.position, q = V(0, 0, 0);
     for (let i = 0; i < a.count; i++) { q.fromBufferAttribute(a, i); const h = Math.sin(Math.round(q.x * 97) * 12.9 + Math.round(q.y * 61) * 78.2 + Math.round(q.z * 43) * 37.7) * 43758.5, k = 0.84 + 0.28 * (h - Math.floor(h)); const w = V(c.x + q.x * k * r.x, c.y + q.y * k * r.y, c.z + q.z * k * r.z), n = w.clone().sub(mid).normalize(), s = shade * (0.8 + 0.28 * (q.y * 0.5 + 0.5)); this.v(w, n, [s * tint[0], s * tint[1], s * tint[2]], 1, [0, 0, 0]); }
   }
   card(c, right, up, w, h, cell, normal, col, bendy = 0.45) {

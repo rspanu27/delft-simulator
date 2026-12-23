@@ -4,7 +4,7 @@
 // wing beside it has white frames round black panels. The map says where on the square there is a cafe, a bar, a kitchen
 // and a shop (in the foot of the tower); how they look inside is made up, and they carry plain names, not the owners'.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, gridMaterial, stick } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, gridMaterial, stick, boxGeo } from './kit.js';
 import { edges, edgeOf, placer, front, room, table, shelf, planter, railing, pendant, lit, box, pole, group } from './detail.js';
 
 const near = (E, x, z) => E.reduce((m, e) => { const [px, pz] = e.at(e.L / 2), d = Math.hypot(px - x, pz - z); return !m || d < m.d ? { d, e } : m; }, null).e;
@@ -23,7 +23,7 @@ export function shop(S, G, M, solids, e, s0, s1, y0) {
   const put = placer(S, e, y0), H = 3.35, m = (s0 + s1) / 2, D = 8.5;
   room(S, e, s0, s1, D, y0, 0.08, H, { floor: '#6e6c69', wall: '#3a3c3e', back: '#4a4c4e', ceil: '#1d1f21', lamps: 7, rows: 3, lamp: '#ffffff' });
   front(S, G, e, s0, m - 1.3, y0, 0.08, H, { step: 1.6, rails: [2.45], frame: '#1f2225' }); front(S, G, e, m + 1.3, s1, y0, 0.08, H, { step: 1.6, rails: [2.45], frame: '#1f2225' }); front(S, G, e, m - 1.3, m + 1.3, y0, 2.45, H, { step: 2.6, frame: '#1f2225' });
-  for (const q of [-1.22, 1.22]) { const [x, z] = e.at(m + q, -0.1); G.push(std(new THREE.BoxGeometry(0.9, 2.3, 0.03).rotateY(e.yaw).translate(x, y0 + 1.25, z), '#a9c4c6')); } put(m, -0.7, 0.1, 2.2, 0.03, 1.1, '#2b2d2f'); // the sliding doors stand open
+  for (const q of [-1.22, 1.22]) { const [x, z] = e.at(m + q, -0.1); G.push(std(boxGeo(0.9, 2.3, 0.03).rotateY(e.yaw).translate(x, y0 + 1.25, z), '#a9c4c6')); } put(m, -0.7, 0.1, 2.2, 0.03, 1.1, '#2b2d2f'); // the sliding doors stand open
   put(m, 0.12, H + 0.45, s1 - s0, 0.9, 0.24, '#26292b'); M.push(lit('Shop', 0.78, e, m, 0.26, y0 + H + 0.45, { color: '#ffffff', weight: 700, glow: 1 }));
   { const [x, z] = e.at(s1 - 0.3, 0.85); box(S, x, y0 + 2.95, z, 0.12, 0.7, 1.1, e.yaw, '#2f7d5a', 0.08); for (const k of [1, -1]) { const t = lit('Shop', 0.4, e, s1 - 0.3, 0.85, y0 + 2.95, { color: '#ffffff', weight: 700, glow: 1 }); t.rotation.y += k * Math.PI / 2; t.position.x += e.u[0] * 0.07 * k; t.position.z += e.u[1] * 0.07 * k; M.push(t); } }
   // inside: the wall of cold drinks, shelves across, self-checkouts, the bakery with its lamps, baskets, crates
@@ -36,7 +36,7 @@ export function shop(S, G, M, solids, e, s0, s1, y0) {
   for (let k = 0; k < 5; k++) put(m - 1.75, -1.1, 0.22 + k * 0.09, 0.46, 0.08, 0.32, '#c8302f'); for (let k = 0; k < 3; k++) put(s0 + 0.8, -4.2 - k * 0.55, 0.3, 0.5, 0.38, 0.45, '#2f6b3a');
   // on the pavement: crates of fruit, a sign, a bin and a bench
   const O = placer(S, e, y0); for (let k = 0; k < 4; k++) { const s = m + 2.1 + k * 0.72; O(s, 0.75, 0.55, 0.66, 0.24, 0.5, '#9a7a4e'); O(s, 0.75, 0.24, 0.6, 0.45, 0.42, '#7d623d'); for (let q = 0; q < 6; q++) { const [x, z] = e.at(s - 0.2 + (q % 3) * 0.2, 0.64 + Math.floor(q / 3) * 0.2); S.push(std(new THREE.SphereGeometry(0.095, 7, 5).translate(x, y0 + 0.72, z), ['#d8432e', '#e8a22c', '#79b041', '#e9d24a'][k])); } } solids.push({ id: 'shop-crates', rings: [ccw([e.at(m + 1.7, 0.4), e.at(m + 4.7, 0.4), e.at(m + 4.7, 1.05), e.at(m + 1.7, 1.05)])], base: y0, top: y0 + 0.8, h: 0.8 });
-  { const [x, z] = e.at(m - 2.4, 1.9); for (const k of [-1, 1]) S.push(std(new THREE.BoxGeometry(0.6, 1.0, 0.03).rotateX(0.2 * k).translate(0, 0.5, 0.11 * k).rotateY(e.yaw).translate(x, y0, z), '#23262a')); const t = lit('broodje', 0.17, e, m - 2.4, 2.13, y0 + 0.62, { color: '#ffffff' }); t.rotation.order = 'YXZ'; t.rotation.x = -0.2; M.push(t); solids.push(post('shop-board', x, z, 0.32, y0, 1)); }
+  { const [x, z] = e.at(m - 2.4, 1.9); for (const k of [-1, 1]) S.push(std(boxGeo(0.6, 1.0, 0.03).rotateX(0.2 * k).translate(0, 0.5, 0.11 * k).rotateY(e.yaw).translate(x, y0, z), '#23262a')); const t = lit('broodje', 0.17, e, m - 2.4, 2.13, y0 + 0.62, { color: '#ffffff' }); t.rotation.order = 'YXZ'; t.rotation.x = -0.2; M.push(t); solids.push(post('shop-board', x, z, 0.32, y0, 1)); }
 }
 
 export default function sw2low({ building, solidMat }) {

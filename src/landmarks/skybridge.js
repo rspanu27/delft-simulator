@@ -2,7 +2,7 @@
 // photos: a long glass tube on a dark deck, red steel trusses zig-zagging inside the glass, carried on red columns.
 // Footprints: OSM w968533578, w968533580 (building:min_level 1); you can walk and cycle underneath.
 import * as THREE from 'three';
-import { std, walls, cap, merge, ccw, frame, gridMaterial, clearGlass } from './kit.js';
+import { std, walls, cap, merge, ccw, frame, gridMaterial, clearGlass, boxGeo } from './kit.js';
 import { edgeOf, placer } from './detail.js';
 
 import { post } from '../geom.js';
@@ -27,12 +27,12 @@ export default function skybridge({ building, solidMat }) {
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
       S.push(std(g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), RED));
     }
-    for (const y of [y0 + 0.6, y1 - 0.4]) { const [x, z] = F.world(0, t); S.push(std(new THREE.BoxGeometry(F.L, 0.2, 0.2).rotateY(F.yaw - Math.PI / 2).translate(x, y, z), RED)); }
+    for (const y of [y0 + 0.6, y1 - 0.4]) { const [x, z] = F.world(0, t); S.push(std(boxGeo(F.L, 0.2, 0.2).rotateY(F.yaw - Math.PI / 2).translate(x, y, z), RED)); }
   }
   // red columns at both ends
   const solids = [];
   for (const s of [-F.L / 2 + 0.6, F.L / 2 - 0.6]) for (const t of [-F.W / 2 + 0.4, F.W / 2 - 0.4]) {
-    const [x, z] = F.world(s, t); S.push(std(new THREE.BoxGeometry(0.5, y0 - building.base, 0.5).translate(x, building.base + (y0 - building.base) / 2, z), RED)); solids.push(post('bridge-column', x, z, 0.25, building.base, y0 - building.base));
+    const [x, z] = F.world(s, t); S.push(std(boxGeo(0.5, y0 - building.base, 0.5).translate(x, building.base + (y0 - building.base) / 2, z), RED)); solids.push(post('bridge-column', x, z, 0.25, building.base, y0 - building.base));
   }
   const glassMat = gridMaterial({ cell: [b / 2, h], glass: [0.94, 0.9], frameHex: '#2f3337', glassHex: '#6f8894', lit: 0.8 });
   const group = new THREE.Group();
@@ -57,6 +57,6 @@ function footbridge({ building, solidMat }, a, b, { W, LO, TOP, side, roof, post
   const y0 = building.base, S = [], G = [], e = edgeOf(a, b), put = placer(S, e, y0), L = e.L, m = L / 2;
   building.mh = LO; building.minY = y0 + LO; delete building.passages; // people pass underneath
   put(m, 0, LO + 0.2, L, 0.4, W * 2, side); put(m, 0, TOP - 0.14, L, 0.28, W * 2 + 0.3, roof); put(m, 0, TOP + 0.02, L, 0.04, W * 2, '#6d6f70'); put(m, 0, LO + 0.43, L, 0.06, W * 2 - 0.4, '#5d5a55'); put(m, 0, TOP - 0.31, L, 0.06, 0.16, '#fff0cf', 0.9);
-  for (const s of [-1, 1]) { put(m, s * (W - 0.1), LO + 0.65, L, 0.9, 0.2, side); put(m, s * (W + 0.02), LO + 1.13, L, 0.08, 0.12, post[0]); const [x, z] = e.at(m, s * (W - 0.1)), h = TOP - 0.28 - LO - 1.1; G.push(std(new THREE.BoxGeometry(L, h, 0.02).rotateY(e.yaw).translate(x, y0 + LO + 1.1 + h / 2, z), '#a9c4c6')); for (let q = 0; q <= Math.round(L / 1.62); q++) put(L * q / Math.round(L / 1.62), s * (W - 0.06), (LO + 1.1 + TOP - 0.28) / 2, 0.22, h, 0.18, post[q % 3 ? 0 : 1]); }
+  for (const s of [-1, 1]) { put(m, s * (W - 0.1), LO + 0.65, L, 0.9, 0.2, side); put(m, s * (W + 0.02), LO + 1.13, L, 0.08, 0.12, post[0]); const [x, z] = e.at(m, s * (W - 0.1)), h = TOP - 0.28 - LO - 1.1; G.push(std(boxGeo(L, h, 0.02).rotateY(e.yaw).translate(x, y0 + LO + 1.1 + h / 2, z), '#a9c4c6')); for (let q = 0; q <= Math.round(L / 1.62); q++) put(L * q / Math.round(L / 1.62), s * (W - 0.06), (LO + 1.1 + TOP - 0.28) / 2, 0.22, h, 0.18, post[q % 3 ? 0 : 1]); }
   const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat), clearGlass(null, 0, 0, { list: G })); return { object: g };
 }

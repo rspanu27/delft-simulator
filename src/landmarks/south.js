@@ -8,7 +8,7 @@
 //   Reactor Institute: the panelled metal dome, a sky-blue box on its flank, low concrete wings, the tall chimney.
 //   HollandPTC: a white frame over the water, strips of windows at one end, glass and brown slats at the other.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions, stick } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions, stick, boxGeo } from './kit.js';
 import { edgeOf, placer, table, shelf, pendant, planter, lit } from './detail.js';
 import { partedParts } from './parted.js';
 import { label } from '../label.js';
@@ -16,7 +16,7 @@ import { label } from '../label.js';
 // one straight wall from a to b, facing the way an outline's wall does, with whole window cells
 const wall = (a, b, y0, y1, hex, o = {}) => walls([a, b], y0, y1, hex, { ...o, skip: p => p === b });
 const RIB = '#757b82', PALE = '#b3babf', ROOF = '#6d7072';
-const boxAt = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(new THREE.BoxGeometry(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
+const boxAt = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(boxGeo(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
 const ribbed = o => gridMaterial({ cell: [3.3, 3.5], glass: [0.56, 0.42], frameHex: '#f0f1f0', glassHex: '#52646f', lit: 0.4, deep: 0.1, bars: [2, 1], boards: 0.17, ...o });
 const flat = (S, ring, y, trim = '#8d9296') => { S.push(cap([ring], y, ROOF), ...band(ring, y - 0.15, y + 0.45, 0.08, trim)); };
 
@@ -58,7 +58,7 @@ export function fellowship({ building, solidMat }) {
     const P = [[72, 4.2], [79.5, 9.6], [87, 4.4], [94.5, 9.6], [102, 5.0]].map(([s, t]) => at(s, t)); for (const [k, [x, z]] of P.entries()) { S.push(std(new THREE.CylinderGeometry(0.045, 0.06, 3.9, 8).translate(x, y0 + 1.95, z), '#e6e9e9')); solids.push({ id: `fel-pole-${k}`, rings: [ccw([[x - 0.1, z - 0.1], [x + 0.1, z - 0.1], [x + 0.1, z + 0.1], [x - 0.1, z + 0.1]])], base: y0, top: y0 + 3.9, h: 3.9 }); if (!k) continue; let q = null; for (let j = 0; j <= 14; j++) { const f = j / 14, c = [P[k - 1][0] + (x - P[k - 1][0]) * f, y0 + 3.8 - Math.sin(f * Math.PI) * 0.7, P[k - 1][1] + (z - P[k - 1][1]) * f]; if (q) S.push(stick(q, c, 0.015, 0.015, '#2a2d30')); if (j % 2) S.push(std(new THREE.SphereGeometry(0.07, 8, 6).translate(c[0], c[1] - 0.08, c[2]), '#ffe2ac', 1)); q = c; } }
     planter(S, e, ...spot(70.2, 5.2), y0, 2.4, { hex: '#d9dad6', h: 0.6, d: 0.6 }); planter(S, e, ...spot(105, 5.2), y0, 2.0, { hex: '#d9dad6', h: 0.6, d: 0.6 }); for (const [id, s, w] of [['a', 70.2, 1.2], ['b', 105, 1.0]]) solids.push({ id: `fel-planter-${id}`, rings: [ccw([at(s - w, 4.9), at(s + w, 4.9), at(s + w, 5.5), at(s - w, 5.5)])], base: y0, top: y0 + 0.9, h: 0.9 }); }
   // roof: two plant rooms and ducts
-  const R = frame(ring); for (const [s, t, l, d] of [[-22, 1, 10, 5], [14, 0, 7, 4]]) S.push(placeIn(R, std(new THREE.BoxGeometry(l, 2.4, d).translate(0, 1.2, 0), '#9aa0a4'), s, t, y0 + H));
+  const R = frame(ring); for (const [s, t, l, d] of [[-22, 1, 10, 5], [14, 0, 7, 4]]) S.push(placeIn(R, std(boxGeo(l, 2.4, d).translate(0, 1.2, 0), '#9aa0a4'), s, t, y0 + H));
   const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), ribbed()), new THREE.Mesh(merge(V), ribbed({ boards: 0 })), new THREE.Mesh(merge(D), gridMaterial({ cell: [1.55, 3.5], glass: [0.93, 0.93], frameHex: '#1d2023', glassHex: '#3b4a52', lit: 0.85 })), pane, name, ...fel);
   // what stops you: the outline with the entrance cut in and the restaurant added
   const i = ring.findIndex((p, k) => west(p, ring[(k + 1) % ring.length])), out = [];
@@ -127,7 +127,7 @@ export function proton({ building, solidMat }) { // HollandPTC
   const yaw = Math.atan2(nx, nz); for (let k = 0; k < 20; k++) { const t = 0.02 + k * 0.0105, [x, z] = at(t); boxAt(S, x + nx * 0.2, y0 + 4.3, z + nz * 0.2, 0.14, 8.4, 0.22, yaw, '#7a4e35'); }
   const t = label('HollandPTC', 1.3, { color: '#2b4fa0', weight: 700 }); { const [x, z] = at(0.2); t.position.set(x + nx * 0.24, y0 + H - 0.5, z + nz * 0.24); t.rotation.y = yaw; }
   { const [x, z] = at(0.06); for (let k = 0; k < 4; k++) S.push(std(new THREE.CylinderGeometry(1.25 - k * 0.1, 1.25 - k * 0.1, 0.1, 6).rotateX(Math.PI / 2).rotateY(yaw).translate(x + nx * (0.3 + k * 0.12), y0 + H - 0.3 + k * 0.1, z + nz * (0.3 + k * 0.12)), k % 2 ? '#2f86cf' : '#1f6fb8')); }
-  const f = frame(ring); S.push(placeIn(f, std(new THREE.BoxGeometry(24, 4.5, 26).translate(0, 2.25, 0), '#dcdcd7'), -14, 0, y0 + H));
+  const f = frame(ring); S.push(placeIn(f, std(boxGeo(24, 4.5, 26).translate(0, 2.25, 0), '#dcdcd7'), -14, 0, y0 + H));
   const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), gridMaterial({ cell: [3.0, 3.7], glass: [0.9, 0.44], frameHex: '#565c60', glassHex: '#4d626e', lit: 0.4, bars: [4, 1] })), new THREE.Mesh(merge(D), gridMaterial({ cell: [1.5, 4.35], glass: [0.94, 0.95], frameHex: '#2a2e31', glassHex: '#4a6672', lit: 0.8 })), t);
   return { object: g };
 }

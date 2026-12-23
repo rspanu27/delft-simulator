@@ -12,7 +12,7 @@
 //   Bouwcampus: long window strips between brick ends, and the pale brick tower behind.
 //   The Ridge: no photo found; six storeys of brick with French balconies is a guess.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, stick, skirt, clearGlass, gridMaterial, passageParts } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, stick, skirt, clearGlass, gridMaterial, passageParts, boxGeo } from './kit.js';
 import { inside, closest, passageAt, post } from '../geom.js';
 import { shop } from './sw2.js';
 import { front, room, table, shelf, planter, pendant, railing, placer, lit, totem } from './detail.js';
@@ -20,7 +20,7 @@ import { label } from '../label.js';
 
 const block = (id, ring, y, h, b = null) => ({ id, rings: [ring], base: y, top: y + h, h, ...(b?.passages ? { passages: b.passages } : {}) });
 const ROOF = '#66696b', ring0 = b => ccw(b.rings[0].map(p => [...p])), one = (a, b, y0, y1, hex, o = {}) => walls([a, b], y0, y1, hex, { ...o, skip: p => p === b });
-const box = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(new THREE.BoxGeometry(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
+const box = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(boxGeo(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
 const pole = (S, x, y0, y1, z, r, hex, n = 12) => S.push(std(new THREE.CylinderGeometry(r, r, y1 - y0, n).translate(x, (y0 + y1) / 2, z), hex));
 const edges = r => r.map((a, i) => { const b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; return { a, b, L, u, n: [u[1], -u[0]], yaw: Math.atan2(-u[1], u[0]), at: (s, t = 0) => [a[0] + u[0] * s + u[1] * t, a[1] + u[1] * s - u[0] * t] }; });
 const done = (S, solidMat, ...more) => { const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat)); for (const m of more) if (m) g.add(Array.isArray(m) ? new THREE.Mesh(merge(m[0]), m[1]) : m); return g; };
