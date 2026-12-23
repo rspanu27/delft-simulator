@@ -21,7 +21,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   };
   const input = {
     aim(f) { const [x, z] = player.state.wish || [0, 0]; return [x * f.X[0] + z * f.X[1], x * f.Z[0] + z * f.Z[1]]; }, // the way you steer, in the field's frame
-    hard: () => player.state.sprint,
+    hard: () => player.state.down && player.state.held > 0.17, // the button is still down when you hit: a tap is shorter
   };
   const base = { scene, group, crowd, audio, player, input, hud, net, fine: !mobile };
   const plans = [
@@ -34,12 +34,12 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   const h = host && { char: createCharacter({ ...randomLook(), top: 3, topStyle: 0, extra: 0 }, { fine: !mobile }), rig: new THREE.Group() }; let hostAt = 0;
   if (h) { h.rig.add(h.char.root); h.rig.position.set(host[0][0], 0.03, host[0][1]); h.rig.rotation.y = host[1]; group.add(h.rig); crowd.body({ x: host[0][0], z: host[0][1], r: 0.28 }); }
 
-  let me = null; const told = new Set(); // the game you are in; games explained already
+  let me = null, away = 0; const told = new Set(); // the game you are in; games explained already
   const near = (f, x, z) => Math.hypot(f.c[0] - x, f.c[1] - z);
   function join(p) {
-    if (me) leave(); me = p; const [, z] = p.f.local(player.pos.x, player.pos.z), st = player.state; Object.assign(st, { vx: 0, vz: 0, bikeV: 0, zoom: p.game.kind === 'football' ? 8 : 6.5 }); st.onAct = () => p.game.press();
+    if (me) leave(); me = p; away = 0; const [, z] = p.f.local(player.pos.x, player.pos.z), st = player.state; Object.assign(st, { vx: 0, vz: 0, bikeV: 0, zoom: p.game.kind === 'football' ? 8 : 6.5 }); st.onAct = () => p.game.press();
     p.game.join(z || 1); if (p.game.kit) wear(p.game.kit); shown = ''; el.classList.remove('hidden'); document.body.classList.add('playing'); hint = '';
-    const how = { tennis: ['Stand on the yellow ring and hit as the ball arrives. The way you steer is where it goes.', '{Shift} hits harder.'], volleyball: ['Stand on the yellow ring and hit as the ball comes down. Pass, set, then attack.', '{Shift} sends it straight over the net.'], football: ['Run into the ball to dribble. Steer to aim, then kick. Without the ball, call for it or tackle.', '{Shift} shoots hard.'] }[p.game.kind];
+    const how = { tennis: ['Stand on the yellow ring and hit as the ball arrives. The way you steer is where it goes.', 'Keep it down until you hit for a harder shot.'], volleyball: ['Stand on the yellow ring and hit as the ball comes down. Pass, set, then attack.', 'Keep it down to send it straight over the net.'], football: ['Run into the ball to dribble. Steer to aim, then kick. Without the ball, call for it or tackle.', 'Keep it down to shoot hard.'] }[p.game.kind];
     el.querySelector('.stop').innerHTML = _t('{E} to stop');
     if (!told.has(p.game.kind)) { told.add(p.game.kind); toast(`${_t(how[0])}<br>${_t(mobile ? '{Space} plays the ball.' : '{Space} or click plays the ball.')} ${_t(how[1])}`); }
   }
@@ -49,7 +49,9 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   let peersAt = 0;
   function update(dt, focus, hour, playing) {
     const t = performance.now() / 1000, open = hour >= 8 && hour < 23, R = mobile ? 90 : 140; dt = Math.min(dt, 0.05); let built = false;
-    if (me) { const [x, z] = me.f.local(player.pos.x, player.pos.z); if (!me.game.inside(x, z) || player.mode !== 'walk') { const k = me.game.kind; leave(); if (playing) toast(_t(`You left the ${NAME[k]}.`)); } }
+    if (me) { const [x, z] = me.f.local(player.pos.x, player.pos.z); // chase the ball as far as you like while it is in play; walk off, and after a few seconds they go on without you
+      if (me.game.inside(x, z) || me.game.S.phase === 'rally') away = 0; else { if (away < 0.8 && away + dt >= 0.8) hud.say('Back to the field!'); away += dt; }
+      if (away > 4 || !me.game.inside(x, z, 9) || player.mode !== 'walk') { const k = me.game.kind; leave(); if (playing) toast(_t(`You left the ${NAME[k]}.`)); } }
     peersAt -= dt; const ps = peersAt <= 0 ? (peersAt = 0.5, [...net.peers.values()].filter(p => p.body?.on)) : null; if (ps && me) me.game.peers?.(ps);
     for (const p of plans) {
       const d = near(p.f, focus.x, focus.z), awake = (d < R + (p.awake ? 15 : 0) && open) || p === me;

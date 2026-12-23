@@ -21,6 +21,7 @@ export function createPlayer({ camera, dom, world, look }) {
   const st = {
     yaw: 0, camYaw: 0, camPitch: -0.12, vy: 0, ground: true, phase: 0, camDist: 5, zoom: 5, mode: 'walk',
     speed: 0, bikeV: 0, bikeDist: 0, lean: 0, wave: 0, waveT: 0, t: 0, idleMouse: 0, seat: null, climb: null, photo: null, sprint: false,
+    down: false, held: 0, // the key that jumps, or plays the ball: is it down, and for how long already
     vx: 0, vz: 0, v: 0, land: 0, halt: 0, act: null, face: null, stance: 0, carry: false, pace: 1, look: 0,
   };
   const body = world.crowd?.body({ kind: 'player', r: R }); let ghost = new Set(); // ghost: things you are already inside (your bike among the others in a rack): they stop you only once you are clear of them
@@ -34,16 +35,18 @@ export function createPlayer({ camera, dom, world, look }) {
   addEventListener('keydown', e => {
     if (e.target?.tagName === 'INPUT') return;
     keys.add(e.code);
-    if (e.code === 'Space' && !e.repeat) jump();
+    if (e.code === 'Space' && !e.repeat) { hold(true); jump(); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => { keys.clear(); hold(false); });
+  addEventListener('keyup', e => { if (e.code === 'Space') hold(false); });
   addEventListener('mousemove', e => { if (document.pointerLockElement === dom) addLook(e.movementX, e.movementY); });
   dom.addEventListener('wheel', e => { if (st.mode === 'ride') st.rideOut = e.deltaY > 0; else st.zoom = THREE.MathUtils.clamp(st.zoom * (1 + Math.sign(e.deltaY) * 0.12), 2.2, 16); e.preventDefault(); }, { passive: false });
   function addLook(dx, dy, k = 0.0025) {
     const inv = world.settings?.invertY ? -1 : 1, sens = world.settings?.sensitivity ?? 1;
     st.camYaw -= dx * k * sens; st.camPitch = THREE.MathUtils.clamp(st.camPitch - dy * k * sens * inv, -1.25, 0.85); st.idleMouse = 0;
   }
+  function hold(on) { st.down = on; if (on) st.held = 0; }
   function jump() {
     if (st.onAct) return st.onAct();                       // in a game this key plays the ball (sports/)
     if (st.mode === 'walk' && st.ground) { st.vy = 5.4; st.ground = false; }
@@ -105,8 +108,8 @@ export function createPlayer({ camera, dom, world, look }) {
     const out = { x: pos.x, z: pos.z, yaw: st.yaw, color: bikeColor };
     if (bike) { tilt.remove(bike.group); bike = null; }
     tilt.rotation.z = 0; st.lean = 0;
-    // step off to the side
-    pos.x += Math.cos(st.yaw) * 0.8; pos.z -= Math.sin(st.yaw) * 0.8;
+    // step off to the side, the right one if there is room: not off a bridge and not through its railing
+    for (const s of [0.8, -0.8]) { const x = pos.x + Math.cos(st.yaw) * s, z = pos.z - Math.sin(st.yaw) * s; if ((world.water(x, z) && groundAt(x, z, pos.y) < 0.6) || world.crowd?.hit(x, z, 0.25, pos.y) || world.crowd?.hit((x + pos.x) / 2, (z + pos.z) / 2, 0.1, pos.y)) continue; pos.x = x; pos.z = z; break; }
     st.mode = 'walk'; st.bikeV = 0; st.zoom = Math.min(st.zoom, 5.5); loosen();
     return out;
   }
@@ -135,7 +138,7 @@ export function createPlayer({ camera, dom, world, look }) {
 
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3(), pivot = new THREE.Vector3(), dir = new THREE.Vector3();
   function update(dt) {
-    dt = Math.min(dt, 0.05); st.t += dt; st.idleMouse += dt;
+    dt = Math.min(dt, 0.05); st.t += dt; st.idleMouse += dt; if (st.down) st.held += dt;
     fwd.set(-Math.sin(st.camYaw), 0, -Math.cos(st.camYaw)); right.set(-fwd.z, 0, fwd.x);
     move.set(0, 0, 0);
     if (keys.has('KeyW') || keys.has('ArrowUp')) move.add(fwd);
@@ -281,7 +284,7 @@ export function createPlayer({ camera, dom, world, look }) {
     rig, pos, state: st, input, character: char, update, addLook, keys,
     get mode() { return st.mode; }, get speed() { return st.speed; }, get yaw() { return st.yaw; },
     get busy() { return st.mode !== 'walk'; }, get bikeColor() { return bikeColor; },
-    ride, endRide, mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump, act, body,
+    ride, endRide, mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump, hold, act, body,
     go(x, z) { endRide(); pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.vx = st.vz = 0; st.mode = 'walk'; loosen(); },
     // travel (the map, the journal): get up first if seated or on the letters, keep the bike if riding, and land on
     // the highest walkable surface there (a roof you can walk on, not the ground under it)

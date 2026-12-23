@@ -32,8 +32,8 @@ function frameParts() {
     tag(tube(head, bb, 0.026), F, 1), tag(tube([0, 0.7, -0.42], [0, 0.5, 0.05], 0.022), F, 1), // step-through frame
     tag(tube(seat, bb, 0.024), F, 1), tag(tube(bb, rear), F, 1), tag(tube(seat, rear, 0.018), F, 1),
     tag(tube(head, front, 0.02), F, 1), tag(tube([0, 0.95, -0.46], head, 0.024), F, 1),
-    tag(tube([-0.27, 1.02, -0.36], [0.27, 1.02, -0.36], 0.014), '#2a2a2a', 0), // bars, swept back
-    tag(tube([0, 0.95, -0.46], [0, 1.02, -0.36], 0.016), '#2a2a2a', 0),
+    tag(tube([0, 0.95, -0.46], [0, 1.05, -0.45], 0.018), '#aeb4b8', 0), // the stem and the bars, swept back to the grips
+    ...[-1, 1].flatMap(s => [tag(tube([0, 1.05, -0.45], [s * 0.19, 1.06, -0.47], 0.015), '#aeb4b8', 0), tag(tube([s * 0.19, 1.06, -0.47], [s * 0.26, 1.03, -0.39], 0.015), '#aeb4b8', 0), tag(tube([s * 0.258, 1.032, -0.4], [s * 0.285, 1.0, -0.27], 0.023), '#1d1d1f', 0)]),
     tag(new THREE.BoxGeometry(0.16, 0.05, 0.26).translate(0, 0.86, 0.14), '#3a2e28', 0),   // saddle
     tag(new THREE.BoxGeometry(0.16, 0.012, 0.34).translate(0, 0.76, 0.56), F, 1),           // rack
     tag(tube([0, 0.76, 0.4], [0, R, WB], 0.01), F, 1),
@@ -48,6 +48,11 @@ export function parkedGeometry() {
   const parts = [...frameParts(), ...wheel().map(g => g.translate(0, R, WB)), ...wheel().map(g => g.translate(0, R, -WB)),
     tag(new THREE.BoxGeometry(0.04, 0.04, 0.24).rotateX(0.5).translate(-0.06, 0.25, 0.02), '#2a2a2a', 0)]; // kickstand
   return mergeGeometries(parts);
+}
+// the same bike in one colour, to build into a landmark (racks where the bikes belong to the building): not for riding
+export function fixedBike(hex) {
+  const g = parkedGeometry(), col = g.attributes.color, t = g.attributes.aTint, c = new THREE.Color(hex); for (let i = 0; i < col.count; i++) if (t.getX(i) > 0.5) col.setXYZ(i, c.r, c.g, c.b);
+  g.deleteAttribute('aTint'); return g;
 }
 
 const material = solidMaterial({ tintAttr: true, glow: false, side: THREE.DoubleSide });

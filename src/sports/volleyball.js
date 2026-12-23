@@ -67,7 +67,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
     if (S.phase === 'serve' && server() === S.me) { if (!S.toss) { S.toss = true; player.act('serve', () => { S.toss = false; if (S.phase === 'serve') serve(S.me, input.aim(f)); }); } return; }
     if (player.state.act || S.swing) return; if (S.phase !== 'rally' || S.last === S.me || !ball.live) return player.act('bump');
     const p = pos(S.me), own = S.side === team(S.me), n = own ? S.touches : 0; if (n > 2) return player.act('bump');
-    const now = input.hard() || n === 2, want = now ? 2.55 : n === 1 ? 2.05 : 0.9; let best = null;
+    const now = n === 2, want = now ? 2.55 : n === 1 ? 2.05 : 0.9; let best = null;
     for (const [t, x, y, z, b] of ball.path(0.55)) { if (t < 0.05 || b || y > 2.95 || y < 0.25 || z * sd(S.me) < -0.1) continue; const d = Math.hypot(x - p.x, z - p.z), c = d + Math.abs(y - want) * 0.55 + t * 0.15; if (d < 1.9 && (!best || c < best.c)) best = { c, t, x, y, z, d }; }
     if (!best) return player.act(n === 1 ? 'set' : 'bump');
     const kind = best.y > 2.25 && now ? 'spike' : best.y > 1.55 ? 'set' : 'bump', T = ACTS[kind].time * ACTS[kind].hit, dx = best.x - p.x, dz = best.z + sd(S.me) * (kind === 'set' ? 0.12 : 0.4) - p.z, l = Math.hypot(dx, dz) || 1, k = Math.min(1, 1 / l);
@@ -85,7 +85,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
     if (S.phase === 'rally' || S.phase === 'over') {
       const z0 = ball.z, hit = ball.step(dt);
       if (z0 * ball.z < 0 && ball.y < NET + 0.02 && Math.abs(ball.x) < 4.5) { ball.z = Math.sign(z0) * 0.12; ball.vz *= -0.12; ball.vx *= 0.4; ball.vy = Math.min(ball.vy, 0) * 0.5; audio.call('net', here()); if (S.phase === 'rally') assign(); }
-      if (Math.abs(ball.x) > 7) { ball.x = Math.sign(ball.x) * 7; ball.vx *= -0.2; } if (Math.abs(ball.z) > 13) { ball.z = Math.sign(ball.z) * 13; ball.vz *= -0.2; }
+      if (Math.abs(ball.x) > 9) { ball.x = Math.sign(ball.x) * 9; ball.vx *= -0.2; } if (Math.abs(ball.z) > 13) { ball.z = Math.sign(ball.z) * 13; ball.vz *= -0.2; }
       if (hit) audio.call('bounce', here());
       if (hit && S.phase === 'rally') { const inside = Math.abs(ball.x) < HW + 0.12 && Math.abs(ball.z) < HL + 0.12, on = ball.z > 0 ? 1 : 0, by = team(S.last), w = inside ? 1 - on : 1 - by; point(w, S.me < 0 ? '' : !inside ? (by === mine() ? 'Out' : 'Out! Your point') : w === mine() ? 'Your point' : 'Their point'); }
     }
@@ -101,7 +101,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
     if (S.me >= 0) {
       const p = pos(S.me); player.state.face = f.yaw(clamp(ball.x * 0.5, -2, 2) - p.x, -sd(S.me) * 5 - p.z);
       const w = S.swing; if (w) { const d = f.dir(w.slide[0] * dt, w.slide[1] * dt); w.t -= dt; w.wait -= dt; player.pos.x += d[0]; player.pos.z += d[1];
-        if (w.wait <= 0 && !w.on) { w.on = true; player.act(w.kind, () => { const q = pos(S.me); if (S.swing === w && S.phase === 'rally' && S.last !== S.me && Math.hypot(ball.x - q.x, ball.z - q.z) < 1.6) { const a = input.aim(f); if (w.now) a.now = true; play(S.me, w.kind, w.n, a, w.miss); } S.swing = null; }, w.from); } }
+        if (w.wait <= 0 && !w.on) { w.on = true; player.act(w.kind, () => { const q = pos(S.me); if (S.swing === w && S.phase === 'rally' && S.last !== S.me && Math.hypot(ball.x - q.x, ball.z - q.z) < 1.6) { const a = input.aim(f); if (w.now || input.hard()) a.now = true; play(S.me, w.kind, w.n, a, w.miss); } S.swing = null; }, w.from); } }
       const h = home(S.me); if (S.phase === 'serve' && server() === S.me && !S.toss && Math.hypot(p.x - h.x, p.z - h.z) > 0.6) { const [x, z] = f.world(h.x, h.z), k = Math.min(1, dt * 5); player.pos.x += (x - player.pos.x) * k; player.pos.z += (z - player.pos.z) * k; }
       const me = mine(); hud.score({ a: 'Your team', b: 'Visitors', score: `${S.pts[me]} – ${S.pts[1 - me]}`, sub: _t('First to {n}', { n: WIN }) });
     }
@@ -110,7 +110,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
   return {
     f, S, A, ball, update, press, kind: 'volleyball',
     get hint() { return S.phase === 'serve' && server() === S.me ? 'Serve' : S.side === mine() ? (S.touches === 1 ? 'Set' : 'Attack') : 'Pass'; },
-    inside: (x, z) => Math.abs(x) < 6.4 && Math.abs(z) < 11.8,
+    inside: (x, z, m = 0) => Math.abs(x) < 6.4 + m && Math.abs(z) < 11.8 + m,
     join(z) { S.me = z > 0 ? 2 : 0; S.pts = [0, 0]; S.serving = mine(); S.turn = [0, 0]; const st = player.state; st.stance = 0.7; st.pace = 1.45; begin('between', 0.7); ball.live = false; S.last = S.side = -1; const h = home(S.me), [x, w] = f.world(h.x, h.z); player.pos.x = x; player.pos.z = w; player.look(f.yaw(0, -sd(S.me)), -0.06); },
     leave() { const i = S.me; S.me = -1; S.pts = [0, 0]; if (i >= 0) { const h = home(i); A[i].out = false; A[i].place(f, h.x, sd(i) * 9.5); } begin('between', 1); ball.live = false; S.last = S.side = -1; },
     show(on) { for (const a of A) a.show(on); if (!on) { ball.hide(); ring.off(); } },

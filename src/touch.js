@@ -21,7 +21,8 @@ export function installTouch({ player, dom, actions }) {
   dom.addEventListener('pointerup', lend); dom.addEventListener('pointercancel', lend);
 
   const btn = (id, fn) => document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(e.currentTarget); });
-  btn('t-jump', () => player.jump());
+  btn('t-jump', () => { player.hold(true); player.jump(); }); // in a game: keep it down to play the ball hard
+  for (const k of ['pointerup', 'pointercancel']) document.getElementById('t-jump').addEventListener(k, () => player.hold(false));
   btn('t-e', () => actions.interact());
   btn('t-sit', () => actions.sit());
   btn('t-wave', () => actions.wave());

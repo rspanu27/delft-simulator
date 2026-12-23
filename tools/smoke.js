@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, bikes, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'bikes', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
+// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -62,6 +62,9 @@ export async function smoke(part) {
     const press = (x, z, y) => { P.go(x, z); if (y) P.pos.y = y; T.step(3); down('keydown', 'KeyB'); down('keyup', 'KeyB'); T.step(2); const m = P.mode; if (m === 'bike') P.dismount(); return m; };
     check(press(...X.at(20, 50.7)) === 'walk', 'got a bike inside X'); check(press(...fr.at(50, 38), res.floor) === 'walk', 'got a bike inside the Library'); check(press(...X.at(-12, 50.7)) === 'bike', 'no bike outside X');
     P.go(...X.at(-12, 50.7)); P.mount(); P.travel(...X.at(20, 50.7)); T.step(3); check(P.mode === 'walk', 'travelled into X on a bike');
+  }
+  if (part === 'crossings') { // over every bridge and ditch on foot and by bike, and never onto the water (tools/crossings.js)
+    const r = (await import('./crossings.js')).run(); info.crossings = r.crossings; check(r.crossings > 80, `only ${r.crossings} crossings`); for (const b of r.bad) check(false, `crossing ${b.join(' ')}`);
   }
   if (part === 'roof') {
     for (const yaw of [-Math.PI / 2, 0, Math.PI]) { place(127, -402, 14); const w = hold(yaw, 45); check(Math.min(...w) > 8, `library roof fall (yaw ${yaw.toFixed(2)})`); }

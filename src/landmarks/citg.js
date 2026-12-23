@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts, stick } from './kit.js';
 import { inside, post } from '../geom.js';
+import { fixedBike } from '../bike.js';
 import { edgeOf, placer, flag, totem, lit, planter } from './detail.js';
 
 const SPANDREL = '#7c6f63';
@@ -118,9 +119,10 @@ export default function citg({ building, solidMat }) {
   { // out on the forecourt
     const p = (x, z) => [x, z], yaw = Math.atan2(-U[0], -U[1]) + Math.PI / 2; const [tx, tz] = p(74.8, 19.8); totem(S, M, tx, tz, y0, Math.atan2(-V[0], -V[1]), 23, ['TU Delft', 'Civil Engineering', 'and', 'Geosciences']); lot('ceg-totem', tx, tz, 0.35, 3.5);
     for (const [k, x, z, c, t] of [[0, 75.2, 24.4, '#f3f3f0', ''], [1, 76.6, 27.6, '#5f9fdc', 'Civil Engineering'], [2, 80.4, 36.4, '#5f9fdc', 'Geosciences']]) { flag(S, M, x, z, y0, 8.2, c, t, yaw - 0.6); lot(`ceg-flag-${k}`, x, z, 0.12, 8); }
-    // two-storey racks: steel frames with a row of wheels up and down
+    // two-storey racks: steel frames with a row of bikes up and down, every other one the other way round
+    const bikes = {};
     const e = edgeOf(at(80, 69.4), at(70, 69.4)), f = e.n[0] > 0 ? edgeOf(e.b, e.a) : e, put = placer(S, f, y0); for (let s = 0; s <= f.L; s += 2.5) for (const t of [0, 1.7]) put(s, t, 1.15, 0.07, 2.3, 0.07, '#8f979b'); for (const [y, t] of [[1.25, 0.85], [2.3, 0.05]]) put(f.L / 2, t, y, f.L, 0.06, y < 2 ? 1.7 : 0.07, '#a4abaf');
-    for (let s = 0.35, k = 0; s < f.L; s += 0.5, k++) for (const y of [0, 1.3]) { if ((k * 7 + y * 10) % 5 > 3.4) continue; const col = ['#20242a', '#b5322c', '#2e5fa3', '#d9d6cd', '#3a6f45'][(k * 3 + (y ? 2 : 0)) % 5]; for (const t of [0.42, 1.38]) { const [x, z] = f.at(s, t); S.push(std(new THREE.TorusGeometry(0.31, 0.022, 4, 14).rotateY(f.yaw + Math.PI / 2).translate(x, y0 + y + 0.36, z), '#1b1d20')); } const g = (t, yy) => { const [x, z] = f.at(s, t); return [x, y0 + y + yy, z]; }; for (const [A, B] of [[g(0.42, 0.36), g(0.85, 0.36)], [g(0.85, 0.36), g(1.2, 0.78)], [g(0.72, 0.78), g(1.2, 0.78)], [g(0.72, 0.85), g(0.85, 0.36)], [g(1.17, 0.95), g(1.38, 0.36)]]) S.push(stick(A, B, 0.035, 0.035, col)); }
+    for (let s = 0.35, k = 0; s < f.L; s += 0.5, k++) for (const y of [0, 1.3]) { if ((k * 7 + y * 10) % 5 > 3.4) continue; const col = ['#20242a', '#b5322c', '#2e5fa3', '#d9d6cd', '#3a6f45'][(k * 3 + (y ? 2 : 0)) % 5]; const [x, z] = f.at(s, 0.95), b = (bikes[col] ||= fixedBike(col)).clone().scale(0.86, 1, 0.94).rotateY(Math.atan2(-f.n[0], -f.n[1]) + (k % 2 ? 0 : Math.PI)).translate(x, y0 + y + (y ? 0.02 : 0.01), z), hues = b.attributes.color; std(b, col); b.setAttribute('color', hues); S.push(b); }
     more.push({ id: 'ceg-racks', rings: [ccw([f.at(0, 0), f.at(f.L, 0), f.at(f.L, 1.8), f.at(0, 1.8)])], base: y0, top: y0 + 2.4, h: 2.4 });
     const h = edgeOf(at(57, 65.4), at(50, 65.4)), hh = h.n[0] > 0 ? edgeOf(h.b, h.a) : h; planter(S, hh, hh.L / 2, 0, y0, hh.L * 0.9, { hex: '#8f897c', h: 0.45, d: 0.9 }); more.push({ id: 'ceg-hedge', rings: [ccw([hh.at(0.3, -0.5), hh.at(hh.L - 0.3, -0.5), hh.at(hh.L - 0.3, 0.5), hh.at(0.3, 0.5)])], base: y0, top: y0 + 0.9, h: 0.9 });
   }

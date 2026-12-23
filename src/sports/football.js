@@ -101,7 +101,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
         if (dg < 24 && toGoal > 0.86 && (input.hard() || dg < 13)) return launch(i, shoot(i, input.hard() ? 1.3 : 1.05));
         let b = null; if (!input.hard()) for (const j of mates(i)) { const p = pos(j), e = Math.hypot(p.x - ball.x, p.z - ball.z), c = ((p.x - ball.x) * fx + (p.z - ball.z) * fz) / (e || 1); if (e > 2.5 && e < 30 && c > 0.8 && (!b || c - e * 0.008 > b.c)) b = { c: c - e * 0.008, j }; }
         launch(i, b ? passTo(i, b.j) : { vx: fx * (input.hard() ? 20 : 12), vz: fz * (input.hard() ? 20 : 12), vy: input.hard() ? 4 : 1.5 });
-      }, 0.18);
+      }, 0.05); // long enough before the ball goes to tell a tap from a press
     } else if (S.owner >= 0 && team(S.owner) === team(i)) S.ask = 1.2;
     else if (S.owner >= 0 && d < 2.1 && !player.state.act) player.act('kick', () => { if (S.owner >= 0 && team(S.owner) !== team(i) && gap(i) < 2.1 && Math.random() < 0.7) { cool[S.owner] = 1; S.owner = i; S.last = i; } }, 0.15);
   }
@@ -120,7 +120,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
   return {
     f, S, A, ball, update, press, kind: 'football', get kit() { return S.me >= 0 ? looks[S.me] : null; },
     get hint() { return S.me >= 0 && gap(S.me) < 1.8 ? 'Kick' : S.owner >= 0 && team(S.owner) === team(S.me) ? 'Call' : 'Tackle'; },
-    inside: (x, z) => Math.abs(x) < HW + 5 && Math.abs(z) < HL + 5,
+    inside: (x, z, m = 0) => Math.abs(x) < HW + 5 + m && Math.abs(z) < HL + 5 + m,
     join(z) { S.me = z > 0 ? 3 : 2; S.score = [0, 0]; Object.assign(player.state, { pace: 1.12 }); const h = line(S.me), [x, w] = f.world(h.x, h.z); player.pos.x = x; player.pos.z = w; player.look(f.yaw(0, att(S.me)), -0.12); kickoff(team(S.me)); },
     leave() { const i = S.me; S.me = -1; S.score = [0, 0]; if (i >= 0) { const [x, z] = f.local(player.pos.x, player.pos.z); A[i].out = false; A[i].place(f, clamp(x, -HW, HW) * 0.8, clamp(z, -HL + 3, HL - 3)); if (S.owner === i) S.owner = -1; } },
     show(on) { for (const a of A) a.show(on); if (!on) ball.hide(); },

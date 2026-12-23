@@ -74,7 +74,10 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **No paper walls:** `look()` in `tools/paper.js` looks around from every path and lists walls that are thin as a sheet
   or can be seen through from behind.
 - **Building parts:** where OSM maps a building in parts (`building:part`), each part gets its own height.
-- **Bridges** (`src/bridges.js`): railings, deck edges and fascias wherever a mapped bridge crosses water.
+- **Crossings** (`src/bridges.js`): what carries every road, path, square and tram track over water: a head wall with a
+  pipe for a ditch, a deck with railings for a mapped bridge. `src/cover.js` knows to the centimetre where the water is
+  and what lies over it; the banks (`src/banks.js`) and the player use it too. `smoke('crossings')` walks and rides over
+  all of them.
 - **Corrections** from people on campus live in `src/overrides.js`.
 - **Sky:** sun path for Delft, time of day, weather (clear, cloudy, rain, mist), sun shadows (`src/env.js`).
 - **Sound:** `src/audio.js` makes every sound and mixes them in six groups, each with a slider in Settings; `src/soundscape.js`

@@ -3,109 +3,79 @@
 //   hard banks (paving, paths, roads beside the water): a concrete quay wall from the ground down into the water,
 //     with a light coping on top (like the Echo pond and the Mekelweg canal);
 //   soft banks (lawns): a short earth slope down to the water, and reed clumps in patches just off the bank.
-// Which side is land is decided by sampling the water mask on both sides of each piece of edge, so pieces between two
-// bodies of water, and the water under bridges and paths, get nothing.
+// cover.js knows the shape of the water and what lies over it: the banks run right up to every road, path and bridge
+// (bridges.js puts a head wall or an abutment there) and stop where two bodies of water meet.
 import * as THREE from 'three';
-import { toPts } from './geom.js';
+import { along, stretch } from './cover.js';
 import { solidMaterial } from './look.js';
 import { std, merge } from './landmarks/kit.js';
 import { WATER_Y } from './water.js';
 
 const STEP = 3;                 // edge pieces at most this long (metres)
-const WALL = '#a7a59e', COPING = '#cfccc4', EARTH = '#4d4a38', GRASSY = '#5c7a37';
+const [wall, coping, earth, grassy] = ['#a7a59e', '#cfccc4', '#4d4a38', '#5c7a37'].map(c => new THREE.Color(c));
 
-export function buildBanks({ data, ground, heightAt, isFree = () => true, reeds = 1 }) {
-  const W = ground.water, hard = [], soft = [], reed = new Map(); let clumps = 0;
+export function buildBanks({ cover, ground, heightAt, built = () => false, reeds = 1 }) {
+  const W = ground.water, faces = { P: [], N: [], C: [] }, count = { hard: 0, soft: 0 }, reed = new Map(); let clumps = 0;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  // every water edge as segments: polygon rings, and both sides of each waterway line
-  const chains = [];
-  for (const a of data.areas) if (a.k === 'water') for (const r of a.rings) { const p = toPts(r); chains.push([...p, p[0]]); }
-  for (const w of data.waterways || []) {
-    const p = toPts(w.p); if (p.length < 2) continue;
-    for (const s of [-1, 1]) chains.push(p.map((q, i) => {
-      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return [q[0] - (b[1] - a[1]) / L * w.w / 2 * s, q[1] + (b[0] - a[0]) / L * w.w / 2 * s];
-    }));
-  }
-
-  for (const c of chains) for (let i = 1; i < c.length; i++) {
-    const [ax, az] = c[i - 1], [bx, bz] = c[i], L = Math.hypot(bx - ax, bz - az);
-    if (L < 0.05) continue;
-    const n = Math.ceil(L / STEP), tx = (bx - ax) / L, tz = (bz - az) / L;
-    for (let k = 0; k < n; k++) {
-      const s0 = L * k / n, s1 = L * (k + 1) / n, sm = (s0 + s1) / 2;
-      const mx = ax + tx * sm, mz = az + tz * sm;
-      // land side: the normal that points away from the water
-      let nx = -tz, nz = tx;
-      const wa = W(mx + nx * 1.0, mz + nz * 1.0), wb = W(mx - nx * 1.0, mz - nz * 1.0);
-      if (wa === wb) continue;                       // water on both sides (joins, bridges) or none: no bank
-      if (wa) { nx = -nx; nz = -nz; }
-      const p0 = [ax + tx * s0, az + tz * s0], p1 = [ax + tx * s1, az + tz * s1];
-      const y = heightAt(mx, mz);
-      const lx = mx + nx * 1.6, lz = mz + nz * 1.6;
-      // paved, or a building standing at the water's edge: a quay wall
-      if ((ground.blocked(lx, lz) && !ground.grass(lx, lz)) || !isFree(mx + nx * 1.0, mz + nz * 1.0)) hard.push(quay(p0, p1, nx, nz, y));
-      else {
-        soft.push(slope(p0, p1, nx, nz, y));
+  for (const line of cover.shores) {
+    // 0 nothing to see here (water on both sides, or something lies over it); 1, 2 a soft or a hard bank; minus: the land is
+    // on the other side of the line
+    const kind = (x, z, nx, nz) => {
+      const a = cover.water(x + nx * 0.3, z + nz * 0.3), b = cover.water(x - nx * 0.3, z - nz * 0.3); if (a === b || cover.over(x, z)) return 0;
+      const s = a ? -1 : 1, lx = x + nx * 1.6 * s, lz = z + nz * 1.6 * s;
+      return s * ((ground.blocked(lx, lz) && !ground.grass(lx, lz) && !W(lx, lz)) || built(x + nx * s, z + nz * s) ? 2 : 1); // paved, or a building at the water's edge: a quay wall
+    };
+    const walk = along(line, kind, 1, (x, z) => !cover.nearWater(x, z)), runs = [];
+    // a few metres of quay beside a bridge, where a path only comes near the water: earth there too
+    const beside = r => { let k = 0; for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) { const [x, z, nx, nz] = walk.at(r[0] + (r[1] - r[0]) * f), s = Math.sign(r[2]) * 0.9; if (cover.over(x + nx * s, z + nz * s) || built(x + nx * s, z + nz * s)) k++; } return k > 2; };
+    for (const r of walk.runs) { if (Math.abs(r[2]) === 2 && r[1] - r[0] < 9 && !beside(r)) r[2] = Math.sign(r[2]); else if (Math.abs(r[2]) === 1 && r[1] - r[0] < 2.5 && beside(r)) r[2] *= 2; const p = runs.at(-1); if (p && p[2] === r[2] && r[0] - p[1] < 0.05) p[1] = r[1]; else runs.push([...r]); }
+    for (let i = 0; i < runs.length; i++) { const r = runs[i], p = runs[i - 1], q = runs[i + 1]; if (Math.abs(r[2]) === 1 && r[1] - r[0] < 2.5 && ((p && r[0] - p[1] < 0.1 && p[2] === r[2] * 2) || (q && q[0] - r[1] < 0.1 && q[2] === r[2] * 2))) r[2] *= 2; } // and no tuft of earth at the end of a quay
+    for (const [t0, t1, k] of runs) { if (t1 - t0 < 0.08) continue; const Q = stretch(line, walk, t0, t1, STEP), s = Math.sign(k); for (const q of Q) { q.nx *= s; q.nz *= s; q.y = heightAt(q.x, q.z); }
+      for (let i = 1; i < Q.length; i++) {
+        const p = Q[i - 1], q = Q[i]; if (Math.abs(k) === 2) { quay(p, q); continue; }
+        slope(p, q);
         // reeds in patches: a slow wave along the bank decides where they grow
-        const patch = Math.sin(mx * 0.11 + mz * 0.07) + Math.sin(mx * 0.031 - mz * 0.047) * 0.8;
-        if (patch > 0.35) for (let t = s0; t < s1; t += 1.3 / reeds) {
+        const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, patch = Math.sin(mx * 0.11 + mz * 0.07) + Math.sin(mx * 0.031 - mz * 0.047) * 0.8, L = q.t - p.t;
+        if (patch > 0.35) for (let t = 0; t < L; t += 1.3 / reeds) {
           if (rnd() < 0.35) continue;
-          const o = 0.35 + rnd() * 0.6, x = ax + tx * t - nx * o, z = az + tz * t - nz * o;
+          const o = 0.35 + rnd() * 0.6, x = p.x + (q.x - p.x) * t / L - p.nx * o, z = p.z + (q.z - p.z) * t / L - p.nz * o;
           if (W(x, z)) { const cell = `${Math.floor(x / 150)},${Math.floor(z / 150)}`; if (!reed.has(cell)) reed.set(cell, []); reed.get(cell).push(clump(x, z, 1.4 + rnd() * 0.8)); clumps++; }
         }
-      }
-    }
+      } }
   }
 
-  // the walls and slopes are one mesh each; the reeds (most of the triangles) one per 150 m cell, drawn when near
+  // the walls and slopes are one mesh; the reeds (most of the triangles) one per 150 m cell, drawn when near
   const group = new THREE.Group(), mat = solidMaterial({ glow: false }), reedMat = solidMaterial({ glow: false, side: THREE.DoubleSide });
-  if (hard.length) group.add(new THREE.Mesh(merge(hard), mat));
-  if (soft.length) group.add(new THREE.Mesh(merge(soft), mat));
+  if (faces.P.length) {
+    const g = new THREE.BufferGeometry(), n = faces.P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(faces.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(faces.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(faces.C, 3)); g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n), 1));
+    group.add(new THREE.Mesh(g, mat));
+  }
   const beds = [...reed.values()].map(c => new THREE.Mesh(merge(c), reedMat));
   for (const m of beds) { m.geometry.computeBoundingSphere(); group.add(m); }
   group.userData.update = cam => { for (const m of beds) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam) - s.radius < 260; } };
   group.traverse(o => { if (o.isMesh) o.layers.set(1); });   // receive the sun shadow, never cast it
-  group.userData.stats = { hard: hard.length, soft: soft.length, reeds: clumps };
+  group.userData.stats = { ...count, reeds: clumps };
   return group;
 
+  // two triangles, turned so that they face along n; the colour of each corner
+  function quad(a, b, c, d, n, cols) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], q = [a, b, c, d];
+    for (const i of (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { faces.P.push(...q[i]); faces.N.push(...n); const k = cols[i]; faces.C.push(k.r, k.g, k.b); }
+  }
   // a quay: a vertical wall face over the water from the ground down past the water line, and a light coping on top
   // (two flat faces: the water side of the wall and the top of the coping; nothing else is ever seen)
-  function quay(p0, p1, nx, nz, y) {
-    const top = y + 0.035, bot = WATER_Y - 0.4, o = 0.25, e = 0.03;   // o: the face stands this far out over the water
-    const ex = (p1[0] - p0[0]), ez = (p1[1] - p0[1]), L = Math.hypot(ex, ez), ux = ex / L * e, uz = ez / L * e;
-    const A = [p0[0] - ux - nx * o, p0[1] - uz - nz * o], B = [p1[0] + ux - nx * o, p1[1] + uz - nz * o];
-    const C = [p0[0] - ux + nx * 0.3, p0[1] - uz + nz * 0.3], D = [p1[0] + ux + nx * 0.3, p1[1] + uz + nz * 0.3];
-    return [quad([A[0], top, A[1]], [B[0], top, B[1]], [B[0], bot, B[1]], [A[0], bot, A[1]], [-nx, 0, -nz], WALL),
-      quad([A[0], top, A[1]], [B[0], top, B[1]], [D[0], top, D[1]], [C[0], top, C[1]], [0, 1, 0], COPING)];
+  function quay(p, q) {
+    const bot = WATER_Y - 0.4, o = 0.25, l = Math.hypot(p.nx + q.nx, p.nz + q.nz) || 1, at = (r, k, y) => [r.x + r.nx * k, y, r.z + r.nz * k], a = p.y + 0.035, b = q.y + 0.035; // o: the face stands this far out over the water
+    quad(at(p, -o, a), at(q, -o, b), at(q, -o, bot), at(p, -o, bot), [-(p.nx + q.nx) / l, 0, -(p.nz + q.nz) / l], [wall, wall, wall, wall]);
+    quad(at(p, -o, a), at(q, -o, b), at(q, 0.3, b), at(p, 0.3, a), [0, 1, 0], [coping, coping, coping, coping]); count.hard++;
   }
-  // a quad facing along n, wound to match it
-  function quad(a, b, c, d, n, hex) {
-    const g = new THREE.BufferGeometry();
-    let P = [...a, ...b, ...c, ...a, ...c, ...d];
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0) P = [...a, ...c, ...b, ...a, ...d, ...c];
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill(n).flat(), 3));
-    return std(g, hex);
-  }
-  // a soft bank: earth sloping from the edge of the ground down under the water surface
-  function slope(p0, p1, nx, nz, y) {
-    const a = [p0[0] + nx * 0.25, y - 0.015, p0[1] + nz * 0.25], b = [p1[0] + nx * 0.25, y - 0.015, p1[1] + nz * 0.25];
-    const c = [p1[0] - nx * 0.75, WATER_Y - 0.25, p1[1] - nz * 0.75], d = [p0[0] - nx * 0.75, WATER_Y - 0.25, p0[1] - nz * 0.75];
-    const e = [p1[0] + nx * 0.95, y - 0.02, p1[1] + nz * 0.95], f = [p0[0] + nx * 0.95, y - 0.02, p0[1] + nz * 0.95]; // a lip under the lawn: its painted edge is a little ragged
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...d, ...c, ...a, ...c, ...b, ...f, ...a, ...b, ...f, ...b, ...e], 3));
-    g.computeVertexNormals();
-    if (g.attributes.normal.getY(0) < 0) { // face up, whichever way the edge ran
-      g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...d, ...a, ...b, ...c, ...f, ...b, ...a, ...f, ...e, ...b], 3));
-      g.computeVertexNormals();
-    }
-    const out = std(g, EARTH), col = out.attributes.color, pos = out.attributes.position, top = new THREE.Color(GRASSY), mud = new THREE.Color(EARTH);
-    for (let i = 0; i < col.count; i++) { const c = pos.getY(i) > WATER_Y ? top : mud; col.setXYZ(i, c.r, c.g, c.b); }   // grass down to the water line
-    return out;
+  // a soft bank: earth sloping from the edge of the ground down under the water surface, grass down to the water line
+  function slope(p, q) {
+    const at = (r, o, y) => [r.x + r.nx * o, y, r.z + r.nz * o], l = Math.hypot(p.nx + q.nx, p.nz + q.nz) || 1, k = 0.72 / l;
+    quad(at(p, 0.25, p.y - 0.015), at(q, 0.25, q.y - 0.015), at(q, -0.75, WATER_Y - 0.25), at(p, -0.75, WATER_Y - 0.25), [-(p.nx + q.nx) * k, 0.69, -(p.nz + q.nz) * k], [grassy, grassy, earth, earth]);
+    quad(at(p, 0.95, p.y - 0.02), at(q, 0.95, q.y - 0.02), at(q, 0.25, q.y - 0.015), at(p, 0.25, p.y - 0.015), [0, 1, 0], [grassy, grassy, grassy, grassy]); count.soft++; // a lip under the lawn: its painted edge is a little ragged
   }
   // a reed clump: thin tapered blades leaning out a little, green with paler tips (two tones in one clump)
   function clump(x, z, h) {

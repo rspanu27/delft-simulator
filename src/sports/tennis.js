@@ -85,7 +85,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
     const [ax, az] = input.aim(f), m = S.swing.miss, hard = input.hard() || S.swing.high, fz = -side(S.me), depth = az * fz > 0.4 ? 10.3 : az * fz < -0.4 ? 3.6 : 8.6, w = 0.25 + m * 1.1 + (hard ? 0.35 : 0);
     const b = { x: ax * 3.1 + rand(-1, 1) * w, y: 0.03, z: fz * (depth + rand(-1, 1) * w * 1.1) };
     strike(S.me, over(ball, b, hard ? 23 : depth < 5 ? 10 : 16.5, NET, hard ? 0.12 : 0.4)); share('hit', { b: pack(), i: S.me, a: S.lastAct });
-    hud.pulse(m < 0.25 ? 'Clean hit' : m < 0.9 ? '' : 'Stretching');
+    hud.pulse(input.hard() && m < 0.9 ? 'Hard hit' : m < 0.25 ? 'Clean hit' : m < 0.9 ? '' : 'Stretching');
   }
 
   function update(dt, t, shadow) {
@@ -143,7 +143,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
   return {
     f, S, A, ball, update, press, kind: 'tennis',
     get hint() { return S.phase === 'serve' && S.server === S.me ? 'Serve' : 'Hit'; },
-    inside: (x, z) => Math.abs(x) < 8.3 && Math.abs(z) < 18,
+    inside: (x, z, m = 0) => Math.abs(x) < 8.3 + m && Math.abs(z) < 18 + m,
     join(z) { S.me = z > 0 ? 1 : 0; S.pts = [0, 0]; S.games = [0, 0]; S.server = S.me; S.fault = 0; player.character.hold('R', racket('#e2dd2c')); player.state.carry = true; player.state.stance = 0.75; player.state.pace = 1.35; const p = spot(S.me), [x, w] = f.world(p.x, p.z); player.pos.x = x; player.pos.z = w; ready(); S.t = 0.6; player.look(f.yaw(0, -side(S.me)), -0.2); share('hello', {}); },
     leave() { S.me = -1; S.rival = null; player.character.hold('R', null); ring.off(); S.pts = [0, 0]; S.games = [0, 0]; for (const a of A) a.out = false; A.forEach((a, i) => { const p = spot(i); a.place(f, p.x, p.z); }); ready(); },
     // online: whoever stands on the other half is your opponent

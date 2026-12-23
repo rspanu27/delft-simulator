@@ -66,6 +66,7 @@ function paintAll(ctx, data, field, s, mode, crisp = false) {
   if (mode === 'color' && crisp) ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = mode === 'color' ? palette.paving : '#f00';
   for (const b of bridges) { ctx.beginPath(); b.map(toPts).forEach(ring); ctx.fill('evenodd'); }
+  for (const a of data.areas) if (a.k === 'paving') { ctx.beginPath(); a.rings.map(toPts).forEach(ring); ctx.fill('evenodd'); } // a ditch runs on under a square
   for (const k of ['walk', 'road', 'path', 'cycle', 'steps']) {
     for (const p of data.paths) if (p.k === k) {
       const pts = toPts(p.p);
@@ -73,7 +74,10 @@ function paintAll(ctx, data, field, s, mode, crisp = false) {
         if (!crisp) { ctx.strokeStyle = '#a9a59c'; ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(pts); ctx.stroke(); }
       }
       ctx.strokeStyle = mode === 'color' ? palette[k] : '#f00';
-      ctx.lineWidth = (p.w + (mode === 'mask' ? 1.5 : 0)) * s;
+      if (mode === 'mask') { // no trees within 0.75 m of a path; over water you can stand on the edge of the bridge, no further
+        ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = (p.w + 1.5) * s; ctx.beginPath(); line(pts); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.lineWidth = (p.w + (mode === 'mask' ? 0.8 : 0)) * s;
       ctx.beginPath(); line(pts); ctx.stroke();
     }
   }

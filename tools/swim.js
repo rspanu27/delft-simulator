@@ -1,7 +1,7 @@
 // tools/swim.js: nobody walks on water. From places on the bank all over campus the player runs and jumps at the water,
 // on foot; every time they must end up on something solid. `run(k, n)` does share k of n.
 export function run(k = 0, n = 1, max = 36) {
-  const T = window.toolkit, P = T.player, W = T.ground.water, spots = [], bad = [], key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c }));
+  const T = window.toolkit, P = T.player, W = T.cover.wet, spots = [], bad = [], key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c }));
   for (let x = -420; x < 560; x += 9) for (let z = -720; z < 1100; z += 9) {
     if (!T.edge.inside(x, z) || W(x, z) || !T.isFree(x, z)) continue;
     for (let a = 0; a < 8; a++) { const dx = Math.sin(a * Math.PI / 4), dz = Math.cos(a * Math.PI / 4); if (W(x + dx * 4, z + dz * 4) && W(x + dx * 7, z + dz * 7) && !W(x + dx * 1.5, z + dz * 1.5)) { spots.push([x, z, dx, dz]); break; } }

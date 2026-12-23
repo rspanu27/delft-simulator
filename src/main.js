@@ -16,6 +16,7 @@ import { buildOuter } from './outer.js';
 import { buildTraffic } from './traffic.js';
 import { pavements, streetMarks, buildStreet } from './street.js';
 import { buildBridges } from './bridges.js';
+import { findCover } from './cover.js';
 import { buildRouter } from './route.js';
 import { buildPeople } from './people.js';
 import { buildGrass } from './grass.js';
@@ -138,9 +139,9 @@ async function main() {
   const edge = createEdge(), inPlay = (x, z) => edge.inside(x, z) && isFree(x, z), trackDist = trackFinder(data);
   // everybody and everything that takes up room, and how people get past each other
   const crowd = createCrowd({ isFree: inPlay, trackDist });
-  const banks = buildBanks({ data, ground, heightAt, isFree, reeds: MOBILE ? 0.5 : 1 });
+  const built = (x, z) => buildings.grid.at(x, z).some(b => !b.walkable && !b.mh && inside(b.rings, x, z)), cover = findCover(data, field), banks = buildBanks({ cover, ground, heightAt, built, reeds: MOBILE ? 0.5 : 1 });
   scene.add(banks);
-  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (inPlay(px, pz) && !crowd.hit(px, pz, 0.45)) return [px, pz]; } return [x, z]; };
+  const freeNear = (x, z, max = 40) => { for (let k = 0, a = 0; k < 600; k++, a += 0.61) { const r = k * max / 600, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (inPlay(px, pz) && !cover.wet(px, pz) && !crowd.hit(px, pz, 0.45)) return [px, pz]; } return [x, z]; };
 
   // the TU Delft letters: in front of the Aula, and behind Echo
   const signs = [], signMat = solidMaterial();
@@ -191,7 +192,7 @@ async function main() {
   const tram = buildTram({ data, heightAt, ground, audio, roads, edge, coarse: MOBILE, seen: (x, z) => { const d = camera.getWorldDirection(new THREE.Vector3()), dx = x - camera.position.x, dz = z - camera.position.z, L = Math.hypot(dx, dz); return L < 280 && (dx * d.x + dz * d.z) / L > 0.3; } });
   landmarks.surfaces.push(tram.surface); // you stand on the platforms
   scene.add(tram.group); tram.solids.forEach(crowd.solid);
-  const bridges = buildBridges({ data, ground });
+  const bridges = buildBridges({ data, ground, cover, heightAt, crowd, built });
   scene.add(bridges.group);
   const marks = streetMarks({ data, streets: streetMap, roads, buildings: buildings.grid });
   const street = buildStreet({ streets: streetMap, marks, heightAt, crowd, clear: (x, z, m) => !roads.on(x, z, m) && trackDist(x, z) > 2, freeAt: isFree });
@@ -213,7 +214,7 @@ async function main() {
   // inside a building you can walk into: the Library, the corridor of X. No bikes and no rain there
   const libraryRes = landmarks.byKey.library?.res, indoors = (x, z, y) => { const [w, v] = toX(x, z); return (y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || !!libraryRes?.indoors(x, y, z); };
   const noBikes = () => { const t = performance.now(); if (t - doorToastAt > 6000) { doorToastAt = t; toast(_t(player.mode === 'bike' ? '<b>No bikes indoors.</b> {E} to get off.' : '<b>No bikes indoors.</b> They wait for you outside.')); } };
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z), onDoor: () => noBikes(),
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: cover.wet, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z), onDoor: () => noBikes(),
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
@@ -449,7 +450,7 @@ async function main() {
     toast(_t('<b>On board line 19.</b> Look out of the window. {C} shows the tram from outside.'));
   }
   function getOff() {
-    const T = aboard.T, h = T.halt, [x, z] = tram.alight(T, (x, z) => isFree(x, z) && !crowd.hit(x, z, 0.4) && !ground.water(x, z)); player.travel(x, z); audio.call('checkin');
+    const T = aboard.T, h = T.halt, [x, z] = tram.alight(T, (x, z) => isFree(x, z) && !crowd.hit(x, z, 0.4) && !cover.wet(x, z)); player.travel(x, z); audio.call('checkin');
     toast(_t('<b>{name}.</b> Mind the gap, and look left and right for bikes.', { name: h.name }));
   }
   tram.onSoon = (T, h, s) => toast(_t('<b>Line 19 to {name}</b> arrives in about {s} seconds.', { name: T.to, s }));
@@ -461,7 +462,7 @@ async function main() {
   }
   // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
   const SHARED = ['#1f5f9e', '#2a2a2e', '#c8452f', '#e6e1d6', '#3f7d4a'];
-  const canSharedBike = () => state === 'play' && player.mode === 'walk' && !ground.water(player.pos.x, player.pos.z) && !indoors(player.pos.x, player.pos.z, player.pos.y);
+  const canSharedBike = () => state === 'play' && player.mode === 'walk' && !cover.wet(player.pos.x, player.pos.z) && !indoors(player.pos.x, player.pos.z, player.pos.y);
   function sharedBike() {
     if (player.mode === 'walk' && indoors(player.pos.x, player.pos.z, player.pos.y)) return noBikes();
     if (!canSharedBike()) return;
@@ -489,7 +490,8 @@ async function main() {
     else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled.')); }
   });
   const lock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here */ } };
-  canvas.addEventListener('mousedown', e => { if (state === 'play' && e.button === 0 && !MOBILE && document.pointerLockElement === canvas) sports.press(); });
+  canvas.addEventListener('mousedown', e => { if (state === 'play' && e.button === 0 && !MOBILE && document.pointerLockElement === canvas && sports.playing) { player.hold(true); sports.press(); } });
+  addEventListener('mouseup', e => { if (e.button === 0) player.hold(false); });
   canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
   const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else wave(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
   sports.onHint = h => touch?.setJump(_t(h), h !== 'Jump');
@@ -688,7 +690,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
