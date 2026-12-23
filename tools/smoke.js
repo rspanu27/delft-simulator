@@ -137,7 +137,8 @@ export async function smoke(part) {
         const back = P.pos.distanceTo(deep), inward = start.distanceTo(deep);
         info.approaches.push({ from: [Math.round(start.x), Math.round(start.z)], inward: +inward.toFixed(1), back: +back.toFixed(1), low: +low.toFixed(2) });
         check(low > -0.3, `${key}: below ground (${low.toFixed(2)}) from ${Math.round(start.x)},${Math.round(start.z)}`);
-        check(inward < 1 || back > Math.min(2, inward * 0.6), `${key}: stuck after walking ${inward.toFixed(1)} m in from ${Math.round(start.x)},${Math.round(start.z)}`);
+        let room = 0; while (room < 4 && !T.ground.water(deep.x + Math.sin(inYaw) * room, deep.z + Math.cos(inYaw) * room)) room += 0.2; // a canal behind you stops you too
+        check(inward < 1 || back > Math.min(2, inward * 0.6, room - 0.8), `${key}: stuck after walking ${inward.toFixed(1)} m in from ${Math.round(start.x)},${Math.round(start.z)}`);
       }
     }
   }

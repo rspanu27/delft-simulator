@@ -48,10 +48,10 @@ const EMPTY = [];
 
 // The mapped roads, cycle paths and footpaths, for "is this spot on one?" (nothing may stand in the middle of them).
 // on(x, z, m): the widest one that covers the spot, m metres wider on each side, or null.
-export function pathIndex(paths) {
-  const g = new Grid(16);
+export function pathIndex(paths, corners = []) { // corners: the rounded ones at the junctions (junctions.js)
+  const g = new Grid(16); for (const c of corners) { const e = c.t + 2.5; g.add({ corner: c, path: { k: c.k, w: c.w, c: c.c1 } }, c.C[0] - e, c.C[1] - e, c.C[0] + e, c.C[1] + e); }
   for (const p of paths) { const q = toPts(p.p); for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], r = p.w / 2 + 2; g.add({ a, b, path: p }, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r); } }
-  return { on(x, z, m = 0, kinds = null) { let best = null; for (const s of g.at(x, z)) { const p = s.path; if ((kinds && !kinds.includes(p.k)) || (best && best.w >= p.w)) continue; const h = p.w / 2 + m; if (closest(x, z, s.a[0], s.a[1], s.b[0], s.b[1])[2] < h * h) best = p; } return best; } };
+  return { on(x, z, m = 0, kinds = null) { let best = null; for (const s of g.at(x, z)) { const p = s.path; if ((kinds && !kinds.includes(p.k)) || (best && best.w >= p.w)) continue; if (s.corner) { if (onCorner(s.corner, x, z, m)) best = p; continue; } const h = p.w / 2 + m; if (closest(x, z, s.a[0], s.a[1], s.b[0], s.b[1])[2] < h * h) best = p; } return best; } };
 }
 
 // Closest point on segment ab to p, as [x, z, distance squared].
@@ -195,4 +195,9 @@ export function findPassages(buildings, paths, clearFor) {
       }
     }
   }
+}
+
+// is a point (with m metres to spare) on the paved part of a rounded corner?
+export function onCorner(c, x, z, m = 0) {
+  if (Math.hypot(x - c.c[0], z - c.c[1]) < c.R - m) return false; const px = x - c.C[0], pz = z - c.C[1], den = c.u1[0] * c.u2[1] - c.u1[1] * c.u2[0], a = (px * c.u2[1] - pz * c.u2[0]) / den, b = (c.u1[0] * pz - c.u1[1] * px) / den; return a > -0.3 && b > -0.3 && a < c.t + m && b < c.t + m && a + b < c.t + m * 2;
 }

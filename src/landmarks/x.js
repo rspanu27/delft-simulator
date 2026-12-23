@@ -18,6 +18,8 @@ import { std, walls, cap, band, merge, ccw, gridMaterial, tris, NOGRID, withUV }
 import { U } from '../look.js';
 import { Wire } from '../mesh.js';
 import { label } from '../label.js';
+import { edgeOf, placer, front as glassFront, room, table, shelf, pendant, planter, lit } from './detail.js';
+import { clearGlass, stick } from './kit.js';
 
 const WHITE = '#efeeea', BLACK = '#1d1e20', LIME = '#dbe34a', CHAR = '#3c3e42', YELLOW = '#e2dd2c', CONC = '#b3b0a9', WOOD = '#a5673a', PLY = '#d2ad78';
 export const PLOT = { o: [147.6, 355.5], w: [-0.9175, 0.3977], v: [0.3977, 0.9175] };
@@ -70,11 +72,11 @@ export default function x({ building, solidMat }) {
   };
   const base = (from, to, P, out, holes = []) => { // the white plinth with its few dark openings
     let t = from; const slab = (a, b, lo, hi, hex, o = 0) => { const p = [P(a)[0] + out[0] * (o - 0.25), P(a)[1] + out[1] * (o - 0.25)], q = [P(b)[0] + out[0] * o, P(b)[1] + out[1] * o]; box(S, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1]), lo, hi, hex); };
-    for (const [a, b, h] of [...holes, [to, to, 0]]) {
-      if (a > t) slab(t, a, 0, BASE, WHITE); if (b > a) { slab(a, b, h, BASE, WHITE); slab(a, b, 0, h, BLACK, -0.18); const e = k => [P(k)[0] + out[0] * -0.16, P(k)[1] + out[1] * -0.16]; pane(BIG, e(a + 0.12), e(b - 0.12), 0.1, h - 0.1, out, '#232a2f', 1, 1); slab((a + b) / 2 - 0.04, (a + b) / 2 + 0.04, 0, h, BLACK, -0.12); }
+    for (const [a, b, h, open] of [...holes, [to, to, 0]]) {
+      if (a > t) slab(t, a, 0, BASE, WHITE); if (b > a && open) slab(a, b, h, BASE, WHITE); else if (b > a) { slab(a, b, h, BASE, WHITE); slab(a, b, 0, h, BLACK, -0.18); const e = k => [P(k)[0] + out[0] * -0.16, P(k)[1] + out[1] * -0.16]; pane(BIG, e(a + 0.12), e(b - 0.12), 0.1, h - 0.1, out, '#232a2f', 1, 1); slab((a + b) / 2 - 0.04, (a + b) / 2 + 0.04, 0, h, BLACK, -0.12); }
       t = Math.max(t, b);
     }
-    slab(from, to, 0, 0.12, '#8d8c88', 0.02);
+    { let c = from; for (const [a, b, , open] of [...holes, [to, to, 0]]) if (open || a === to) { if (a > c) slab(c, a, 0, 0.12, '#8d8c88', 0.02); c = b; } }
   };
   const front = t => [0, t], F = [-1, 0];
   base(26, PORT[0], front, F, [[36, 40.6, 2.7]]); base(PORT[1], 96.7, front, F, [[72.4, 77.4, 2.7]]);
@@ -82,7 +84,7 @@ export default function x({ building, solidMat }) {
   box(S, 0.02, 0.4, 26, 28.05, 0, H + 0.02, WHITE);                                                                                     // the white pier at the north end
   // the back, toward the courts: the same plinth and frames, shorter
   const B1 = t => [59.5, t], B2 = t => [39.9, t], B = [1, 0];
-  base(33.4, PORT[0], B1, B); frames(33.4, PORT[0], B1, B, 3); base(58.4, 96.7, B2, B, [[62, 66, 2.8], [67, 71, 2.8], [72, 76, 2.8], [79.4, 82.6, 2.6]]); frames(58.4, 96.7, B2, B, 8);
+  base(33.4, PORT[0], B1, B); frames(33.4, PORT[0], B1, B, 3); base(58.4, 96.7, B2, B, [[62, 66, 2.8, 1], [67, 71, 2.8, 1], [72, 76, 2.8, 1], [79.4, 82.6, 2.6]]); frames(58.4, 96.7, B2, B, 8);
   box(S, 56.3, 59.45, 55.15, 55.45, 0, H, WHITE); box(S, 56.05, 56.35, 55.2, 58.3, 0, H, WHITE); box(S, 39.9, 56.35, 58.0, 58.3, 0, H, WHITE); // the step beside the exit
   // roofs of the new block, open above the corridor's skylights
   const SK = [48.1, 53.3], roof = '#7c7f82';
@@ -218,12 +220,29 @@ export default function x({ building, solidMat }) {
   }
   palm(-1.1, 56.6, S, 1.25); palm(60.7, 56.4, S, 1.25);
 
+  { // Café X: from the terrace you look right into it. Ply and lime as in the hall, a long bar with taps, a wall of menus (free drawing)
+    const e = edgeOf(at(39.75, 78), at(39.75, 60)), put = placer(S, e, y0), W = e.L, D = 9.4, H = 3.5, sv = v => 78 - v, GL = [], M = []; room(S, e, 0, W, D, y0, 0.06, H, { floor: '#a5a29a', wall: CHAR, back: '#2f3134', ceil: '#3a3c40', lamps: 0, rows: 0 });
+    for (const [a, b] of [[62, 66], [67, 71], [72, 76]]) glassFront(S, GL, e, sv(b), sv(a), y0, 0.06, 2.8, { t: -0.12, step: 2, rails: [2.3], frame: BLACK });
+    for (let s = 0.4; s < W; s += 0.5) put(s, -D / 2, H - 0.12, 0.12, 0.16, D - 0.2, PLY); for (let k = 0; k < 6; k++) for (const t of [-2.6, -5.2]) put(1.8 + k * 3, t, H - 0.24, 1.7, 0.05, 0.08, '#fffdf4', 1);
+    // the bar along the back: ply boards, a lime top, taps, the coffee machine, bottles, stools
+    put(W / 2, -7.0, 0.58, 11, 1.04, 0.8, '#8a6b45'); for (let q = -5.4; q < 5.5; q += 0.36) put(W / 2 + q, -6.58, 0.58, 0.3, 1.0, 0.04, Math.round(q / 0.36) % 3 ? PLY : '#c09a64'); put(W / 2, -6.98, 1.14, 11.2, 0.08, 1.0, LIME); shelf(S, e, W / 2 - 5.2, W / 2 + 5.2, -D + 0.45, y0 + 1.25, { levels: 3, h: 1.6, d: 0.3, frame: '#d2ad78', glow: 0.35, colours: ['#3f7d3a', '#b5742c', '#d9e2dc', '#7a2430', '#e3b53a', '#2f6b8f'] });
+    { const [x, z] = e.at(W / 2 - 3.4, -7.1); S.push(std(new THREE.BoxGeometry(0.95, 0.5, 0.5).rotateY(e.yaw).translate(x, y0 + 1.44, z), '#c9cdcf')); for (let k = 0; k < 4; k++) { const [tx, tz] = e.at(W / 2 + 0.6 + k * 0.28, -6.9); S.push(std(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 8).translate(tx, y0 + 1.39, tz), '#d5d8d9'), std(new THREE.CylinderGeometry(0.03, 0.02, 0.16, 8).translate(tx, y0 + 1.66, tz), ['#c63d33', LIME, '#2f6fc0', '#17181a'][k])); } }
+    for (let k = 0; k < 9; k++) { const s = W / 2 - 4.8 + k * 1.2, [x, z] = e.at(s, -6.05); pendant(S, e, s, -6.9, y0, H, 2.45, k % 2 ? BLACK : LIME, 0.15); S.push(std(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6).translate(x, y0 + 0.42, z), '#2c2e31'), std(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 14).translate(x, y0 + 0.8, z), k % 2 ? YELLOW : '#2c2e31'), std(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 14).translate(x, y0 + 0.08, z), '#2c2e31')); }
+    for (const [s, w, t, c] of [[W / 2 - 3.7, 3.2, ['COFFEE', 'espresso  cappuccino', 'tea  chocolate'], '#f1efe8'], [W / 2, 3.2, ['TODAY', 'soup and bread', 'toasties  salads'], '#e6e234'], [W / 2 + 3.7, 3.2, ['AFTER THE MATCH', 'draught  lemonade', 'bitterballen'], '#f1efe8']]) { put(s, -D + 0.95, 3.05, w, 0.72, 0.05, '#17181a'); t.forEach((l, i) => M.push(lit(l, i ? 0.13 : 0.2, e, s, -D + 0.99, y0 + 3.24 - i * 0.19 - (i ? 0.03 : 0), { color: i ? '#d9d6cc' : c, weight: i ? 500 : 700, glow: 1 }))); }
+    for (const [k, [s, t]] of [[2.2, -2.2], [5.4, -2.6], [8.7, -2.1], [12, -2.6], [15.4, -2.2], [3.8, -4.4], [13.6, -4.4]].entries()) table(S, e, s, t, y0 + 0.06, { chair: k % 2 ? YELLOW : '#2c2e31', top: PLY, k, high: k > 4, seats: k > 4 ? 3 : 4 });
+    { const [x, z] = e.at(0.14, -4.6); S.push(std(new THREE.BoxGeometry(0.05, 1.7, 3.6).rotateY(e.yaw).translate(x, y0 + 1.95, z), LIME, 0.06)); }
+    group.add(clearGlass(null, 0, 0, { list: GL }), ...M);
+    // on the terrace: strings of lamps between four poles, boxes of grasses along the edge, a board
+    const P = [[45.5, 62.5], [45.5, 76.5], [63, 76.5], [63, 62.5]].map(([w, v]) => at(w, v)); for (const [k, [x, z]] of P.entries()) { S.push(std(new THREE.CylinderGeometry(0.05, 0.06, 4, 8).translate(x, y0 + 2, z), BLACK)); solidBox(`pole${k}`, ...(([w, v]) => [w - 0.12, w + 0.12, v - 0.12, v + 0.12])([[45.5, 62.5], [45.5, 76.5], [63, 76.5], [63, 62.5]][k]), 4); }
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]]) { let q = null; const n = 18; for (let k = 0; k <= n; k++) { const f = k / n, c = [P[a][0] + (P[b][0] - P[a][0]) * f, y0 + 3.9 - Math.sin(f * Math.PI) * 0.75, P[a][1] + (P[b][1] - P[a][1]) * f]; if (q) S.push(stick(q, c, 0.016, 0.016, '#1d1f21')); if (k % 2) S.push(std(new THREE.SphereGeometry(0.075, 8, 6).translate(c[0], c[1] - 0.09, c[2]), '#ffe6b0', 1)); q = c; } }
+    const t = edgeOf(at(64, 77.6), at(45, 77.6)); for (const [k, s] of [2.2, 6.6, 11, 15.4].entries()) { planter(S, t, s, 0, y0, 3, { hex: BLACK, h: 0.55, d: 0.5, green: '#8fa055' }); solidBox(`grass${k}`, 64 - s - 1.5, 64 - s + 1.5, 77.35, 77.85, 0.9); }
+  }
   // ================= the forecourt: racks are mapped; a low kerb round the trees, the terrace of Café X behind
   for (const [w, v] of [[47, 65], [51, 68.5], [47.5, 73], [55.5, 65.5], [59.5, 69.5], [55, 74], [61.5, 74.5]]) { // tables with four chairs
     cyl(S, w, v, 0.03, 0.03, 0.02, 0.72, '#2c2e31', 6); cyl(S, w, v, 0.42, 0.42, 0.72, 0.76, '#c9a26a', 14); cyl(S, w, v, 0.2, 0.2, 0.01, 0.04, '#2c2e31', 10); solidBox(`table${w}`, w - 0.32, w + 0.32, v - 0.32, v + 0.32, 0.76);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5 + w, cw = w + Math.cos(a) * 0.78, cv = v + Math.sin(a) * 0.78, [x, z] = at(cw, cv), yaw = yawOf(Math.cos(a), Math.sin(a)), c = k % 2 ? '#e2dd2c' : '#2c2e31'; S.push(std(new THREE.BoxGeometry(0.42, 0.04, 0.42).rotateY(yaw).translate(x, y0 + 0.45, z), c), std(new THREE.BoxGeometry(0.42, 0.42, 0.04).translate(0, 0, 0.2).rotateY(yaw).translate(x, y0 + 0.7, z), c)); for (const [a1, b1] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.push(std(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 4).translate(a1 * 0.18, 0.225, b1 * 0.18).rotateY(yaw).translate(x, y0, z), '#2c2e31')); }
   }
-  for (const [w, v] of [[51, 68.5], [59.5, 69.5]]) { cyl(S, w, v, 0.025, 0.025, 0.7, 2.5, '#e6e4de', 6); const [x, z] = at(w, v); S.push(std(new THREE.ConeGeometry(1.7, 0.55, 8, 1, true).translate(x, y0 + 2.55, z), '#e2dd2c'), std(new THREE.ConeGeometry(1.7, 0.55, 8, 1, true).scale(1, 1, 1).rotateX(Math.PI).translate(x, y0 + 2.0, z), '#b9b422')); }
+  for (const [w, v] of [[51, 68.5], [59.5, 69.5], [47.5, 73], [55.5, 65.5]]) { cyl(S, w, v, 0.025, 0.025, 0.7, 2.5, '#e6e4de', 6); const [x, z] = at(w, v); S.push(std(new THREE.ConeGeometry(1.7, 0.55, 8).translate(x, y0 + 2.55, z), '#e2dd2c'), std(new THREE.CylinderGeometry(1.7, 1.7, 0.06, 8).translate(x, y0 + 2.26, z), '#cfca2a')); }
   sign('CAFÉ X', 0.7, 40.35, 69, 3.25, 1, 0, { color: '#e6e234', glow: 0.8 });
 
   const glassMat = gridMaterial({ cell: gridOpt.cell, glass: [0.94, 0.86], frameHex: '#e6e4de', glassHex: '#3a464e', lit: 0.35 });

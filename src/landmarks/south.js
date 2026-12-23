@@ -8,7 +8,8 @@
 //   Reactor Institute: the panelled metal dome, a sky-blue box on its flank, low concrete wings, the tall chimney.
 //   HollandPTC: a white frame over the water, strips of windows at one end, glass and brown slats at the other.
 import * as THREE from 'three';
-import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions } from './kit.js';
+import { std, walls, cap, band, merge, ccw, offset, frame, placeIn, gridMaterial, clearGlass, mullions, stick } from './kit.js';
+import { edgeOf, placer, table, shelf, pendant, planter, lit } from './detail.js';
 import { partedParts } from './parted.js';
 import { label } from '../label.js';
 
@@ -20,7 +21,7 @@ const ribbed = o => gridMaterial({ cell: [3.3, 3.5], glass: [0.56, 0.42], frameH
 const flat = (S, ring, y, trim = '#8d9296') => { S.push(cap([ring], y, ROOF), ...band(ring, y - 0.15, y + 0.45, 0.08, trim)); };
 
 export function fellowship({ building, solidMat }) {
-  const y0 = building.base, ring = ccw(building.rings[0].map(p => [...p])), S = [], G = [], D = [], V = [], H = 11.2, F = 3.5, solids = [];
+  const y0 = building.base, ring = ccw(building.rings[0].map(p => [...p])), S = [], G = [], D = [], V = [], H = 11.2, F = 3.5, solids = [], fel = [];
   // the long west side, from its north end; s runs south along it, t out from it
   const A = [208.3, 888.7], L = 98.14, u = [0.3964, 0.9181], n = [-0.9181, 0.3964], at = (s, t = 0) => [A[0] + u[0] * s + n[0] * t, A[1] + u[1] * s + n[1] * t], yaw = Math.atan2(n[0], n[1]);
   const west = (a, b) => Math.abs((a[0] - A[0]) * n[0] + (a[1] - A[1]) * n[1]) < 0.4 && Math.abs((b[0] - A[0]) * n[0] + (b[1] - A[1]) * n[1]) < 0.4;
@@ -44,19 +45,21 @@ export function fellowship({ building, solidMat }) {
   const so = [u[0], u[1]], SW = 8.5, p1 = at(B0, OUT), p2 = [c[0] + n[0] * OUT + so[0] * OUT, c[1] + n[1] * OUT + so[1] * OUT], p3 = [c[0] + w[0] * SW + so[0] * OUT, c[1] + w[1] * SW + so[1] * OUT], p4 = [c[0] + w[0] * SW, c[1] + w[1] * SW], bx = ccw([at(B0), p1, p2, p3, p4, c]);
   const back = (a, b) => [a, b].every(p => [at(B0), c, p4].includes(p)), pane = clearGlass(null, 0, 0, { list: [walls(bx, y0 + 0.14, y0 + BH - 0.3, '#a9c4c6', { grid: false, skip: back })] });
   S.push(...mullions(bx, y0 + 0.1, y0 + BH - 0.3, 1.45, '#e6e9e9', { w: 0.09, d: 0.16, rails: [y0 + 0.2, y0 + 4.1, y0 + BH - 0.36], skip: back }), cap([bx], y0 + 0.12, '#cfc9bc'), cap([bx], y0 + BH - 0.32, '#e9e8e3', true));
-  { const [x, z] = at((B0 + L) / 2, 0.55); boxAt(S, x, y0 + 3.9, z, L - B0 - 0.6, 0.35, 1.1, yaw, '#f1f0eb'); const [x2, z2] = at((B0 + L) / 2, 1.05); boxAt(S, x2, y0 + 4.5, z2, L - B0 - 0.6, 0.95, 0.08, yaw, '#f4f3ee'); const [x3, z3] = at(B0 + 7, 0.5); boxAt(S, x3, y0 + 0.65, z3, 9, 1.05, 0.7, yaw, '#8d5f39'); boxAt(S, x3, y0 + 1.2, z3, 9.1, 0.05, 0.8, yaw, '#e9e6de'); }
-  for (let k = 0; k < 6; k++) { const [x, z] = at(B0 + 2.5 + k * 3.1, 2.2); S.push(std(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 12).translate(x, y0 + 0.86, z), '#f4f3ee'), std(new THREE.CylinderGeometry(0.035, 0.035, 0.74, 6).translate(x, y0 + 0.49, z), '#33373a')); for (const e of [-0.75, 0.75]) { const [q, r] = at(B0 + 2.5 + k * 3.1 + e, 2.2); boxAt(S, q, y0 + 0.36, r, 0.4, 0.46, 0.4, yaw, '#2a2d30'); boxAt(S, q + u[0] * Math.sign(e) * 0.19, y0 + 0.8, r + u[1] * Math.sign(e) * 0.19, 0.04, 0.45, 0.4, yaw, '#2a2d30'); } }
+  { // inside (photo, tudelftcampus.nl): a white gallery along the back, under it dark walls with shelves and counters clad in upright slats of
+    // wood, a row of grey pendant lamps, big round lights in the ceiling, long tables and benches by the glass
+    const e = edgeOf(at(L + 0.2), at(B0 + 0.2)), put = placer(S, e, y0), W = e.L, wood = ['#b98d5c', '#a97c4c', '#c59c6c']; put(W / 2, 0.6, 3.95, W, 0.36, 1.2, '#f3f2ed'); put(W / 2, 1.2, 4.6, W, 0.95, 0.06, '#f4f3ee'); put(W / 2, 0.06, 2.0, W, 3.7, 0.1, '#2c2724');
+    for (const [s, w, name] of [[3.3, 5.4, 'Grill'], [10, 5.4, 'Soup'], [16.7, 5.4, 'Coffee']]) { if (s + w / 2 > W) continue; put(s, 0.95, 0.6, w, 1.0, 0.7, '#6f5136'); for (let q = -w / 2 + 0.07; q < w / 2; q += 0.14) put(s + q, 1.32, 0.6, 0.1, 1.0, 0.04, wood[Math.abs(Math.round(q * 7)) % 3]); put(s, 0.98, 1.14, w + 0.1, 0.06, 0.86, '#e9e4da'); shelf(S, e, s - w / 2 + 0.2, s + w / 2 - 0.2, 0.3, y0 + 1.5, { levels: 3, h: 1.5, d: 0.3, frame: '#4a3a2c', glow: 0.3 }); put(s, 1.22, 3.35, 2.6, 0.46, 0.05, '#26221f'); fel.push(lit(name, 0.32, e, s, 1.26, y0 + 3.35, { color: '#ffe2ac', weight: 600, glow: 1 })); for (let q = 0; q < 5; q++) { pendant(S, e, s - 2 + q, 1.0, y0, 3.77, 2.35, '#8b9194', 0.17); } const [x, z] = e.at(s + w / 2 - 0.7, 0.95); boxAt(S, x, y0 + 1.4, z, 0.6, 0.44, 0.45, yaw, '#b9bdbf'); }
+    for (let k = 0; k < 5; k++) { const s = 2.2 + k * 4; if (s > W - 1) break; put(s, 2.75, 0.86, 2.6, 0.05, 0.6, '#c9a26a'); for (const q of [-1.1, 1.1]) put(s + q, 2.75, 0.45, 0.06, 0.8, 0.5, '#33373a'); for (const q of [-0.9, -0.3, 0.3, 0.9]) { put(s + q, 2.28, 0.6, 0.34, 0.05, 0.34, k % 2 ? '#2f8fd0' : '#2a2d30'); put(s + q, 2.28, 0.32, 0.05, 0.55, 0.05, '#33373a'); } } }
   S.push(cap([bx], y0 + BH, '#5c6164'), ...band(bx, y0 + BH - 0.3, y0 + BH, 0.06, '#e4e6e6'), ...band(bx, y0, y0 + 0.14, 0.05, '#8d8f8e'));
   for (let s = B0 + 3; s < L + 2; s += 4.2) { const [x, z] = at(s, 1.2); S.push(std(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 16).translate(x, y0 + 5.4, z), '#f6efe0', 1.2)); }
-  // the terrace: blue chairs round small tables, white parasols; clear of the way to the doors
-  const blue = '#2f8fd0'; for (const [k, [s, t]] of [[80, 5.4], [83.2, 5.4], [93.4, 5.4], [82, 11.3], [85.6, 11.3], [93.2, 11.3], [96.6, 11.3], [100, 11.3]].entries()) { const [x, z] = at(s, t), a0 = k * 1.3; // between the mapped picnic tables
-    S.push(std(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 14).translate(x, y0 + 0.73, z), blue), std(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6).translate(x, y0 + 0.36, z), '#4a4f53'));
-    for (let j = 0; j < 4; j++) { const a = a0 + j * Math.PI / 2, cx = x + Math.cos(a) * 0.85, cz = z + Math.sin(a) * 0.85, cy = -a - Math.PI / 2; boxAt(S, cx, y0 + 0.45, cz, 0.42, 0.04, 0.42, cy, blue); boxAt(S, x + Math.cos(a) * 1.05, y0 + 0.68, z + Math.sin(a) * 1.05, 0.42, 0.36, 0.03, cy, blue); for (const g of [-1, 1]) boxAt(S, cx - Math.sin(a) * 0.19 * g, y0 + 0.22, cz + Math.cos(a) * 0.19 * g, 0.03, 0.44, 0.34, cy, '#2a7db8'); }
-    if (k % 3 === 1) { S.push(std(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 6).translate(x, y0 + 1.25, z), '#d8d8d4'), std(new THREE.ConeGeometry(1.7, 0.55, 8).translate(x, y0 + 2.55, z), '#f3f1ea')); }
-    solids.push({ id: `fel-table-${k}`, rings: [ccw(Array.from({ length: 8 }, (_, j) => [x + Math.cos(j * Math.PI / 4) * 1.05, z + Math.sin(j * Math.PI / 4) * 1.05]))], base: y0, top: y0 + 0.8, h: 0.8 }); }
+  // the terrace: blue chairs round small tables, white parasols and strings of lamps, between the mapped picnic tables; all of it
+  // on this side of the cycle path
+  { const e = edgeOf(at(L), at(0)), spot = (s, t) => [L - s, t]; for (const [k, [s, t]] of [[79, 5.9], [83.4, 6.5], [93.2, 6.5], [101, 6.7], [73.4, 7.7], [76.4, 8.4], [85.6, 8.3], [81, 8.7], [88.6, 8.7], [95.4, 8.7], [98.4, 8.7], [103.4, 8.7]].entries()) solids.push(table(S, e, ...spot(s, t), y0, { chair: '#2f8fd0', top: '#2f8fd0', shade: k % 3 === 1 ? '#f3f1ea' : null, k }));
+    const P = [[72, 4.2], [79.5, 9.6], [87, 4.4], [94.5, 9.6], [102, 5.0]].map(([s, t]) => at(s, t)); for (const [k, [x, z]] of P.entries()) { S.push(std(new THREE.CylinderGeometry(0.045, 0.06, 3.9, 8).translate(x, y0 + 1.95, z), '#e6e9e9')); solids.push({ id: `fel-pole-${k}`, rings: [ccw([[x - 0.1, z - 0.1], [x + 0.1, z - 0.1], [x + 0.1, z + 0.1], [x - 0.1, z + 0.1]])], base: y0, top: y0 + 3.9, h: 3.9 }); if (!k) continue; let q = null; for (let j = 0; j <= 14; j++) { const f = j / 14, c = [P[k - 1][0] + (x - P[k - 1][0]) * f, y0 + 3.8 - Math.sin(f * Math.PI) * 0.7, P[k - 1][1] + (z - P[k - 1][1]) * f]; if (q) S.push(stick(q, c, 0.015, 0.015, '#2a2d30')); if (j % 2) S.push(std(new THREE.SphereGeometry(0.07, 8, 6).translate(c[0], c[1] - 0.08, c[2]), '#ffe2ac', 1)); q = c; } }
+    planter(S, e, ...spot(70.2, 5.2), y0, 2.4, { hex: '#d9dad6', h: 0.6, d: 0.6 }); planter(S, e, ...spot(105, 5.2), y0, 2.0, { hex: '#d9dad6', h: 0.6, d: 0.6 }); for (const [id, s, w] of [['a', 70.2, 1.2], ['b', 105, 1.0]]) solids.push({ id: `fel-planter-${id}`, rings: [ccw([at(s - w, 4.9), at(s + w, 4.9), at(s + w, 5.5), at(s - w, 5.5)])], base: y0, top: y0 + 0.9, h: 0.9 }); }
   // roof: two plant rooms and ducts
   const R = frame(ring); for (const [s, t, l, d] of [[-22, 1, 10, 5], [14, 0, 7, 4]]) S.push(placeIn(R, std(new THREE.BoxGeometry(l, 2.4, d).translate(0, 1.2, 0), '#9aa0a4'), s, t, y0 + H));
-  const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), ribbed()), new THREE.Mesh(merge(V), ribbed({ boards: 0 })), new THREE.Mesh(merge(D), gridMaterial({ cell: [1.55, 3.5], glass: [0.93, 0.93], frameHex: '#1d2023', glassHex: '#3b4a52', lit: 0.85 })), pane, name);
+  const g = new THREE.Group(); g.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), ribbed()), new THREE.Mesh(merge(V), ribbed({ boards: 0 })), new THREE.Mesh(merge(D), gridMaterial({ cell: [1.55, 3.5], glass: [0.93, 0.93], frameHex: '#1d2023', glassHex: '#3b4a52', lit: 0.85 })), pane, name, ...fel);
   // what stops you: the outline with the entrance cut in and the restaurant added
   const i = ring.findIndex((p, k) => west(p, ring[(k + 1) % ring.length])), out = [];
   ring.forEach((p, k) => { out.push(p); if (k === i) { const fwd = (p[0] - A[0]) * u[0] + (p[1] - A[1]) * u[1] < 10; const cut = [at(E0), at(E0, -DEEP), at(E1, -DEEP), at(E1)]; out.push(...(fwd ? cut : cut.reverse())); } }); 

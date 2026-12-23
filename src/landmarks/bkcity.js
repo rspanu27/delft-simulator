@@ -55,11 +55,12 @@ export default function bkcity({ building, solidMat }) {
 
   // the entrance bay toward Julianalaan: three stone arches, tall windows above, and the cupola on its roof
   {
-    const yaw = Math.atan2(-0.7682, -0.6402), put = (g, a, b, y, c) => { const [x, z] = at(a, b); S.push(std(g.rotateY(yaw).translate(x, y0 + y, z), c)); };
+    const yaw = Math.atan2(-0.7682, -0.6402), put = (g, a, b, y, c, glow = 0) => { const [x, z] = at(a, b); S.push(std(g.rotateY(yaw).translate(x, y0 + y, z), c, glow)); };
     for (const q of [-1, 0, 1]) {
       const a = 5 + q * 4;
-      put(new THREE.BoxGeometry(2.9, 3.9, 0.3), a, 0.2, 1.95, STONE); put(new THREE.BoxGeometry(2.0, 2.7, 0.4), a, 0.18, 1.45, '#241c19');
-      put(new THREE.CylinderGeometry(1.0, 1.0, 0.4, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), a, 0.18, 2.8, '#241c19');
+      put(new THREE.BoxGeometry(2.9, 3.9, 0.9), a, 0.5, 1.95, STONE); put(new THREE.BoxGeometry(2.0, 2.7, 0.06), a, 0.03, 1.45, '#4a2a1c');
+      for (const d of [-0.5, 0.5]) { put(new THREE.BoxGeometry(0.72, 1.5, 0.05), a + d, 0.0, 1.95, '#ffdf9e', 0.45); put(new THREE.BoxGeometry(0.05, 1.5, 0.05), a + d, -0.02, 1.95, '#4a2a1c'); put(new THREE.BoxGeometry(0.72, 0.05, 0.05), a + d, -0.02, 1.95, '#4a2a1c'); put(new THREE.BoxGeometry(0.05, 0.34, 0.08), a + d * 0.2, -0.05, 1.35, '#c9a25a'); }
+      put(new THREE.CylinderGeometry(1.0, 1.0, 0.06, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), a, 0.03, 2.8, '#4a2a1c'); put(new THREE.CylinderGeometry(0.84, 0.84, 0.06, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), a, 0.01, 2.84, '#ffdf9e', 0.45);
     }
     for (let i = 0; i < 3; i++) put(new THREE.BoxGeometry(14 - i, 0.16, 0.45), 5, -0.95 + i * 0.4, 0.08 + i * 0.16, '#9b9184');
     const [x, z] = at(5, 9), t = y0 + EAVE + 7.4;
@@ -81,5 +82,6 @@ export default function bkcity({ building, solidMat }) {
   const glassMat = gridMaterial({ cell: [2.35, 4.85], glass: [0.6, 0.8], frameHex: WHITE, glassHex: '#3a444c', lit: 0.45, bars: [2, 4], deep: 0.22, brick: true });
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
-  return { object: group, solids: [{ id: 'bk-chimney', rings: [ccw([[TOWER[0] - 3, TOWER[1] - 3], [TOWER[0] + 3, TOWER[1] - 3], [TOWER[0] + 3, TOWER[1] + 3], [TOWER[0] - 3, TOWER[1] + 3]])], base: y0, top: y0 + 44, h: 44 }] };
+  const arches = [-1, 0, 1].map(q => { const a = 5 + q * 4; return { id: `bk-arch${q}`, rings: [ccw([at(a - 1.45, -0.05), at(a + 1.45, -0.05), at(a + 1.45, 1), at(a - 1.45, 1)])], base: y0, top: y0 + 3.9, h: 3.9 }; });
+  return { object: group, solids: [...arches, { id: 'bk-chimney', rings: [ccw([[TOWER[0] - 3, TOWER[1] - 3], [TOWER[0] + 3, TOWER[1] - 3], [TOWER[0] + 3, TOWER[1] + 3], [TOWER[0] - 3, TOWER[1] + 3]])], base: y0, top: y0 + 44, h: 44 }] };
 }

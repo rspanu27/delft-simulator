@@ -28,7 +28,7 @@ function bend(P, d0, Q, d1) { // a smooth way from P (heading d0) to Q (heading 
 }
 
 export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, heightAt, gates = [], audio, coarse = false, inside = () => true }) {
-  const group = new THREE.Group(), mat = solidMaterial({ tintAttr: true }), types = carTypes(), X = i => [streets.xy[i * 2], streets.xy[i * 2 + 1]];
+  const group = new THREE.Group(), mat = solidMaterial({ tintAttr: true, gloss: true }), types = carTypes(), X = i => [streets.xy[i * 2], streets.xy[i * 2 + 1]];
 
   // ---- the network: arcs (one per direction), what may follow what
   const out = new Map(), arcs = [], reach = new Map();
@@ -179,9 +179,9 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
   const busMesh = new THREE.InstancedMesh(busGeo(), solidMaterial(), Math.max(1, buses.length)); busMesh.count = 0; busMesh.frustumCulled = false; busMesh.castShadow = true; group.add(busMesh);
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 
-  // ---- the car parks: about a quarter of the bays taken, drawn by cell, plain far away
+  // ---- the car parks: about one bay in eight taken, drawn by cell, plain far away
   const parked = new Map(); let nParked = 0; const CELL = 80;
-  for (const bay of marks.bays) { const b = { ...bay }, h = hash(`${b.x.toFixed(1)},${b.z.toFixed(1)}`); if (h > (b.kind === 'line' ? 0.287 : 0.232) || (coarse && h > 0.17)) continue; let r = hash(`${b.z}t`), k = 0; while (k < types.length - 1 && (r -= types[k].share) > 0) k++; if (types[k].hl * 2 > b.len + 0.35) k = 0;
+  for (const bay of marks.bays) { const b = { ...bay }, h = hash(`${b.x.toFixed(1)},${b.z.toFixed(1)}`); if (h > (b.kind === 'line' ? 0.1435 : 0.116) || (coarse && h > 0.085)) continue; let r = hash(`${b.z}t`), k = 0; while (k < types.length - 1 && (r -= types[k].share) > 0) k++; if (types[k].hl * 2 > b.len + 0.35) k = 0;
     const half = types[k].hl - types[k].hw, off = [0, 0.2, -0.2, 0.4, -0.4].flatMap(s => [0, 0.25, -0.25, 0.5, -0.5].map(l => [s, l])).find(([s, l]) => [-1, -0.5, 0, 0.5, 1].every(t => !roads.on(bay.x - b.dz * s + b.dx * (l + half * t), bay.z + b.dx * s + b.dz * (l + half * t), types[k].hw + 0.1))); if (!off) continue; // wholly off the road and the paths
     b.x += -b.dz * off[0] + b.dx * off[1]; b.z += b.dx * off[0] + b.dz * off[1]; const ax = b.x - b.dx * half, az = b.z - b.dz * half, bx = b.x + b.dx * half, bz = b.z + b.dz * half; if ([0, 0.25, 0.5, 0.75, 1].some(t => crowd.hit(ax + (bx - ax) * t, az + (bz - az) * t, types[k].hw + 0.1))) continue; // a lamp post stands in it
     const flip = hash(`${b.x}f`) < 0.3 ? Math.PI : 0, key = `${Math.floor(b.x / CELL)},${Math.floor(b.z / CELL)},${k}`; if (!parked.has(key)) parked.set(key, { k, list: [] }); parked.get(key).list.push([b.x, b.z, Math.atan2(-b.dx, -b.dz) + flip + (hash(`${b.x}y`) - 0.5) * 0.05, CAR_COLOURS[Math.floor(hash(`c${b.z}${b.x}`) * CAR_COLOURS.length)]]); nParked++;

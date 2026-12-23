@@ -68,3 +68,22 @@ export function look({ k = 0, n = 1, at = null, step = 9, rays = 500, thin = 0.0
   }
   return { tris: tris.length, places, cut, ms: Math.round(performance.now() - t0), count, list: [...out.values()].sort((a, b) => b.n - a.n) };
 }
+
+// walls that stand across a road or path, or stick into it: rays run along every way at knee, eye and lorry height.
+// What they meet is listed; `free` says that the player can walk through it (nothing there collides).
+export function across({ k = 0, n = 1, kinds = ['road', 'cycle', 'path', 'steps'] } = {}) {
+  const T = window.toolkit, { grid } = world(), out = new Map(), t0 = performance.now(); let ways = 0;
+  for (let w = k; w < T.data.paths.length; w += n) {
+    const p = T.data.paths[w]; if (!kinds.includes(p.k)) continue; ways++;
+    for (let i = 2; i < p.p.length; i += 2) {
+      const ax = p.p[i - 2], az = p.p[i - 1], L = Math.hypot(p.p[i] - ax, p.p[i + 1] - az); if (L < 0.5) continue; const ux = (p.p[i] - ax) / L, uz = (p.p[i + 1] - az) / L;
+      for (const o of [0, 0.35, -0.35]) for (const h of [0.6, 1.6, 2.4]) for (const g of [1, -1]) {
+        const sx = (g > 0 ? ax : p.p[i]) - uz * o * p.w, sz = (g > 0 ? az : p.p[i + 1]) + ux * o * p.w; if (!T.edge.inside(sx, sz)) continue;
+        const y = T.heightAt(sx, sz) + h, H = cast(grid, [sx, y, sz], [ux * g, 1e-6, uz * g], L); if (!H.length) continue;
+        const [s, t] = H[0], x = sx + ux * g * s, z = sz + uz * g * s; if (Math.abs(T.heightAt(x, z) - T.heightAt(sx, sz)) > 0.5) continue;
+        const key = `${t.name}|${Math.round(x / 3)}|${Math.round(z / 3)}`, e = out.get(key) || { mesh: t.name.replace('landmark:', ''), n: 0, at: [+x.toFixed(1), +z.toFixed(1)], way: p.k, id: p.id, h: new Set(), free: T.isFree(x + ux * 0.4, z + uz * 0.4) && T.isFree(x - ux * 0.4, z - uz * 0.4) }; e.n++; e.h.add(h); out.set(key, e);
+      }
+    }
+  }
+  return { ways, ms: Math.round(performance.now() - t0), list: [...out.values()].map(e => ({ ...e, h: [...e.h].join() })).sort((a, b) => b.n - a.n) };
+}

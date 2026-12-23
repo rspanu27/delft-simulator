@@ -184,7 +184,7 @@ export function solidMaterial(opts = {}) {
     uniforms: { ...U, uTintColor: { value: new THREE.Color(opts.tint ?? '#ffffff') }, uWind: { value: opts.wind ?? 0 } },
     vertexColors: true,
     side: opts.side ?? THREE.FrontSide,
-    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0, CONCRETE: opts.concrete ? 1 : 0 },
+    defines: { HAS_TINT_ATTR: opts.tintAttr ? 1 : 0, HAS_GLOW: opts.glow === false ? 0 : 1, LEAF: opts.leaf ? 1 : 0, CONCRETE: opts.concrete ? 1 : 0, GLOSS: opts.gloss ? 1 : 0 },
     vertexShader: /* glsl */`
       #include <skinning_pars_vertex>
       varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
@@ -233,6 +233,9 @@ export function solidMaterial(opts = {}) {
       }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
       uniform vec3 uTintColor;
+      #if GLOSS
+      uniform vec3 uSkyMid;
+      #endif
       varying vec3 vCol, vN, vWorld; varying float vGlow, vLeaf;
       void main() {
         vec3 n = normalize(vN);
@@ -268,8 +271,15 @@ export function solidMaterial(opts = {}) {
         }
         #endif
         vec3 c = lightAt(alb, n, vWorld);
+        #if GLOSS
+        { // car paint and glass: the sky mirrored in it, more at a glance, and a glint of the sun. Glass has a glow of -1
+          float glass = step(vGlow, -0.5), on = max(glass, vLeaf); vec3 vd = normalize(vWorld - cameraPosition), r = reflect(vd, n); float fr = pow(1.0 - max(dot(-vd, n), 0.0), 4.0);
+          vec3 sky = mix(vec3(0.1, 0.105, 0.1) * (1.0 - 0.8 * uNight), mix(uHorizon, uSkyMid, smoothstep(0.05, 0.6, r.y)), smoothstep(-0.02, 0.12, r.y));
+          c = mix(c, sky, on * mix(0.05 + 0.4 * fr, 0.2 + 0.6 * fr, glass)); c += on * uSunTint * pow(max(dot(r, uSunDir), 0.0), 140.0) * 0.7 * (1.0 - uNight) * (1.0 - 0.7 * uWet);
+        }
+        #endif
         c = fog(c, vWorld);
-        c += vGlow * uNight * vec3(1.0, 0.78, 0.45) * 1.4;
+        c += max(vGlow, 0.0) * uNight * vec3(1.0, 0.78, 0.45) * 1.4;
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,

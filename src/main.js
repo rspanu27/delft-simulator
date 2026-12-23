@@ -35,11 +35,13 @@ import { _t, setLang } from './lang.js';
 import { createGuide } from './guide.js';
 import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, HEIGHTS, BEARDS, EXTRAS, defaultLook, randomLook } from './character.js';
 import { toPts, inside, area, closest, passageAt, Grid, pathIndex } from './geom.js';
+import { findJunctions } from './junctions.js';
+import { EDGE } from './edgeline.js';
 import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
+import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -94,13 +96,14 @@ async function main() {
   for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
   // the grounds of X (sports/courts.js draws the courts themselves)
   for (const a of data.areas) if (GROUNDS.has(a.id)) { a.k = 'court'; if (['w149267263', 'w28326876', 'w28326877', 'w149267264'].includes(a.id)) a.tone = '#6fae58'; if (a.id === 'w737860416') a.tone = '#dcc694'; }
-  data.areas.push({ k: 'paving', id: 'ide-square', rings: IDE_SQUARE }); data.trees.push(-237, -285);
+  data.areas.push({ k: 'paving', id: 'ide-square', rings: IDE_SQUARE }, { k: 'paving', id: 'aula-floor', rings: [AULA_FLOOR] }); data.trees.push(-237, -285);
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
   data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
   const streetMap = await streetFile || { xy: [], edges: [], lines: [], zebra: [], signals: [], yield: [], stops: [], lamps: [], bins: [], post: [], cabinets: [], glass: [] };
-  const walks = pavements(data), roads = pathIndex(data.paths); // roads: what must stay clear (the pavements may hold lamps and signs)
+  data.joints = findJunctions(data, [Math.min(...EDGE.map(p => p[0])) - 90, Math.min(...EDGE.map(p => p[1])) - 90, Math.max(...EDGE.map(p => p[0])) + 90, Math.max(...EDGE.map(p => p[1])) + 90]); // where ways meet: rounded corners, and what is painted there
+  const walks = pavements(data), roads = pathIndex(data.paths, data.joints.corners); // roads: what must stay clear (the pavements may hold lamps and signs)
   data.paths.push(...walks);
   const slow = setTimeout(() => bar(0.85, 'Still building the campus (phones take a little longer)'), 12000);
 
@@ -191,7 +194,7 @@ async function main() {
   scene.add(street.group);
   const traffic = buildTraffic({ streets: streetMap, marks, heads: street.heads, showLight: street.show, crowd, roads, heightAt, gates: fence.booms, audio, coarse: MOBILE, inside: edge.inside });
   scene.add(traffic.group);
-  const surfaces = buildSurfaces({ data, heightAt, marks: marks.quads });
+  const surfaces = buildSurfaces({ data, heightAt, marks: marks.quads, joints: data.joints });
   scene.add(surfaces.mesh);
 
   // ---- the player
@@ -286,7 +289,8 @@ async function main() {
     onEvent: m => { if (m.e === 'sport') sports.remote(m); },
     onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = _t('{n} online', { n }); },
   });
-  const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host });
+  let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
+  const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
@@ -314,9 +318,9 @@ async function main() {
     $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${_t(label)}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${_t(label)} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${_t(v)}</button>`).join('')}</div>`).join('');
     $('c-rows').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; applyLook(); fillCustom(); }));
   }
-  function applyLook() { player.character.setLook(look); keep(LOOK_KEY, look); net.rename(look.name, look); }
+  function applyLook() { const l = kit ? { ...look, ...kit, topStyle: 5, bottomStyle: 2, extra: look.extra === 1 ? 1 : 0 } : look; player.character.setLook(l); keep(LOOK_KEY, look); net.rename(look.name, l); }
   $('c-name').addEventListener('input', e => { look.name = e.target.value.slice(0, 18); keep(LOOK_KEY, look); });
-  $('c-name').addEventListener('change', () => net.rename(look.name, look));
+  $('c-name').addEventListener('change', () => applyLook());
   $('c-random').addEventListener('click', () => { Object.assign(look, randomLook(), { name: look.name }); applyLook(); fillCustom(); });
 
   // settings

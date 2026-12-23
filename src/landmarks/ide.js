@@ -41,7 +41,7 @@ export default function ide({ building, solidMat }) {
       front(S, GL, e, 0.3, h1 - 0.3, y0, 0.1, T, { t: D, step: 1.9, rails: [2.9] }); for (const q of sides) front(S, GL, q, 0, D, y0, 0.1, T, { step: 2.1, rails: [2.9] });
       put(m, D / 2, 0.05, h1 - 0.4, 0.1, D, '#8b867d'); put(m, 0.04, T / 2, h1 - 0.5, T, 0.08, '#c9b18c', 0.1); put(m, D / 2 + 0.9, T + 0.2, h1 + 2.4, 0.38, D + 3.6, '#4a5055'); put(m, D / 2 + 0.9, T + 0.42, h1 + 2.0, 0.08, D + 3.2, '#8d9296');
       for (let y = 3.3; y < T - 0.2; y += 0.46) { put(m, D + 0.55, y, h1 - 0.2, 0.05, 0.36, '#c4c9cc'); for (const q of sides) { const [x, z] = q.at(D / 2, 0.5); box(S, x, y0 + y, z, D, 0.05, 0.36, q.yaw, '#c4c9cc'); } } for (let s = 0.6; s < h1; s += 3.6) put(s, D + 0.55, (T + 3) / 2, 0.08, T - 3, 0.42, '#8f969a');
-      put(m, 1.3, 0.62, h1 * 0.6, 1.1, 0.7, '#3a3f42'); put(m, 1.3, 1.2, h1 * 0.62, 0.06, 0.86, '#d8b98a'); put(m, 0.12, 3.1, h1 * 0.6, 0.8, 0.06, '#20262a'); M.push(lit('FoodSquare', 0.6, e, m, 0.17, y0 + 3.1, { color: '#ffffff', glow: 1 }));
+      put(m, 1.3, 0.62, h1 * 0.6, 1.1, 0.7, '#3a3f42'); put(m, 1.3, 1.2, h1 * 0.62, 0.06, 0.86, '#d8b98a'); put(m, 0.12, 3.1, h1 * 0.6, 0.8, 0.06, '#20262a'); M.push(lit('Restaurant', 0.6, e, m, 0.17, y0 + 3.1, { color: '#ffffff', glow: 1 }));
       for (let s = 2, k = 0; s < h1 - 1; s += 2.9, k++) { table(S, e, s, 4.4, y0 + 0.1, { chair: ['#2f6fc0', '#e9e6df', '#e0772d'][k % 3], k }); pendant(S, e, s, 4.4, y0, T, 3.7, '#2f6fc0', 0.24); pendant(S, e, s + 1.2, 2.2, y0, T, 5.0, '#d8dad9', 0.2); }
       solids.push({ id: 'ide-hall', rings: [ccw([at(0, 0), at(h1, 0), at(h1, D + 0.8), at(0, D + 0.8)])], base: y0, top: y0 + T + 0.5, h: T + 0.5 });
     }

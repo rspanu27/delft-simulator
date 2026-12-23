@@ -58,8 +58,11 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Trees** (`src/trees.js`, `src/foliage.js`): eight species with bark and leaf sprays drawn at start-up; in the woods
   every tree keeps some room around it.
 - **Water** stops you at any height, also in a jump; `tools/swim.js` runs and jumps at it from banks all over campus.
+- **Junctions** (`src/junctions.js`): finds where roads, cycle paths and footpaths meet and works out rounded corners, tapers,
+  cycle crossings and where markings stop; `surfaces.js` draws them. `tools/sheet.js` shows twenty junctions at a glance,
+  `tools/paper.js` `across()` lists walls that stand across a road.
 - **Shop fronts and rooms** (`src/landmarks/detail.js`): interiors you can look into, terraces, flags and signs; used by
-  3mE, Pulse, Industrial Design, Civil Engineering and SW2 (`sw2.js`: SPAR university, Food Station, The Hangout, Café Labs).
+  3mE, Pulse, Industrial Design, Civil Engineering, the Aula, TPM, X, Applied Sciences, The Fellowship and SW2 (`sw2.js`: a shop, a kitchen, a bar and a café).
 - **Passages:** roads and paths that run under buildings (OSM `tunnel=building_passage`, `covered=yes`) are open,
   and raised skybridges (`min_height`) can be passed under. `python tools/dead_ends.py` lists spots that still
   look blocked in `CHECKLIST.md`, for someone who knows campus to check.

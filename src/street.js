@@ -13,7 +13,7 @@ const box = r => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infin
 // ---- pavements: strips beside a street wherever houses stand near it and nothing else is already there
 const WALKED = new Set(['residential', 'unclassified', 'tertiary', 'secondary']), PW = 1.7;
 export function pavements(data) {
-  const R = pathIndex(data.paths), B = new Grid(16), near = new Grid(24), W = new Grid(24), T = new Grid(16);
+  const R = pathIndex(data.paths, data.joints?.corners), B = new Grid(16), near = new Grid(24), W = new Grid(24), T = new Grid(16);
   for (const b of data.buildings) { const rings = b.rings.map(toPts), q = box(rings[0]); B.add(rings, ...q); near.add(1, q[0] - 15, q[1] - 15, q[2] + 15, q[3] + 15); }
   for (const a of data.areas) if (a.k === 'water' || (a.pk && a.pk !== 'underground')) { const rings = a.rings.map(toPts); W.add(rings, ...box(rings[0])); }
   for (const w of [...data.waterways.map(w => [w.p, w.w / 2 + 1]), ...data.tram.map(t => [t.p, 2.6])]) { const q = toPts(w[0]); for (let i = 1; i < q.length; i++) { const b = box([q[i - 1], q[i]]), m = w[1]; T.add([...q[i - 1], ...q[i], m * m], b[0] - m, b[1] - m, b[2] + m, b[3] + m); } }
@@ -50,7 +50,7 @@ export function streetMarks({ data, streets, roads, buildings }) {
   const toward = r => { let best = null; for (let dx = -30; dx <= 30; dx += 30) for (let dz = -30; dz <= 30; dz += 30) for (const j of J.at(r.x + dx, r.z + dz)) { const d = Math.hypot(j[0] - r.x, j[1] - r.z); if (d > 1 && d < 32 && (!best || d < best.d)) best = { d, j }; } if (r.one || !best) return r.one ? 1 : 0; return Math.sign((best.j[0] - r.x) * r.ux + (best.j[1] - r.z) * r.uz) || 1; };
   const incoming = r => { const g = toward(r); if (!g) return null; const dx = r.ux * g, dz = r.uz * g, w = r.one ? r.w - 0.6 : r.w / 2 - 0.4, o = r.one ? 0 : r.w / 4; return { x: r.x - dz * o, z: r.z + dx * o, dx, dz, w, edge: r.one ? r.w / 2 : r.w / 4 }; }; // the lane that comes in, on the right
   const yields = [], signals = [];
-  each(streets.yield, (x, z) => { const r = road(x, z), l = r && incoming(r); if (!l || yields.some(q => Math.hypot(q.x - l.x, q.z - l.z) < 3)) return; yields.push(l);
+  each(streets.yield, (x, z) => { const r = road(x, z), l = r && incoming(r); if (!l || yields.some(q => Math.hypot(q.x - l.x, q.z - l.z) < 3)) return; for (let k = 0; k < 14 && [-0.8, 0, 0.8].some(d => roads.on(l.x + l.dx * d, l.z + l.dz * d, 0.25, ['cycle'])); k++) { l.x -= l.dx * 0.5; l.z -= l.dz * 0.5; } yields.push(l); // the teeth stand before a cycle crossing, not on it
     const n = Math.max(2, Math.floor(l.w / 0.75)); for (let k = 0; k < n; k++) { const t = (k - (n - 1) / 2) * 0.75, cx = l.x - l.dz * t, cz = l.z + l.dx * t; quads.push([[0.35, 0.27], [0.35, -0.27], [-0.35, -0.02], [-0.35, 0.02]].map(([s, q]) => [cx + l.dx * s - l.dz * q, cz + l.dz * s + l.dx * q])); } });
   each(streets.signals, (x, z) => { const r = road(x, z), l = r && incoming(r); if (!l || signals.some(q => Math.hypot(q.x - l.x, q.z - l.z) < 3)) return; signals.push(l); paint(l.x, l.z, l.dx, l.dz, 0.35, l.w); });
 

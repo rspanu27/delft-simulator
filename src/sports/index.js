@@ -12,7 +12,7 @@ import { createCharacter, randomLook } from '../character.js';
 const KIT = { a: { top: 0, bottom: 1, shoes: 16 }, b: { top: 5, bottom: 17, shoes: 17 }, w: { top: 16, bottom: 1, shoes: 16 }, r: { top: 4, bottom: 16, shoes: 16 }, y: { top: 11, bottom: 3, shoes: 16 }, g: { top: 6, bottom: 17, shoes: 11 } };
 const NAME = { tennis: 'tennis', volleyball: 'beach volleyball', football: 'football' };
 
-export function createSports({ scene, crowd, audio, player, net, toast, mobile, host }) {
+export function createSports({ scene, crowd, audio, player, net, toast, mobile, host, wear = () => {} }) {
   const group = new THREE.Group(); scene.add(group);
   const el = document.getElementById('sport'), big = el.querySelector('.s'), note = document.getElementById('sport-say'); let sayT = 0, shown = '', hint = '';
   const hud = {
@@ -38,13 +38,13 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   const near = (f, x, z) => Math.hypot(f.c[0] - x, f.c[1] - z);
   function join(p) {
     if (me) leave(); me = p; const [, z] = p.f.local(player.pos.x, player.pos.z), st = player.state; Object.assign(st, { vx: 0, vz: 0, bikeV: 0, zoom: p.game.kind === 'football' ? 8 : 6.5 }); st.onAct = () => p.game.press();
-    p.game.join(z || 1); shown = ''; el.classList.remove('hidden'); document.body.classList.add('playing'); hint = '';
+    p.game.join(z || 1); if (p.game.kit) wear(p.game.kit); shown = ''; el.classList.remove('hidden'); document.body.classList.add('playing'); hint = '';
     const how = { tennis: ['Stand on the yellow ring and hit as the ball arrives. The way you steer is where it goes.', '{Shift} hits harder.'], volleyball: ['Stand on the yellow ring and hit as the ball comes down. Pass, set, then attack.', '{Shift} sends it straight over the net.'], football: ['Run into the ball to dribble. Steer to aim, then kick. Without the ball, call for it or tackle.', '{Shift} shoots hard.'] }[p.game.kind];
     el.querySelector('.stop').innerHTML = _t('{E} to stop');
     if (!told.has(p.game.kind)) { told.add(p.game.kind); toast(`${_t(how[0])}<br>${_t(mobile ? '{Space} plays the ball.' : '{Space} or click plays the ball.')} ${_t(how[1])}`); }
   }
   function leave() {
-    if (!me) return; const p = me; me = null; p.game.leave(); Object.assign(player.state, { onAct: null, face: null, stance: 0, pace: 1, carry: false, act: null }); el.classList.add('hidden'); note.classList.remove('on'); document.body.classList.remove('playing');
+    if (!me) return; const p = me; me = null; p.game.leave(); wear(null); Object.assign(player.state, { onAct: null, face: null, stance: 0, pace: 1, carry: false, act: null }); el.classList.add('hidden'); note.classList.remove('on'); document.body.classList.remove('playing');
   }
   let peersAt = 0;
   function update(dt, focus, hour, playing) {

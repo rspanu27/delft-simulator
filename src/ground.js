@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { palette } from './look.js';
 import { toPts, rng } from './geom.js';
+import { cornerFan } from './junctions.js';
 
 const LAND = ['grass', 'park', 'wood', 'pitch', 'court', 'paving']; // court: a sports ground with its own surface (sports/courts.js)
 
@@ -41,6 +42,7 @@ function paintAll(ctx, data, field, s, mode, crisp = false) {
     for (const a of water) { ctx.beginPath(); a.forEach(ring); ctx.fill('evenodd'); }
     for (const w of ways) { ctx.lineWidth = (w.w + 1) * s; ctx.beginPath(); line(toPts(w.p)); ctx.stroke(); }
     for (const p of data.paths) { ctx.lineWidth = (p.w + 0.6) * s; ctx.beginPath(); line(toPts(p.p)); ctx.stroke(); }
+    for (const c of data.joints?.corners || []) { ctx.lineWidth = 0.6 * s; ctx.beginPath(); ring(cornerFan(c)); ctx.fill(); ctx.stroke(); }
     for (const p of data.platforms || []) { const r = toPts(p.rings[0]); ctx.lineWidth = 1 * s; ctx.beginPath(); ring(r); ctx.fill(); ctx.stroke(); } // tram platforms
     return;
   }
@@ -75,6 +77,7 @@ function paintAll(ctx, data, field, s, mode, crisp = false) {
       ctx.beginPath(); line(pts); ctx.stroke();
     }
   }
+  if (mode === 'mask') { ctx.fillStyle = ctx.strokeStyle = '#f00'; ctx.lineWidth = 1.5; for (const c of data.joints?.corners || []) { ctx.beginPath(); ring(cornerFan(c)); ctx.fill(); ctx.stroke(); } }
   ctx.strokeStyle = mode === 'color' ? '#b3aea4' : '#f00'; // tram track beds
   ctx.globalCompositeOperation = 'source-over';
   for (const t of tram) { ctx.lineWidth = (mode === 'mask' ? 5 : crisp ? 2.4 : 3.6) * s; ctx.beginPath(); line(t); ctx.stroke(); }

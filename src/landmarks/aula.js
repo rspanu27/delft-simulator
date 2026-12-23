@@ -12,7 +12,8 @@
 //   at its west end stacked concrete balconies joined by outside stairs.
 // Footprint: OSM w44383989 (19 m), drawn here in the (s, t) frame. You can walk under the bowl and under the wings.
 import * as THREE from 'three';
-import { tris, NOGRID, merge, ccw, gridMaterial } from './kit.js';
+import { tris, NOGRID, merge, ccw, gridMaterial, clearGlass, std } from './kit.js';
+import { edgeOf, placer, front as pane, room, table, pendant, lit, pole } from './detail.js';
 import { solidMaterial } from '../look.js';
 
 const CONC = '#aba294', CONC_L = '#b9b1a3', CONC_D = '#9a9184', FIN = '#959790', RUST = '#8f4a30', RUST_L = '#a4583a', RUST_D = '#7c3f2a', SLATE = '#3d4147', DARK = '#26292c', GLOW = '#ffe2ac';
@@ -20,7 +21,7 @@ const O = [13.25, -356.4], A = [-0.91746, 0.39784], T = [0.39784, 0.91746]; // o
 const at = (s, t) => [O[0] + A[0] * s + T[0] * t, O[1] + A[1] * s + T[1] * t];
 
 export default function aula({ building, solidMat }) {
-  const y0 = building.base, C = [], S = [], G = []; // concrete, plain, glass
+  const y0 = building.base, C = [], S = [], G = [], GL = [], M = []; // concrete, plain, glass, clear glass, signs
   const P = (s, t, y) => { const [x, z] = at(s, t); return new THREE.Vector3(x, y0 + y, z); };
   const dir = (s, t, y) => new THREE.Vector3(A[0] * s + T[0] * t, y, A[1] * s + T[1] * t);
 
@@ -103,10 +104,22 @@ export default function aula({ building, solidMat }) {
   for (let t = -9; t <= 9; t += 3) bar(S, [70, t, LOW - 0.06], [92, t * 0.72, LOW - 0.06], 0.16, 0.08, GLOW, 1);
 
   // the glass entrance hall, set back under the plate
-  glass([68.5, -12], [68.5, 12], 0, LOW, 1, 0);
   for (let t = -12; t <= 12; t += 3) box(S, 68.45, 68.75, t - 0.12, t + 0.12, 0, LOW, '#33373a');
-  box(S, 68.6, 69.1, -4.5, 4.5, 2.7, 3.35, '#e0b860', { glow: 0.55 });              // the lit name board over the doors
-  for (let k = 0; k < 9; k++) box(S, 69.1, 69.13, -3.6 + k * 0.8, -3.1 + k * 0.8 + (k % 3 ? 0.12 : 0), 2.88, 3.17, '#33302a');
+  box(S, 68.6, 69.1, -4.5, 4.5, 2.7, 3.35, '#33373a');                                // the name board over the doors
+  { // the hall behind it (TU Delft: "a very spacious foyer, various mezzanines, a reception desk"); how it looks is a free drawing
+    const e = edgeOf(at(68.5, 12), at(68.5, -12)), put = placer(S, e, y0), L = e.L, m = L / 2, W = '#8a5a34'; M.push(lit('Aula', 0.5, e, m, 0.63, y0 + 3.02, { color: '#f0c46a', weight: 700, glow: 1 }));
+    pane(S, GL, e, 0.1, L - 0.1, y0, 0.05, LOW - 0.02, { step: 3, rails: [2.62], frame: '#33373a' }); room(S, e, 0.1, L - 0.1, 11, y0, 0.06, LOW - 0.08, { floor: '#4c4a47', wall: '#a8a196', back: '#6e4a2e', ceil: '#8c857a', lamps: 0, rows: 0 });
+    for (let s = 0.5; s < L; s += 0.42) put(s, -10.9, 2.35, 0.2, 4.5, 0.12, Math.round(s / 0.42) % 3 ? W : '#7a4c2a'); for (let s = 2; s < L; s += 2.5) for (const t of [-1.6, -4.4, -7.2]) { const [x, z] = e.at(s, t); S.push(std(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 16).translate(x, y0 + LOW - 0.14, z), '#fff0cf', 1)); }
+    for (const s of [5.4, L - 5.4]) { const [x, z] = e.at(s, -5.4); pole(S, x, y0, y0 + LOW - 0.1, z, 0.34, '#b9b1a3', 18); }
+    // the reception desk, its screen, the people behind it left out
+    put(m, -7.6, 0.6, 7, 1.08, 0.9, '#d8d2c4'); put(m, -7.12, 0.6, 6.6, 0.75, 0.05, '#ffe2ac', 0.7); put(m, -7.6, 1.18, 7.2, 0.07, 1.05, '#5a3a22'); for (const s of [m - 2, m + 1.6]) { put(s, -7.7, 1.42, 0.6, 0.38, 0.04, '#17191b'); put(s, -7.7, 1.22, 0.08, 0.1, 0.08, '#3a3d40'); } put(m, -10.75, 3.0, 4.6, 1.5, 0.06, '#0f2a44', 0); put(m, -10.71, 3.0, 4.3, 1.25, 0.03, '#2b84c8', 0.7); M.push(lit('Welcome', 0.62, e, m, -10.67, y0 + 3.0, { color: '#ffffff', weight: 700, glow: 1 }));
+    // stairs up to the mezzanine on one side, the cloakroom on the other
+    for (let k = 0; k < 20; k++) put(2.4, -2.2 - k * 0.3, 0.14 + k * 0.165, 2.6, 0.12, 0.34, '#8f8779'); for (const s of [1.05, 3.75]) { const p = (t, y) => { const [x, z] = e.at(s, t); return [x, y0 + y, z]; }; const A1 = p(-2.1, 1.05), B1 = p(-8.1, 4.3); S.push(std(new THREE.BoxGeometry(0.06, 0.06, Math.hypot(6, 3.25)).applyMatrix4(new THREE.Matrix4().lookAt(new THREE.Vector3(...B1), new THREE.Vector3(...A1), new THREE.Vector3(0, 1, 0))).translate((A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2, (A1[2] + B1[2]) / 2), RUST_L)); for (let k = 0; k < 6; k++) put(s, -2.4 - k * 1.1, 0.6 + k * 0.6, 0.05, 1.05, 0.05, RUST_D); }
+    for (let k = 0; k < 4; k++) { const t = -4.2 - k * 1.5; put(L - 2.2, t, 1.75, 2.8, 0.05, 0.05, '#c9cccd'); for (const q of [-1.35, 1.35]) put(L - 2.2 + q, t, 0.9, 0.05, 1.75, 0.05, '#c9cccd'); for (let j = 0; j < 9; j++) if ((j * 7 + k * 3) % 5) put(L - 3.4 + j * 0.3, t, 1.25, 0.09, 0.9, 0.42, ['#22303f', '#7a2e2a', '#3c4a3a', '#8a7a5c', '#1d1f22'][(j + k * 2) % 5]); } M.push(lit('Cloakroom', 0.3, e, L - 2.2, -2.9, y0 + 2.9, { color: '#ffffff', glow: 0.9 })); put(L - 2.2, -2.95, 2.9, 1.9, 0.44, 0.05, '#33373a');
+    // red benches, plants, a panel with posters
+    for (const s of [7.6, 12, 16.4]) { put(s, -2.7, 0.44, 2.1, 0.14, 0.7, '#a83a2c'); put(s, -2.7, 0.2, 1.8, 0.36, 0.5, '#2c2e31'); } for (const [s, t] of [[5.4, -1.5], [L - 5.6, -1.5]]) { const [x, z] = e.at(s, t); S.push(std(new THREE.CylinderGeometry(0.34, 0.26, 0.6, 14).translate(x, y0 + 0.36, z), '#d8d2c4')); for (let k = 0; k < 7; k++) S.push(std(new THREE.ConeGeometry(0.09, 1.1, 4).rotateZ(0.35).rotateY(k * 0.9).translate(x, y0 + 1.15, z), k % 2 ? '#4f7f3c' : '#6a9a4c')); }
+    for (const [s, c] of [[8.4, '#c8452f'], [9.6, '#e3a23a'], [15.6, '#2f6e8f']]) { put(s, -10.8, 1.7, 0.9, 1.3, 0.05, '#f1efe8'); put(s, -10.77, 1.85, 0.74, 0.8, 0.03, c, 0.15); }
+  }
   for (const t of [-3, 0, 3]) { box(S, 68.6, 68.95, t - 1.3, t + 1.3, 2.42, 2.55, '#4a4f52'); box(S, 68.6, 68.95, t - 0.04, t + 0.04, 0, 2.45, '#4a4f52'); }
 
   // the rim: a concrete edge, the terrace floor, the red-brown railing on top
@@ -210,12 +223,20 @@ export default function aula({ building, solidMat }) {
   }
   S.push(face([[S0 + 0.3, -1.2, FB], [S0 + 0.3, 1.2, FB], [S0 + 0.3, 0, FB + 2.6]], '#2e3a44', dir(-1, 0, 0)));   // glass low in the cleft
 
+  // the restaurant on the ground floor of the south wing: a long room of tables, the counters along the back
+  function restaurant(e) {
+    const put = placer(S, e, y0), L = e.L, H = 3.32; pane(S, GL, e, 0, L, y0, 0.3, H, { step: 1.625, rails: [2.45], frame: '#34383a' }); room(S, e, 0, L, 8.6, y0, 0.12, H, { floor: '#8a7358', wall: '#d6cfc0', back: '#5c4030', ceil: '#d9d3c6', lamps: 0, rows: 0 });
+    for (let s = 1.6, k = 0; s < L - 1; s += 3.05, k++) for (const t of [-1.6, -4.1]) { const q = s + (t < -2 ? 0.9 : 0); if (q > L - 1) continue; table(S, e, q, t, y0 + 0.12, { chair: ['#a83a2c', '#e8dfcf', '#2f6e8f'][(k + (t < -2 ? 1 : 0)) % 3], top: '#c59a63', k: k + t }); pendant(S, e, q, t, y0, H, 2.25, t < -2 ? '#a83a2c' : '#e8dfcf', 0.2); }
+    for (const [s, w, c, name] of [[5.5, 7, '#a83a2c', 'Warm'], [16.2, 9, '#3f7d5a', 'Salads & soup'], [27, 7.4, '#c58a2c', 'Bread']]) { put(s, -6.6, 0.62, w, 1.02, 0.8, c); put(s, -6.6, 1.16, w + 0.2, 0.06, 1.0, '#e9e4d8'); put(s, -6.35, 1.42, w - 0.6, 0.03, 0.5, '#cfe0e4', 0.1); put(s, -8.35, 1.9, w, 1.2, 0.1, '#33312e'); put(s, -7.9, 2.75, w, 0.5, 0.08, '#2a2826'); M.push(lit(name, 0.34, e, s, -7.84, y0 + 2.75, { color: '#ffe2ac', weight: 600, glow: 1 })); for (let k = 0; k < Math.floor(w / 1.1); k++) { const [x, z] = e.at(s - w / 2 + 0.8 + k * 1.1, -6.6); S.push(std(new THREE.CylinderGeometry(0.2, 0.15, 0.1, 12).translate(x, y0 + 1.25, z), ['#d9d3c6', '#c9702c', '#8a9a3a', '#b5392c'][(k + Math.round(s)) % 4])); } for (let q = -w / 2 + 0.7; q < w / 2; q += 1.4) put(s + q, -6.9, 2.98, 0.5, 0.05, 0.14, '#fff0cf', 1); }
+    M.push(lit('Restaurant', 0.36, e, L / 2, 0.12, y0 + 2.93, { color: '#f3ead8', weight: 700, glow: 0.9 }));
+  }
+
   // ================= the wings
   const core = 26, mid = 28.3, far = 30.3;
   for (const k of [-1, 1]) {
     const o = [0, k, 0];
     // ground floor, set back under the wing: windows between concrete piers, a blank stretch at the east end
-    glass([14, core * k], [66, core * k], 0.3, 3.45, 0, k);
+    if (k < 0) glass([14, core * k], [66, core * k], 0.3, 3.45, 0, k); else { glass([14, core], [20.5, core], 0.3, 3.45, 0, k); glass([53, core], [66, core], 0.3, 3.45, 0, k); restaurant(edgeOf(at(20.5, core), at(53, core))); }
     C.push(face([[14, core * k, 3.4], [66, core * k, 3.4], [66, core * k, 10.4], [14, core * k, 10.4]], CONC_D, dir(...o))); // the wall behind the upper floors
     box(C, 14, 66, core * k - 0.1 * k, core * k + 0.06 * k, 0, 0.3, CONC_D);
     for (let s = 14; s <= 66; s += 6.5) box(C, s - 0.45, s + 0.45, (core - 0.3) * k, (core + 0.35) * k, 0, 3.4, CONC);
@@ -271,7 +292,7 @@ export default function aula({ building, solidMat }) {
   const concMat = solidMaterial({ concrete: true });
   const glassMat = gridMaterial({ cell: [1.5, 2.9], glass: [0.94, 0.94], frameHex: '#34383a', glassHex: '#39434a', lit: 0.45 });
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(merge(C), concMat), new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat));
+  group.add(new THREE.Mesh(merge(C), concMat), new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), clearGlass(null, 0, 0, { list: GL }), ...M);
 
   // collision. The core stands on the ground; what hangs over it has mh (its height above the ground), so you, the
   // students and the ducks can pass underneath.

@@ -34,6 +34,8 @@ export const X_PAVING = [[[-1.6, 26], [-1.6, 96], [0.6, 96], [0.6, 26]], [[39.9,
 // the square between Industrial Design and Pulse (photos): cobbles all the way, round the grass mound that is on the map
 export const IDE_SQUARE = [[-198, -285, -200, -289.6, -207.7, -310, -214.5, -316.6, -243.5, -310.8, -256.5, -305.3, -263.7, -309.5, -283, -301, -276, -281, -267, -258, -242.6, -268.7, -231.5, -243, -224, -267, -226, -272],
   [-223.1, -300.7, -220.1, -298.1, -219.8, -294.4, -222.3, -289.8, -231.1, -279.4, -240.1, -279.9, -242.6, -283.1, -242.1, -288.2, -227.7, -300.3]];
+// tiles under the raised auditorium of the Aula, up to the glass of the entrance hall (no lawn grows there)
+export const AULA_FLOOR = [-57.5, -353.6, -74.3, -346.3, -94.7, -329.4, -80.2, -296.0, -53.9, -299.4, -37.1, -306.7];
 export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
 // buildings whose height the map does not know: the tennis hall beside the clay courts, the small sheds
 export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2,

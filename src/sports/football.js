@@ -118,7 +118,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
   }
   A.forEach((a, i) => { const h = line(i); a.place(f, h.x, h.z); }); kickoff(0);
   return {
-    f, S, A, ball, update, press, kind: 'football',
+    f, S, A, ball, update, press, kind: 'football', get kit() { return S.me >= 0 ? looks[S.me] : null; },
     get hint() { return S.me >= 0 && gap(S.me) < 1.8 ? 'Kick' : S.owner >= 0 && team(S.owner) === team(S.me) ? 'Call' : 'Tackle'; },
     inside: (x, z) => Math.abs(x) < HW + 5 && Math.abs(z) < HL + 5,
     join(z) { S.me = z > 0 ? 3 : 2; S.score = [0, 0]; Object.assign(player.state, { pace: 1.12 }); const h = line(S.me), [x, w] = f.world(h.x, h.z); player.pos.x = x; player.pos.z = w; player.look(f.yaw(0, att(S.me)), -0.12); kickoff(team(S.me)); },
