@@ -233,7 +233,9 @@ export function createPlayer({ camera, dom, world, look }) {
   function tryMove(dx, dz, r) {
     // open water stops you at any height, also in the middle of a jump: only something to stand on there lets you pass
     const wet = !!world.water(pos.x, pos.z), water = (x, z) => !wet && world.water(x, z) && groundAt(x, z, pos.y) < 0.6;
-    const ok = (x, z) => !water(x, z) && !blockedSurface(x, z, pos.y);
+    // no bikes indoors: a door stops the front wheel (world.door, from main.js)
+    const fx = -Math.sin(st.yaw) * 0.8, fz = -Math.cos(st.yaw) * 0.8, door = (x, z) => { if (st.mode !== 'bike' || !world.door?.(x + fx, z + fz, pos.y)) return false; world.onDoor?.(); return true; };
+    const ok = (x, z) => !water(x, z) && !blockedSurface(x, z, pos.y) && !door(x, z);
     if (ok(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; return; }
     if (ok(pos.x + dx, pos.z)) { pos.x += dx; if (st.mode === 'bike') st.bikeV *= 0.85; return; }
     if (ok(pos.x, pos.z + dz)) { pos.z += dz; if (st.mode === 'bike') st.bikeV *= 0.85; return; }

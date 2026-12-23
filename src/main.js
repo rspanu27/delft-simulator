@@ -209,8 +209,11 @@ async function main() {
   const city = await cityFile; let beyond = null;
   if (city) { beyond = buildOuter({ outer: city, data, heightAt, renderer, coarse: MOBILE }); scene.add(beyond.group); terrain.userData.outer(beyond.texture, beyond.rect); }
   U.uBounds.value.set(...(city ? city.rect : [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D]));
-  let edgeToastAt = -1e9;
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, edge, crowd,
+  let edgeToastAt = -1e9, doorToastAt = -1e9;
+  // inside a building you can walk into: the Library, the corridor of X. No bikes and no rain there
+  const libraryRes = landmarks.byKey.library?.res, indoors = (x, z, y) => { const [w, v] = toX(x, z); return (y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || !!libraryRes?.indoors(x, y, z); };
+  const noBikes = () => { const t = performance.now(); if (t - doorToastAt > 6000) { doorToastAt = t; toast(_t(player.mode === 'bike' ? '<b>No bikes indoors.</b> {E} to get off.' : '<b>No bikes indoors.</b> They wait for you outside.')); } };
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: ground.water, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z), onDoor: () => noBikes(),
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
@@ -278,7 +281,7 @@ async function main() {
     trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
     trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
   ].filter(Boolean);
-  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, count: MOBILE ? 6 : 14, fine: !MOBILE });
+  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, indoors, count: MOBILE ? 6 : 14, fine: !MOBILE });
   scene.add(people.group);
   const library = landmarks.byKey.library?.res, readers = createReaders({ scene, places: library?.people || [], crowd, fine: !MOBILE });
   for (const s of library?.seats || []) props.seats.push(s);
@@ -458,8 +461,9 @@ async function main() {
   }
   // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
   const SHARED = ['#1f5f9e', '#2a2a2e', '#c8452f', '#e6e1d6', '#3f7d4a'];
-  const canSharedBike = () => state === 'play' && player.mode === 'walk' && !ground.water(player.pos.x, player.pos.z);
+  const canSharedBike = () => state === 'play' && player.mode === 'walk' && !ground.water(player.pos.x, player.pos.z) && !indoors(player.pos.x, player.pos.z, player.pos.y);
   function sharedBike() {
+    if (player.mode === 'walk' && indoors(player.pos.x, player.pos.z, player.pos.y)) return noBikes();
     if (!canSharedBike()) return;
     riding = null; player.mount(SHARED[Math.floor(Math.random() * SHARED.length)]);
     if (!ui.toldShared) { toast(`<b>${_t('Shared bike.')}</b> ${_t(MOBILE ? 'Use the stick to ride, {Shift} to pedal hard, {E} to get off.' : 'Ride with {WASD}, {Shift} to pedal hard, {B} for the bell, {E} to get off.')}`); ui.toldShared = true; }
@@ -597,7 +601,6 @@ async function main() {
     if (t - streetAt > 500) { streetAt = t; const n = aboard && (tram.atStop(aboard.T) || tram.ahead(aboard.T)), sn = aboard ? (n ? _t(tram.atStop(aboard.T) ? 'Now at: {name}' : 'Next stop: {name}', { name: n.name }) : '') : map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
   }
 
-  const indoors = c => { const [w, v] = toX(c.x, c.z); return (c.y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || !!library?.indoors(c.x, c.y, c.z); };
   function frame(dt) {
     const t = performance.now();
     env.update(dt, camera.position);
@@ -606,6 +609,8 @@ async function main() {
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
     tram.update(dt, player, crowd);
     rideAlong();
+    if (player.mode === 'bike' && indoors(player.pos.x, player.pos.z, player.pos.y) && !library?.onLawn(player.pos.x, player.pos.y, player.pos.z)) { // brought in by the map: the bike goes back to where it stood
+      player.dismount(); if (riding) { riding.parked = true; props.setBike(riding.i, true); riding = null; } noBikes(); }
     if (state === 'play' && !anyPanel()) player.update(dt);
     else if (state === 'play') player.update(0.0001);
     sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, env.state.hour, state === 'play');
@@ -627,7 +632,7 @@ async function main() {
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
     library?.update(camera.position); if (state === 'play') readers.update(dt, player.pos, camera.position);
-    if (env.rain.visible && indoors(camera.position)) env.rain.visible = false; // no rain in the Library or in the corridor of X
+    if (env.rain.visible && indoors(camera.position.x, camera.position.z, camera.position.y)) env.rain.visible = false;
     people.update(dt, focus, env.state.hour, player.pos);
     traffic.update(dt, focus, camera, env.state.hour, player.pos);
     trees.update(camera.position, quality().treeFar); beyond?.update(camera.position, 2600);

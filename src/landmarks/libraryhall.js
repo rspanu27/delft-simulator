@@ -4,25 +4,27 @@
 // From the architects' floor plan and photographs (mecanoo.nl, project 27; also on Wikimedia Commons, "Library Delft
 // 1..13"), looked at for reference. Nothing is copied from them.
 //   Hall    one sloping metal ceiling full of small lamps, tall silver columns with a thin neck, an orange floor
-//   Wall    three storeys of books on steel galleries, hanging in front of a deep blue wall, with one long stair
+//   Wall    four storeys of books on steel galleries, hanging in front of a deep blue wall, with one long stair
 //   Cone    hovers on slanted columns; round it a ring of daylight; inside, rings of study desks round an open middle
-//   South   three storeys of small rooms behind black framed glass, red and black sofas with big lamp shades before them
+//   South   storeys of small rooms behind black framed glass, red and black sofas with big lamp shades before them
 //   North   a study room along the glass, with rows of computers
 //
 // Everything is drawn in the building's own frame: u runs from the street side (0) toward the entrance (120), v from the
-// south corner (0) to the north corner (90), y up from the ground. Heights: F the floor of the hall (the landing of the
-// front steps), L1 and L2 the galleries.
+// south corner (0) to the north corner (90), y up from the ground. The measures are in librarysize.js: F is the floor of
+// the hall (the landing of the front steps), DECKS the galleries of the book wall, RINGS the floors in the cone.
 import * as THREE from 'three';
 import { std, merge, stick, tris, clearGlass, ccw } from './kit.js';
 import { U, LIGHT, FOG } from '../look.js';
 import { inside } from '../geom.js';
 import { label } from '../label.js';
+import { F, TILE, HMAX, U0, STOREY, DECKS, RINGS, SLAB, CONE, roofAt } from './librarysize.js';
 
-export const F = 1.36, L1 = F + 2.9, L2 = F + 5.8, TILE = 0.55; // TILE: from the lawn down to the ceiling
-const HMAX = 12.5, U0 = 120.2, STEP = 0.65;
-export const roofAt = u => HMAX * Math.max(0, Math.min(1, 1 - u / U0));
-export const CONE = { u: 36, v: 31, top: 21.75, r: y => 11 - 0.34 * (y - 8.75), ring: 13.2, gap: 0.078 }; // gap: half the angle of a bridge's doorway
-const RISE = 2.9 / 16, RUN = 0.3, DECK = [14.5, 16.35], FLIGHT = [16.35, 17.85], BRIDGE = [CONE.v - 0.95, CONE.v + 0.95], WALL = [8, 62]; // the book wall
+const [L1, L2] = RINGS, STEP = 0.65;
+const TREADS = 15, RISE = STOREY / TREADS, RUN = 0.3, GO = TREADS * RUN; // the stair of the book wall
+const BACK = 13.3, CASE = 14.44, EDGE = 16.35, OUT = 17.85;     // the blue wall, the front of the bookcases, the edge of the galleries, the outer side of the stair
+const WALL = [6.12, 64.2], DOOR = 0.95, BRIDGE = [CONE.v - DOOR, CONE.v + DOOR]; // the galleries from end to end; the bridges
+const FLIGHTS = [[57.5, F], [50.6, DECKS[0]], [43.7, DECKS[1]]], LANDINGS = [[50.6, 53.0], [43.7, 46.1], [37.4, 39.2]]; // each flight goes up toward the bridges, from v; the landing at the top of each
+const BRIDGES = [[DECKS[1], L1], [DECKS[2], L2]];               // from the gallery to the ring in the cone, a gentle slope
 const VOID = [5.1, 4.8, 4.5, 4.2]; // the open middle of the cone, floor by floor
 
 // the frame: at(u, v) gives world [x, z], uv(x, z) goes back
@@ -84,13 +86,13 @@ ${FOG}
 }
 
 // ---- where you can stand, and what is too low to walk under
-const flight = (v, v0, y) => (v >= v0 && v < v0 + 16 * RUN ? y + RISE * (Math.floor((v - v0) / RUN) + 1) : null);
+const flight = (v, v0, y) => (v <= v0 && v > v0 - GO ? y + RISE * (Math.floor((v0 - v) / RUN) + 1) : null);
+const bridgeAt = (u, k) => { const end = CONE.u - CONE.r(RINGS[k]) + 0.3, t = Math.max(0, Math.min(1, (u - EDGE) / (end - EDGE))); return BRIDGES[k][0] + (BRIDGES[k][1] - BRIDGES[k][0]) * t; };
 function levels(u, v, out) { // every floor above the hall at this spot
   out.length = 0; const r = Math.hypot(u - CONE.u, v - CONE.v);
-  if (u >= DECK[0] && u <= DECK[1] && v >= WALL[0] && v <= WALL[1]) out.push(L1, L2);
-  if (u >= FLIGHT[0] && u <= FLIGHT[1]) { let y = flight(v, 12, F); if (y !== null) out.push(y); if (v >= 16.8 && v < 20) out.push(L1); y = flight(v, 20, L1); if (y !== null) out.push(y); if (v >= 24.8 && v <= 26.3) out.push(L2); }
-  const bridge = v >= BRIDGE[0] && v <= BRIDGE[1] && u > DECK[1] - 0.1 && u < CONE.u - 8;
-  if (bridge || (r > VOID[0] && r < CONE.r(L1) - 0.1)) out.push(L1); if (bridge || (r > VOID[1] && r < CONE.r(L2) - 0.1)) out.push(L2);
+  if (u >= CASE && u <= EDGE && v >= WALL[0] && v <= WALL[1]) out.push(...DECKS);
+  if (u >= EDGE && u <= OUT) for (let k = 0; k < 3; k++) { const y = flight(v, ...FLIGHTS[k]); if (y !== null) out.push(y); if (v >= LANDINGS[k][0] && v <= LANDINGS[k][1]) out.push(DECKS[k]); }
+  for (let k = 0; k < 2; k++) if (r > VOID[k] && r < CONE.r(RINGS[k]) - 0.1) out.push(RINGS[k]); else if (v >= BRIDGE[0] && v <= BRIDGE[1] && u > EDGE - 0.1 && u < CONE.u - 8) out.push(bridgeAt(u, k));
   return out;
 }
 
@@ -147,67 +149,90 @@ export function buildHall({ frame, y0, I, J, coarse = false }) {
     for (const [y, w, hex] of [[1.02, 0.06, WOOD], [0.75, 0.018, STEEL], [0.5, 0.018, STEEL], [0.25, 0.018, STEEL]]) bar([a[0], a[1] + y, a[2]], [b[0], b[1] + y, b[2]], w, w, hex, sd);
     if (o.open) return; for (let k = 0; k < n; k++) { const p = at(k / n), q = at((k + 1) / n), lo = Math.min(p[1], q[1]); thin([p[0], p[2]], [q[0], q[2]], lo, Math.max(p[1], q[1]) + 1.02 - lo, 0.08); } };
 
-  // ================= the book wall
-  const groups = [[8.2, 4], [13.6, 5], [20.1, 3], [24.4, 5], [30.9, 4], [36.3, 5], [42.8, 4], [48.2, 5], [54.7, 3], [59.0, 2]]; // where a row of cases starts, and how many
-  for (const [t, base] of [F, L1, L2].entries()) for (const [i, [v0, n]] of groups.entries()) {
-    if (t === 2 && i === 4) continue; // a gap that shows the blue
-    const s0 = Math.ceil(v0 / 1.08) * 1.08, w = n * 1.08, H = Math.min(6 * 0.37, 2.4) + 0.03, m = s0 + w / 2;
-    box(14.0, base + H / 2, m, 0.88, H, w + 0.05, '#a9743c'); face([[14.46, base, s0], [14.46, base, s0 + w], [14.46, base + H, s0 + w], [14.46, base + H, s0]], [1, 0, 0], WOOD, 4, base);
-    box(14.75, base + 2.5, m, 0.1, 0.05, w * 0.8, '#fff3dc', 6);
+  // ================= the book wall: a storey of cases on the floor and one on each gallery. The galleries run back to the
+  // blue wall, so every case stands on something; a board along the top of the cases holds the lamps
+  const rowsOf = []; { let i = 6; for (const n of [4, 5, 3, 5, 4, 5, 4, 5, 3, 5]) { rowsOf.push([i * 1.08, n]); i += n + 1; } }
+  for (const [t, base] of [F, ...DECKS].entries()) for (const [i, [s0, n]] of rowsOf.entries()) {
+    if (t === 3 && i === 4) continue; // a gap that shows the blue
+    const w = n * 1.08, H = (t === 3 ? 7 : 6) * 0.37 + 0.03, m = s0 + w / 2;
+    box((BACK + CASE) / 2, base + H / 2, m, CASE - BACK, H, w + 0.05, '#a9743c'); face([[CASE + 0.02, base, s0], [CASE + 0.02, base, s0 + w], [CASE + 0.02, base + H, s0 + w], [CASE + 0.02, base + H, s0]], [1, 0, 0], WOOD, 4, base);
+    box((BACK + 14.86) / 2, base + H + 0.03, m, 14.86 - BACK, 0.06, w + 0.12, '#8f6230'); box(14.76, base + H - 0.02, m, 0.1, 0.05, w - 0.1, '#fff3dc', 6);
   }
-  block(rect(13.3, 14.5, WALL[0] - 2, WALL[1] + 2), F, 8.4);
-  for (const y of [L1, L2]) { box(15.42, y - 0.09, 35, 1.86, 0.18, 54, '#7d858d'); box(16.3, y - 0.12, 35, 0.12, 0.3, 54, STEEL); box(15.2, y - 0.2, 35, 0.1, 0.04, 50, '#fff3dc', 6); for (let v = 9.5; v < 62; v += 5.4) box(15.4, y - 0.24, v, 1.8, 0.12, 0.08, STEEL); }
-  for (let v = 9.5; v < 62; v += 5.4) if (!(v > BRIDGE[0] - 0.3 && v < BRIDGE[1] + 0.3) && !(v > 24.8 && v < 26.3)) bar([16.36, L1 - 0.2, v], [16.36, under(16.36), v], 0.035, 0.035, '#b9bec2', [0, 0, 1]); // the galleries hang from the roof
-  const E = DECK[1] - 0.03; // the open edge of the galleries
-  for (const [y, gaps] of [[L1, [[16.8, 20], BRIDGE]], [L2, [[24.8, 26.3], BRIDGE]]]) { let v = WALL[0]; for (const [g0, g1] of [...gaps, [WALL[1], 0]]) { rail([E, y, v], [E, y, g0]); v = g1; } for (const w of WALL) rail([DECK[0], y, w], [E, y, w]); }
-  for (const [v0, y] of [[12, F], [20, L1]]) { // the stair: two flights in one line
-    for (let k = 0; k < 16; k++) box((FLIGHT[0] + FLIGHT[1]) / 2, y + RISE * (k + 1) - 0.03, v0 + RUN * (k + 0.5), 1.44, 0.06, 0.32, WOOD);
-    for (const u of [FLIGHT[0] + 0.03, FLIGHT[1] - 0.03]) { bar([u, y - 0.02, v0 - 0.1], [u, y + 2.9 - 0.1, v0 + 4.8], 0.06, 0.26, '#6f7a88', [1, 0, 0]); rail([u, y + RISE, v0], [u, y + 2.9, v0 + 4.8]); }
+  block(rect(BACK, CASE + 0.06, WALL[0] - 0.1, WALL[1]), F, 10.6);
+  const [w0, w1] = WALL, wm = (w0 + w1) / 2, wl = w1 - w0;
+  for (const y of DECKS) {
+    box((BACK + EDGE) / 2, y - 0.09, wm, EDGE - BACK, 0.18, wl, '#7d858d'); box(EDGE - 0.05, y - 0.14, wm, 0.12, 0.3, wl, STEEL);
+    for (const v of [w0 + 0.06, w1 - 0.06]) box((BACK + EDGE) / 2, y - 0.14, v, EDGE - BACK, 0.3, 0.12, STEEL);
+    for (let v = 9.5; v < w1; v += 5.4) { box((BACK + EDGE) / 2, y - 0.22, v, EDGE - BACK, 0.16, 0.08, STEEL); bar([BACK + 0.02, y - 0.95, v], [15.2, y - 0.26, v], 0.06, 0.08, STEEL, [0, 0, 1]); } // a beam from the wall, with a strut under it
   }
-  for (const [y, a, b] of [[L1, 16.8, 20], [L2, 24.8, 26.3]]) { box(17.1, y - 0.09, (a + b) / 2, 1.5, 0.18, b - a, '#7d858d'); rail([FLIGHT[1] - 0.03, y, a], [FLIGHT[1] - 0.03, y, b]); }
-  rail([FLIGHT[0], L2, 26.27], [FLIGHT[1], L2, 26.27]);
+  const open = v => LANDINGS.some(([a, b]) => v > a - 0.1 && v < b + 0.1) || (v > BRIDGE[0] - 0.3 && v < BRIDGE[1] + 0.3);
+  for (let v = 9.5; v < w1; v += 5.4) if (!open(v)) bar([EDGE + 0.03, DECKS[0] - 0.28, v], [EDGE + 0.03, under(EDGE) + 0.05, v], 0.035, 0.035, '#b9bec2', [0, 0, 1]); // the galleries also hang from the roof
+  const E = EDGE - 0.03; // the open edge of the galleries
+  for (const [k, y] of DECKS.entries()) { const gaps = [LANDINGS[k], ...(k ? [BRIDGE] : [])].sort((a, b) => a[0] - b[0]); let v = w0; for (const [g0, g1] of [...gaps, [w1 - 0.03, 0]]) { rail([E, y, v], [E, y, g0]); v = g1; } rail([CASE, y, w1 - 0.03], [E, y, w1 - 0.03]); }
+  for (const [k, [v0, y]] of FLIGHTS.entries()) { // the stair: three flights in one line, up toward the bridges
+    for (let t = 0; t < TREADS; t++) box((EDGE + OUT) / 2, y + RISE * (t + 1) - 0.03, v0 - RUN * (t + 0.5), OUT - EDGE - 0.06, 0.06, 0.32, WOOD);
+    for (const u of [EDGE + 0.03, OUT - 0.03]) { bar([u, y - 0.04, v0 + 0.1], [u, y + STOREY - 0.12, v0 - GO], 0.06, 0.28, '#6f7a88', [1, 0, 0]); rail([u, y + RISE, v0], [u, y + STOREY, v0 - GO]); }
+    const [a, b] = LANDINGS[k], top = DECKS[k], next = FLIGHTS[k + 1]; box((EDGE + OUT) / 2, top - 0.09, (a + b) / 2, OUT - EDGE, 0.18, b - a, '#7d858d'); box(OUT - 0.05, top - 0.14, (a + b) / 2, 0.1, 0.3, b - a, STEEL); for (const v of [a + 0.05, b - 0.05]) box((EDGE + OUT) / 2, top - 0.16, v, OUT - EDGE, 0.26, 0.1, STEEL);
+    rail([OUT - 0.03, top, b], [OUT - 0.03, top, a]); if (!next) rail([EDGE, top, a + 0.03], [OUT, top, a + 0.03]);
+    bar([OUT - 0.03, top - 0.28, (a + b) / 2], [OUT - 0.03, under(OUT) + 0.05, (a + b) / 2], 0.035, 0.035, '#b9bec2', [0, 0, 1]);
+  }
 
   // ================= columns: a thick silver tube with a thin neck under the ceiling
   for (let i = 0; i < 6; i++) for (let j = 0; j < 10; j++) {
-    const u = 18.6 + i * 8.08, v = 8.6 + j * 7.24, H = under(u); if (Math.hypot(u - CONE.u, v - CONE.v) < 14.6 || (u < 25 && Math.abs(v - CONE.v) < 1.8) || !inside([walk], u, v) || !inside([walk], u - 1, v + 1.6)) continue;
-    put(new THREE.CylinderGeometry(0.2, 0.2, H - F - 0.9, 14).translate(u, F + (H - F - 0.9) / 2, v), '#a3a9ae'); put(new THREE.CylinderGeometry(0.21, 0.21, 1.1, 14).translate(u, F + 0.55, v), '#7f868b'); put(new THREE.CylinderGeometry(0.09, 0.09, 1, 8).translate(u, H - 0.5, v), '#b4b9bd');
+    const u = 18.6 + i * 8.08, v = 8.6 + j * 7.24, H = under(u); if (Math.hypot(u - CONE.u, v - CONE.v) < 15.2 || (u < 25 && Math.abs(v - CONE.v) < 1.8) || !inside([walk], u, v) || !inside([walk], u - 1, v + 1.6)) continue;
+    put(new THREE.CylinderGeometry(0.2, 0.2, H - F - 0.9, 14).translate(u, F + (H - F - 0.9) / 2, v), '#a3a9ae'); put(new THREE.CylinderGeometry(0.21, 0.21, 1.1, 14).translate(u, F + 0.55, v), '#7f868b'); put(new THREE.CylinderGeometry(0.09, 0.09, 1, 8).translate(u, H - 0.48, v), '#b4b9bd'); put(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 16).translate(u, F + 0.015, v), '#6c7276');
     put(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 10).translate(u, H - 0.89, v), '#fff1d6', 6); block(ring(u, v, 0.22, 8), F, H - F - 0.9);
   }
   for (let u = 14.8; u < 42; u += 3.9) { const v = 82.3 - (u - 13.3) * 0.499; bar([u, F, v - 0.5], [u + 0.1, under(u), v + 0.25], 0.16, 0.16, '#9aa1a6', [1, 0, 0]); } // the slanted posts at the north glass
   for (let u = 14.6; u < 63; u += 2.7) for (let v = 0; v < 82; v += 2.7) if (inside([walk], u, v) && Math.hypot(u - CONE.u, v - CONE.v) > 13.8) put(new THREE.CylinderGeometry(0.07, 0.09, 0.05, 8).translate(u, under(u) - 0.03, v), '#fff4dd', 6);
 
   // ================= the cone
-  const [cu, cv] = [CONE.u, CONE.v], G0 = Math.PI - CONE.gap, G1 = Math.PI + CONE.gap, angles = [...Array.from({ length: 71 }, (_, i) => G1 + (Math.PI * 2 - 2 * CONE.gap) * i / 70), G1 + Math.PI * 2], pol = (r, a, y) => [cu + Math.cos(a) * r, y, cv + Math.sin(a) * r];
-  const shell = (rows, rOf, sign, hex) => { const P = [], N = [], UV = []; for (let i = 0; i < 71; i++) for (let j = 0; j < rows.length - 1; j++) { const [a, b, y, z] = [angles[i], angles[i + 1], rows[j], rows[j + 1]]; if (i === 70 && (Math.abs(y - L1) < 0.01 || Math.abs(y - L2) < 0.01)) continue;
-    const q = [pol(rOf(y), a, y), pol(rOf(y), b, y), pol(rOf(z), b, z), pol(rOf(z), a, z)]; for (const k of [0, 1, 2, 0, 2, 3]) { const t = k === 0 || k === 3 ? a : b; P.push(...q[k]); N.push(Math.cos(t) * sign * 0.947, 0.32 * sign, Math.sin(t) * sign * 0.947); UV.push(0, 0); } } return tris(P, N, UV, hex); };
-  const rows = [L1 - 0.3, L1, L1 + 2.15, L2, L2 + 2.15, 12, CONE.top], outerShell = shell(rows, CONE.r, 1, '#dddcd6'); // the outer skin goes with the building: it also stands on the roof
-  S.push(shell(rows.slice(1), y => CONE.r(y) - 0.28, -1, '#b9b3a8'));
-  for (const L of [L1, L2]) { for (const a of [G0, G1]) { const p = pol(CONE.r(L + 1) - 0.16, a, L + 1.08); put(new THREE.BoxGeometry(0.5, 2.16, 0.07).rotateY(-a).translate(...p), '#cfcdc6'); } const p = pol(CONE.r(L + 2) - 0.14, Math.PI, L + 2.18); box(p[0], p[1], p[2], 0.44, 0.07, 1.9, '#cfcdc6'); }
+  const [cu, cv] = [CONE.u, CONE.v], pol = (r, a, y) => [cu + Math.cos(a) * r, y, cv + Math.sin(a) * r], G = r => Math.asin((DOOR + 0.03) / r); // G: half the angle of a doorway, DOOR wide on both sides at any height
   const flat = (r0, r1, y, down, hex, k = 0) => { const P = [], N = [], UV = []; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.2832, b = (i + 1) / 64 * 6.2832, q = [pol(r0, a, y), pol(r1, a, y), pol(r1, b, y), pol(r0, b, y)]; for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(0, down ? -1 : 1, 0); UV.push(k, 0); } } S.push(tris(P, N, UV, hex)); };
   const hoop = (r, y1, y2, sign, hex) => { const P = [], N = [], UV = []; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.2832, b = (i + 1) / 64 * 6.2832, q = [pol(r, a, y1), pol(r, b, y1), pol(r, b, y2), pol(r, a, y2)]; for (const j of [0, 1, 2, 0, 2, 3]) { const t = j === 0 || j === 3 ? a : b; P.push(...q[j]); N.push(Math.cos(t) * sign, 0, Math.sin(t) * sign); UV.push(0, 0); } } S.push(tris(P, N, UV, hex)); };
-  for (const [i, L] of [L1, L2, L2 + 2.9, L2 + 5.8].entries()) { const r0 = VOID[i], r1 = CONE.r(L) - (i ? 0.2 : 0.02);
-    flat(r0, r1, L, false, '#2c3f97'); flat(r0, i ? r1 : CONE.r(L - 0.3), L - 0.3, true, '#c47c40', 3); hoop(r0, L - 0.36, L + 0.04, -1, '#a8a69f'); flat(r0, r0 + 0.16, L + 0.04, false, '#b5b3ac'); flat(r0, r0 + 0.14, L - 0.36, true, '#a8a69f');
+  const around = Math.PI * 2, inDoor = y => RINGS.slice(0, 2).some(L => Math.abs(y - L) < 0.01), HEAD = 2.25; // HEAD: how high a doorway is
+  // a skin: strips from row to row; the first and last strip end exactly at the doorway, the piece between them is left out where a door is
+  const shell = (rows, rOf, sign, hex, NS = 72) => { const step = i => Math.PI + 0.1 + (around - 0.2) * i / (NS - 2); const P = [], N = [], UV = [], ang = (i, y) => (i === 0 ? Math.PI + G(rOf(y)) : i === NS - 1 ? Math.PI * 3 - G(rOf(y)) : i === NS ? Math.PI * 3 + G(rOf(y)) : step(i - 0.5)); for (let i = 0; i < NS; i++) for (let j = 0; j < rows.length - 1; j++) { const y = rows[j], z = rows[j + 1]; if (i === NS - 1 && inDoor(y)) continue;
+    const c = [[i, y], [i + 1, y], [i + 1, z], [i, z]].map(([k, h]) => [ang(k, h), h]); for (const k of [0, 1, 2, 0, 2, 3]) { const [t, h] = c[k]; P.push(...pol(rOf(h), t, h)); N.push(Math.cos(t) * sign * 0.947, 0.32 * sign, Math.sin(t) * sign * 0.947); UV.push(0, 0); } } return tris(P, N, UV, hex); };
+  const rows = [L1 - SLAB, L1, L1 + HEAD, L2, L2 + HEAD, 14, CONE.top], outerShell = shell(rows, CONE.r, 1, '#dddcd6', 180), INNER = y => CONE.r(y) - 0.28; // the outer skin goes with the building: it also stands on the roof
+  S.push(shell(rows.slice(1), INNER, -1, '#b9b3a8')); hoop(CONE.r(L1 - SLAB) - 0.001, L1 - SLAB - 0.05, L1 - SLAB + 0.02, 1, '#b7b5ae');
+  // the doorways: deep frames that reach from the inside of the sloping skin to well outside it, so they close on every side
+  for (const L of RINGS.slice(0, 2)) { const o = cu - CONE.r(L) - 0.06, i = cu - INNER(L + HEAD) + 0.04, m = (o + i) / 2, d = i - o; for (const q of [-1, 1]) box(m, L + HEAD / 2, cv + q * (DOOR + 0.06), d, HEAD, 0.12, '#cfcdc6'); box(m, L + HEAD + 0.06, cv, d, 0.12, DOOR * 2 + 0.24, '#cfcdc6'); box(m, L + 0.004, cv, d, 0.02, DOOR * 2, '#74777a'); box(m, L + HEAD - 0.015, cv, d * 0.5, 0.03, 0.12, '#fff3dc', 6); }
+  for (const [i, L] of RINGS.entries()) { const r0 = VOID[i], r1 = CONE.r(L) - (i ? 0.2 : 0.02), low = L - SLAB;
+    flat(r0, r1, L, false, '#2c3f97'); flat(r0, i ? CONE.r(low) - 0.2 : CONE.r(low), low, true, '#c47c40', 3); hoop(r0, low - 0.06, L + 0.04, -1, '#a8a69f'); flat(r0, r0 + 0.16, L + 0.04, false, '#b5b3ac'); hoop(r0 + 0.16, L, L + 0.04, 1, '#b5b3ac'); flat(r0, r0 + 0.14, low - 0.06, true, '#a8a69f'); hoop(r0 + 0.14, low - 0.06, low, 1, '#a8a69f');
     const n = i < 2 ? 24 : 16; for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + 0.1, b = a + 6.2832 / n; bar(pol(r0 + 0.08, a, L), pol(r0 + 0.08, a, L + 1), 0.04, 0.04, STEEL, [Math.cos(a), 0, Math.sin(a)]); for (const [y, w, hex] of [[1.0, 0.05, '#b9bec2'], [0.62, 0.03, STEEL], [0.32, 0.02, STEEL]]) bar(pol(r0 + 0.08, a, L + y), pol(r0 + 0.08, b, L + y), w, w, hex, [0, 1, 0]); }
-    if (i < 3) for (let k = 0; k < 14; k++) { const a = k / 14 * 6.2832, m = (r0 + CONE.r(L + 2.6)) / 2; put(new THREE.BoxGeometry(1.7, 0.03, 0.1).rotateY(-a).translate(...pol(m, a, L + 2.58 - (i === 3 ? 0 : 0))), '#fff3dc', 6); }
+    if (i < 3) for (let k = 0; k < 14; k++) { const a = k / 14 * 6.2832, up = RINGS[i + 1] - SLAB, m = (VOID[i + 1] + CONE.r(up)) / 2; put(new THREE.BoxGeometry(1.7, 0.04, 0.1).rotateY(-a).translate(...pol(m, a, up - 0.02)), '#fff3dc', 6); } // lamps in the ceiling
+    if (i < 3) for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * 6.2832; put(new THREE.CylinderGeometry(0.06, 0.06, RINGS[i + 1] - SLAB - L, 8).translate(...pol(r0 + 2, a, (L + RINGS[i + 1] - SLAB) / 2)), '#a3a9ae'); if (i < 2) { const q = pol(r0 + 2, a, 0); block(ring(q[0], q[2], 0.09, 6), L, 2.4); } } // slim posts from floor to floor
     if (i > 1) continue;
     // desks round the open middle, facing it
     const m = 30, d0 = r0 + 0.2, d1 = r0 + 0.85; flat(d0, d1, L + 0.74, false, '#d2a467'); flat(d0, d1, L + 0.7, true, '#8f6f45'); hoop(d1, L + 0.7, L + 0.74, 1, '#a9773f');
     for (let k = 0; k < m; k++) { const a = k / m * 6.2832, b = (k + 1) / m * 6.2832; block([pol(r0, a, 0), pol(r0, b, 0), pol(d1, b, 0), pol(d1, a, 0)].map(q => [q[0], q[2]]), L, 1.0); }
     for (let k = 0; k < 18; k++) { const a = (k + 0.5) / 18 * 6.2832, [u, , v] = pol(d1 + 0.34, a, 0), busy = i === 0 && k === 13; chair(u, v, a + Math.PI, '#c9955a', L); if ((k * 7) % 5 < 2 || busy) laptop(...pol(d1 - 0.32, a, 0).filter((_, q) => q !== 1), a + Math.PI, L + 0.75); if (busy) readers.push([u, v, a + Math.PI, L]); else if (k % 3 === 0) seat(u, v, a + Math.PI, L); }
+    // on the wide lower ring: more desks further back, in five bows
+    if (i === 0) for (let k = 0; k < 5; k++) { const a0 = Math.PI + 0.5 + k * 1.09, a1 = a0 + 0.86, q0 = 9.0, q1 = 9.75, bow = (r, y1, y2, sign, hex) => { for (let j = 0; j < 8; j++) { const a = a0 + (a1 - a0) * j / 8, b = a0 + (a1 - a0) * (j + 1) / 8, t = (a + b) / 2; face([pol(r, a, y1), pol(r, b, y1), pol(r, b, y2), pol(r, a, y2)], [Math.cos(t) * sign, 0, Math.sin(t) * sign], hex); } };
+      for (let j = 0; j < 8; j++) { const a = a0 + (a1 - a0) * j / 8, b = a0 + (a1 - a0) * (j + 1) / 8; for (const [y, dn, hex] of [[L + 0.74, -1, '#d2a467'], [L + 0.7, 1, '#8f6f45']]) face([pol(q0, a, y), pol(q1, a, y), pol(q1, b, y), pol(q0, b, y)], [0, -dn, 0], hex); block([pol(q0 - 0.05, a, 0), pol(q0 - 0.05, b, 0), pol(q1 + 0.75, b, 0), pol(q1 + 0.75, a, 0)].map(q => [q[0], q[2]]), L, 0.75); }
+      bow(q0, L + 0.7, L + 0.74, -1, '#a9773f'); bow(q1, L + 0.7, L + 0.74, 1, '#a9773f'); bow(q0 + 0.03, L + 0.74, L + 1.1, -1, '#dfe3e4'); bow(q0 + 0.05, L + 0.74, L + 1.1, 1, '#dfe3e4');
+      for (const t of [0.04, 0.5, 0.96]) { const a = a0 + (a1 - a0) * t; bar(pol(q0 + 0.1, a, L), pol(q0 + 0.1, a, L + 0.7), 0.05, 0.05, '#9aa0a4', [1, 0, 0]); bar(pol(q1 - 0.1, a, L), pol(q1 - 0.1, a, L + 0.7), 0.05, 0.05, '#9aa0a4', [1, 0, 0]); }
+      for (let j = 0; j < 6; j++) { const a = a0 + (a1 - a0) * (j + 0.5) / 6, [u, , v] = pol(q1 + 0.36, a, 0); chair(u, v, a + Math.PI, '#2f3f94', L); if ((k + j) % 3 === 0) laptop(...pol(q1 - 0.34, a, 0).filter((_, q) => q !== 1), a + Math.PI, L + 0.75); } }
     // the wall of the cone, with the doorway to the bridge
-    const rw = CONE.r(L + 1.8) - 0.28; for (let k = 0; k < 28; k++) { const w = (Math.PI * 2 - 2 * CONE.gap) / 28, a = G1 + w * k, b = a + w; block([pol(rw, a, 0), pol(rw, b, 0), pol(rw + 0.45, b, 0), pol(rw + 0.45, a, 0)].map(q => [q[0], q[2]]), L, i ? 2.6 : 2.8); }
+    const rw = INNER(L + 1.8), g = G(rw); for (let k = 0; k < 28; k++) { const w = (Math.PI * 2 - 2 * g) / 28, a = Math.PI + g + w * k, b = a + w; block([pol(rw, a, 0), pol(rw, b, 0), pol(rw + 0.45, b, 0), pol(rw + 0.45, a, 0)].map(q => [q[0], q[2]]), L, 3.0); }
   }
   flat(0, CONE.r(CONE.top) - 0.2, CONE.top - 0.4, true, '#ffffff', 5); for (let k = 0; k < 12; k++) bar([cu, CONE.top - 0.5, cv], pol(CONE.r(CONE.top) - 0.3, k / 12 * 6.2832, CONE.top - 0.5), 0.08, 0.12, '#d9dad6', [0, 1, 0]); // the light at the top
-  for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * 6.2832, A = new THREE.Vector3(...pol(13.45, a, F)), B = new THREE.Vector3(...pol(CONE.r(L1) - 0.35, a, L1 - 0.3)); put(new THREE.CylinderGeometry(0.2, 0.2, A.distanceTo(B), 12).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#9aa1a6'); const q = pol(13.2, a, 0); block(ring(q[0], q[2], 0.34, 8), F, 2.4); }
-  for (const L of [L1, L2]) { const u1 = cu - CONE.r(L) + 0.35; box((16.3 + u1) / 2, L - 0.09, cv, u1 - 16.3, 0.18, 1.9, '#7d858d'); for (const v of BRIDGE) { box((16.3 + u1) / 2, L - 0.16, v, u1 - 16.3, 0.3, 0.1, STEEL); rail([16.36, L, v], [cu - CONE.r(L + 1), L, v]); } }
+  for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * 6.2832, A = new THREE.Vector3(...pol(13.9, a, F)), B = new THREE.Vector3(...pol(CONE.r(L1 - SLAB) - 0.3, a, L1 - SLAB + 0.05)); put(new THREE.CylinderGeometry(0.2, 0.2, A.distanceTo(B), 12).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#9aa1a6'); put(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 16).translate(A.x, F + 0.02, A.z), '#6c7276'); const q = pol(13.65, a, 0); block(ring(q[0], q[2], 0.34, 8), F, 2.4); }
+  // the two bridges from the galleries to the rings
+  for (let k = 0; k < 2; k++) { const [ya, yb] = BRIDGES[k], u1 = cu - CONE.r(RINGS[k]) + 0.3, mid = u => bridgeAt(u, k); bar([EDGE - 0.1, ya - 0.09, cv], [u1, yb - 0.09, cv], 0.18, DOOR * 2, '#7d858d', [0, 1, 0]);
+    for (const v of BRIDGE) { bar([EDGE - 0.1, ya - 0.16, v], [u1, yb - 0.16, v], 0.32, 0.1, STEEL, [0, 1, 0]); const end = cu - CONE.r(RINGS[k]) - 0.04; rail([EDGE, ya, v], [end, mid(end), v]); }
+    for (const u of [EDGE + 2.6, EDGE + 5.2]) for (const v of BRIDGE) bar([u, mid(u) - 0.2, v], [u, under(u) + 0.05, v], 0.03, 0.03, '#b9bec2', [0, 0, 1]); }
 
-  // ================= the rooms on the south side: three storeys of glass, two galleries in front
-  { const v = 6.02, cells = 18, w = 41.7 / cells; for (let c = 0; c < cells; c++) for (let f = 0; f < 3; f++) { const u = 13.3 + w * (c + 0.5), y = F + 2.9 * f, H = Math.min(2.6, under(u + w / 2) - y - 0.05); if (H < 0.9) continue; const r = Math.abs(Math.sin(c * 12.9 + f * 78.2) * 43758.5) % 1;
-      box(u, y + H / 2, v - 0.02, w, H, 0.06, r < 0.25 ? '#a7683a' : r < 0.6 ? '#b9b7ae' : r < 0.8 ? '#8d8f8c' : '#d8d3c4'); box(u - w * 0.12, y + H - 0.35, v + 0.02, w * 0.5, 0.06, 0.02, '#fff0d4', 6); if (r < 0.6) { box(u, y + 0.75, v + 0.02, w * 0.6, 0.05, 0.03, '#77604a'); box(u + 0.3, y + 1.0, v + 0.02, 0.45, 0.3, 0.03, r < 0.4 ? '#9fc4dc' : '#2a2d30', r < 0.4 ? 6 : 0); }
-      for (const q of [u - w / 2, u]) box(q, y + H / 2, v + 0.08, 0.05, H, 0.08, DARK); for (const q of [0.03, 2.05, H - 0.03]) if (q < H) box(u, y + q, v + 0.08, w, 0.05, 0.08, DARK); }
+  // ================= the rooms on the south side: storeys of black framed glass, a floor between them, two galleries in front
+  { const v = 6.02, cells = 18, w = 41.7 / cells, PITCH = 3.4, top = u => under(u) + 0.02; for (let c = 0; c < cells; c++) for (let f = 0; f < 4; f++) { const u = BACK + w * (c + 0.5), y = F + PITCH * f, H = Math.min(PITCH - 0.3, top(u + w / 2) - y); if (H < 0.4) continue; const r = Math.abs(Math.sin(c * 12.9 + f * 78.2) * 43758.5) % 1;
+      box(u, y + H / 2, v - 0.02, w, H, 0.06, r < 0.25 ? '#a7683a' : r < 0.6 ? '#b9b7ae' : r < 0.8 ? '#8d8f8c' : '#d8d3c4'); if (H > 2) { box(u - w * 0.12, y + H - 0.35, v + 0.02, w * 0.5, 0.06, 0.02, '#fff0d4', 6); if (r < 0.6) { box(u, y + 0.75, v + 0.02, w * 0.6, 0.05, 0.03, '#77604a'); box(u, y + 0.37, v + 0.02, 0.06, 0.74, 0.03, '#77604a'); box(u + 0.3, y + 0.94, v + 0.02, 0.45, 0.34, 0.03, r < 0.4 ? '#9fc4dc' : '#2a2d30', r < 0.4 ? 6 : 0); } }
+      for (const q of [u - w / 2, u]) box(q, y + H / 2, v + 0.08, 0.05, H, 0.08, DARK); for (const q of [0.03, 2.2, H - 0.03]) if (q < H) box(u, y + q, v + 0.08, w, 0.05, 0.08, DARK);
+      if (top(u) > y + PITCH - 0.3) box(u, y + PITCH - 0.15, v + 0.05, w, 0.32, 0.16, '#b7b4ab'); } // the edge of the floor above
+    face([[BACK, F, v + 0.13], [55, F, v + 0.13], [55, F + 0.12, v + 0.13], [BACK, F + 0.12, v + 0.13]], [0, 0, 1], '#4a4e52');
     Gl.push(tris([13.3, F, v + 0.1, 55, F, v + 0.1, 55, under(55), v + 0.1, 13.3, F, v + 0.1, 55, under(55), v + 0.1, 13.3, under(13.3), v + 0.1], Array(6).fill([0, 0, 1]).flat(), Array(12).fill(0), '#a9c4c6'));
-    for (const [y, u1] of [[L1, 51.5], [L2, 24.5]]) { box((14.5 + u1) / 2, y - 0.12, 6.6, u1 - 14.5, 0.22, 1.2, '#b7b4ab'); rail([14.6, y, 7.14], [u1, y, 7.14], { open: true }); rail([u1, y, 6.1], [u1, y, 7.14], { open: true }); }
-    face([[55, F, 6], [55, F, 6.15], [55, under(55), 6.15], [55, under(55), 6]], [1, 0, 0], WHITE); }
+    for (const [f, u1] of [[1, 54.6], [2, 36]]) { const y = F + PITCH * f, u0 = OUT + 0.2, m = (u0 + u1) / 2; box(m, y - 0.1, 6.65, u1 - u0, 0.24, 1.2, '#b7b4ab'); rail([u0, y, 7.2], [u1, y, 7.2], { open: true }); for (const u of [u0, u1]) rail([u, y, 6.1], [u, y, 7.2], { open: true }); for (let u = BACK + w * 3; u < u1 - 0.5; u += w * 2) bar([u, y - 0.85, v + 0.12], [u, y - 0.2, 7.1], 0.07, 0.09, DARK, [1, 0, 0]); } // struts, each on an upright of the glass front
+    box(55, (F + under(55)) / 2, v + 0.02, 0.24, under(55) - F + 0.02, 0.3, WHITE); } // the corner
 
   // ================= furniture
   function chair(u, v, a, hex, y = F) { // a: the way you face
@@ -246,9 +271,9 @@ export function buildHall({ frame, y0, I, J, coarse = false }) {
       block([P(1.98, a), P(2.8, a), P(2.8, b), P(1.98, b)], F, 1.08); }
     for (const a of [a0, a1]) { const p = P(2.38, a); put(new THREE.BoxGeometry(0.72, 1.06, 0.06).rotateY(-a).translate(p[0], F + 0.53, p[1]), '#1d2f86'); }
     for (const a of [-0.9, 0.4, 1.7]) { const p = P(2.25, a); screen(p[0], p[1], a, F + 1.08); }
-    const m = label('INFORMATION', 0.42, { color: '#ffffff', glow: 0.5, spacing: 0.08 }), p = P(3.2, 0.4); m.position.set(p[0] - 1.2, F + 2.32, p[1] - 0.5); m.rotation.y = -0.4 + Math.PI / 2; group.add(m);
-    put(new THREE.BoxGeometry(0.06, 0.6, 2.9).rotateY(-0.4).translate(m.position.x - Math.cos(0.4) * 0.05, F + 2.32, m.position.z - Math.sin(0.4) * 0.05), '#1d2f86');
-    for (const q of [-1.3, 1.3]) bar([m.position.x - Math.cos(0.4) * 0.05 - Math.sin(0.4) * q, F + 2.6, m.position.z - Math.sin(0.4) * 0.05 + Math.cos(0.4) * q], [m.position.x - Math.cos(0.4) * 0.05 - Math.sin(0.4) * q, L1 - 0.3, m.position.z - Math.sin(0.4) * 0.05 + Math.cos(0.4) * q], 0.02, 0.02, STEEL, [1, 0, 0]);
+    const m = label('INFORMATION', 0.42, { color: '#ffffff', glow: 0.5, spacing: 0.08 }), p = P(3.2, 0.4); m.position.set(p[0] - 1.2, F + 2.75, p[1] - 0.5); m.rotation.y = -0.4 + Math.PI / 2; group.add(m);
+    put(new THREE.BoxGeometry(0.06, 0.6, 2.9).rotateY(-0.4).translate(m.position.x - Math.cos(0.4) * 0.05, F + 2.75, m.position.z - Math.sin(0.4) * 0.05), '#1d2f86');
+    for (const q of [-1.3, 1.3]) bar([m.position.x - Math.cos(0.4) * 0.05 - Math.sin(0.4) * q, F + 3.0, m.position.z - Math.sin(0.4) * 0.05 + Math.cos(0.4) * q], [m.position.x - Math.cos(0.4) * 0.05 - Math.sin(0.4) * q, L1 - SLAB + 0.02, m.position.z - Math.sin(0.4) * 0.05 + Math.cos(0.4) * q], 0.02, 0.02, STEEL, [1, 0, 0]);
     readers.push([du + 0.9, dv + 0.35, 0.4, F, 'desk']); }
   // low cases with books on the way in, lockers along the wall by the door, plants, bins
   for (const [v0, v1] of [[11.5, 16.9], [19.0, 24.4]]) { box(55.6, F + 0.62, (v0 + v1) / 2, 0.6, 1.24, v1 - v0, '#a9743c'); for (const s of [-1, 1]) face([[55.6 + s * 0.31, F + 0.1, v0 + 0.05], [55.6 + s * 0.31, F + 0.1, v1 - 0.05], [55.6 + s * 0.31, F + 1.2, v1 - 0.05], [55.6 + s * 0.31, F + 1.2, v0 + 0.05]], [s, 0, 0], WOOD, 4, F + 0.1); block(rect(55.25, 55.95, v0, v1), F, 1.25); }
@@ -282,7 +307,7 @@ export function buildHall({ frame, y0, I, J, coarse = false }) {
     let best = F; for (const d of levels(u, v, list)) if (d <= y - y0 + STEP && d > best) best = d; return y0 + best;
   };
   const low = (x, z, y) => { // something overhead that is too low to walk under
-    const [u, v] = frame.uv(x, z); if (u < DECK[0] || u > CONE.u + 14 || place(x, z, y) === null) return false;
+    const [u, v] = frame.uv(x, z); if (u < BACK || u > CONE.u + 14 || place(x, z, y) === null) return false;
     for (const d of levels(u, v, list)) if (d > y - y0 + STEP && d - 0.2 < y - y0 + 1.7) return true; return false;
   };
   const people = (coarse ? readers.filter((_, i) => i % 3 === 0 || i === readers.length - 1) : readers).map(([u, v, a, y, what]) => { const [x, z] = frame.at(u, v), [x1, z1] = frame.at(u + Math.cos(a), v + Math.sin(a)); return { x, z, y: y0 + y, yaw: Math.atan2(-(x1 - x), -(z1 - z)), what }; });

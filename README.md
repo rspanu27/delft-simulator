@@ -46,8 +46,9 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   (`src/character.js`) and moved by a skeleton that places its feet (`src/rig.js`). People and things are solid;
   everybody steers round everybody else and finds another way when a path is blocked (`src/crowd.js`).
 - **Inside the Library** (`src/landmarks/libraryhall.js`): walk in through the glass doors, up the stair of the book wall
-  and over two bridges into the cone. The layout follows the architects' floor plan. `src/readers.js` puts a few students at
-  the desks. Check: `smoke('library')`.
+  and over two bridges into the cone. The layout follows the architects' floor plan, the heights their section drawing
+  (`src/landmarks/librarysize.js`). `src/readers.js` puts a few students at the desks. Bikes stay outside. Check:
+  `smoke('library')`.
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.

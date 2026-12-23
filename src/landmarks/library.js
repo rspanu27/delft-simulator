@@ -13,7 +13,8 @@
 // architects' roof plan. The doors are open: the inside is libraryhall.js.
 import * as THREE from 'three';
 import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick, clearGlass } from './kit.js';
-import { buildHall, frameOf, CONE, F, TILE } from './libraryhall.js';
+import { buildHall, frameOf } from './libraryhall.js';
+import { CONE, F, TILE, HMAX } from './librarysize.js';
 import { inside } from '../geom.js';
 import { U, LIGHT, FOG } from '../look.js';
 
@@ -55,7 +56,7 @@ export default function library({ building, solidMat }) {
   const a = ring[east], b = ring[(east + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
   const sOf = p => p[0] * n[0] + p[1] * n[1];
-  const s1 = sOf(a), s0 = Math.min(...ring.map(sOf)), HMAX = 12.5;
+  const s1 = sOf(a), s0 = Math.min(...ring.map(sOf));
   const h = (x, z) => y0 + HMAX * Math.max(0, Math.min(1, (sOf([x, z]) - s0) / (s1 - s0)));
 
   const S = [], G = [], columns = [], clear = [], far = []; let overhang = null; // clear: glass you can look through, far: what stands in for it from a distance
@@ -152,7 +153,7 @@ export default function library({ building, solidMat }) {
       for (const [f0, f1] of [[0, cut[0]], [cut[1], 1]]) if (f1 - f0 > 1e-4) piece(f0, f1, y0 + F - 0.15, null, TILE);
       for (const [f0, f1, out] of [[cut[0], see[0], G], [see[0], see[1], clear], [see[1], cut[1], G]]) if (f1 - f0 > 1e-4) piece(f0, f1, y0 + F - 0.15, null, TILE, out); piece(see[0], see[1], y0 + F - 0.15, null, TILE, far);
       const steps = Math.round((cut[1] - cut[0]) * ln / 2.7); for (let k = 0; k <= steps; k++) { const f = cut[0] + (cut[1] - cut[0]) * k / steps, [x, z] = pt(f), t = ha + (hb - ha) * f - TILE; S.push(stick([x + nx * 0.04, y0 + F - 0.2, z + nz * 0.04], [x + nx * 0.04, t + 0.02, z + nz * 0.04], 0.07, 0.16, '#aeb6ba', [nx, 0, nz])); }
-      for (const y of [3.0, 5.9, 8.8]) { const f = [cut[0], cut[1]].map(f => [f, ha + (hb - ha) * f - TILE - y0 - F]), hit = (y - f[0][1]) / (f[1][1] - f[0][1]), e = [f[0][1] > y ? cut[0] : cut[0] + (cut[1] - cut[0]) * hit, f[1][1] > y ? cut[1] : cut[0] + (cut[1] - cut[0]) * hit]; if (f[0][1] < y && f[1][1] < y) continue; const A = pt(e[0]), B = pt(e[1]); S.push(stick([A[0] + nx * 0.05, y0 + F + y, A[1] + nz * 0.05], [B[0] + nx * 0.05, y0 + F + y, B[1] + nz * 0.05], 0.12, 0.09, '#aeb6ba', [nx, 0, nz])); }
+      for (const y of [3.0, 5.9, 8.8, 11.7]) { const f = [cut[0], cut[1]].map(f => [f, ha + (hb - ha) * f - TILE - y0 - F]), hit = (y - f[0][1]) / (f[1][1] - f[0][1]), e = [f[0][1] > y ? cut[0] : cut[0] + (cut[1] - cut[0]) * hit, f[1][1] > y ? cut[1] : cut[0] + (cut[1] - cut[0]) * hit]; if (f[0][1] < y && f[1][1] < y) continue; const A = pt(e[0]), B = pt(e[1]); S.push(stick([A[0] + nx * 0.05, y0 + F + y, A[1] + nz * 0.05], [B[0] + nx * 0.05, y0 + F + y, B[1] + nz * 0.05], 0.12, 0.09, '#aeb6ba', [nx, 0, nz])); }
     } else piece(0, 1, y0 - 0.2, null, -par);
     // parapet inner face and top
     const iq = [[p0[0] - nx * 0.3, ha, p0[1] - nz * 0.3], [p1[0] - nx * 0.3, hb, p1[1] - nz * 0.3], [p1[0] - nx * 0.3, hb + par, p1[1] - nz * 0.3], [p0[0] - nx * 0.3, ha + par, p0[1] - nz * 0.3]];
@@ -353,9 +354,9 @@ export default function library({ building, solidMat }) {
   };
   surface.low = (x, z, y) => inside([ring], x, z) && stepH(x, z) === null && hall.low(x, z, y);
   return {
-    object: group, surface, update, floor: y0 + F, seats: hall.seats, people: hall.people, indoors: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && hall.place(x, z, y) !== null,
+    object: group, surface, update, floor: y0 + F, seats: hall.seats, people: hall.people, onLawn: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && y > h(x, z) - 0.5, indoors: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && hall.place(x, z, y) !== null,
     solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: topY, minY: topY, top: apex, h: apex - topY }, ...coneSolids, ...hall.solids, ...edgeSolids,
-      ...columns.map(([x, z], i) => ({ id: `library-column-${i}`, rings: [ccw(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * Math.PI / 3) * 0.2, z + Math.sin(k * Math.PI / 3) * 0.2]))], base: y0, top: y0 + 9, h: 9 }))],
+      ...columns.map(([x, z], i) => ({ id: `library-column-${i}`, rings: [ccw(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * Math.PI / 3) * 0.2, z + Math.sin(k * Math.PI / 3) * 0.2]))], base: y0, top: y0 + HMAX - 0.6, h: HMAX - 0.6 }))],
     spots: { low: lowTip, cone: [coneX, coneZ, cy], frame, steps: stepInfo, overhang },
   };
 }

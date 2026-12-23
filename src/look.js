@@ -5,6 +5,9 @@
 // the same fog() call, so the campus melts into the horizon colour. The time-of-day and weather code (env.js) writes
 // the uniforms in U once per frame; no material owns its own light.
 import * as THREE from 'three';
+import { HMAX, U0, TILE, F, CONE, RINGS, SLAB } from './landmarks/librarysize.js';
+
+const n3 = v => v.toFixed(4); // a number for a shader
 
 export const palette = {
   // identity
@@ -124,20 +127,20 @@ uniform vec4 uHall, uHallBox, uLib; uniform float uLibY;
 // The Library: under the sloping roof or inside the cone. Light from the ceiling lamps, warm light back from the orange
 // floor, daylight falling in round the cone and through the glass of the north side.
 vec3 libLight(vec3 albedo, vec3 n, vec3 wp, float u, float v, float r) {
-  float day = 1.0 - uNight, y = wp.y - uLibY, below = 11.95 - 0.104 * u - y;
-  vec3 l = mix(vec3(0.45, 0.435, 0.42), vec3(0.78, 0.76, 0.735), clamp(0.5 + 0.5 * n.y, 0.0, 1.0)) + vec3(0.16, 0.08, 0.02) * max(-n.y, 0.0) * smoothstep(9.0, 1.0, y - 1.3);
+  float day = 1.0 - uNight, y = wp.y - uLibY, below = ${n3(HMAX - TILE)} - ${n3(HMAX / U0)} * u - y;
+  vec3 l = mix(vec3(0.45, 0.435, 0.42), vec3(0.78, 0.76, 0.735), clamp(0.5 + 0.5 * n.y, 0.0, 1.0)) + vec3(0.16, 0.08, 0.02) * max(-n.y, 0.0) * smoothstep(11.0, 1.0, y - 1.3);
   l *= mix(0.93, 1.0, abs(dot(n.xz, uLib.zw))) * mix(vec3(0.92, 0.84, 0.72), vec3(1.0), day);
   float ring = abs(r - 12.2), glass = max(90.2 - 0.5005 * u - v, 0.0);
-  l += day * vec3(0.86, 0.95, 1.05) * (0.8 * exp(-ring * 0.3) * exp(-max(below, 0.0) * 0.3) * (0.6 + 0.4 * abs(n.y)) + 0.22 * exp(-glass * 0.12) + (y > 4.0 ? (0.05 + 0.02 * y) * smoothstep(12.0, 6.0, r) : 0.0));
+  l += day * vec3(0.86, 0.95, 1.05) * (0.8 * exp(-ring * 0.3) * exp(-max(below, 0.0) * 0.3) * (0.6 + 0.4 * abs(n.y)) + 0.22 * exp(-glass * 0.12) + (y > ${n3(RINGS[0] - SLAB)} ? (0.05 + 0.018 * y) * smoothstep(12.0, 6.0, r) : 0.0));
   float skin = step(10.0, r) * step(r, 12.9) * step(abs(n.y), 0.5);
-  if (skin > 0.5) l *= mix(0.74, 1.0, smoothstep(4.0, 8.6, y) + step(y, 3.9)); // the skin of the cone: darker toward its lower edge
-  return albedo * (l * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.45, y - 1.36)) * (1.0 - max(n.y, 0.0))) + uSunTint * 0.35 * day * (1.0 - skin) * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
+  if (skin > 0.5) l *= mix(0.74, 1.0, smoothstep(${n3(RINGS[0] - SLAB)}, 10.6, y) + step(y, ${n3(RINGS[0] - SLAB - 0.1)})); // the skin of the cone: darker toward its lower edge
+  return albedo * (l * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.45, y - ${n3(F)})) * (1.0 - max(n.y, 0.0))) + uSunTint * 0.35 * day * (1.0 - skin) * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
 }
 vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) {
   vec2 lq = wp.xz - uLib.xy; float lu = dot(lq, uLib.zw);
   if (lu > 13.2 && lu < 66.4) {
-    float lv = dot(lq, vec2(-uLib.w, uLib.z)), r = length(vec2(lu - 36.0, lv - 31.0)), y = wp.y - uLibY;
-    if (y < 21.7 && lv > 0.1 - 0.0332 * lu && lv < 90.1 - 0.5005 * lu && lu < 66.3 - 0.389 * max(lv - 35.4, 0.0) && y > 1.3 && (y < 12.49 - 0.10399 * lu || r < 11.0 - 0.34 * (y - 8.75) - 0.05)) return libLight(albedo, n, wp, lu, lv, r);
+    float lv = dot(lq, vec2(-uLib.w, uLib.z)), r = length(vec2(lu - ${n3(CONE.u)}, lv - ${n3(CONE.v)})), y = wp.y - uLibY;
+    if (y < ${n3(CONE.top - 0.05)} && lv > 0.1 - 0.0332 * lu && lv < 90.1 - 0.5005 * lu && lu < 66.3 - 0.389 * max(lv - 35.4, 0.0) && y > 1.3 && (y < ${n3(HMAX - 0.01)} - ${n3(HMAX / U0)} * lu || r < ${n3(CONE.r0 - 0.05)} - ${n3(CONE.k)} * (y - ${n3(CONE.y0)}))) return libLight(albedo, n, wp, lu, lv, r);
   }
   vec2 d = wp.xz - uHall.xy; float w = dot(d, uHall.zw), v = dot(d, vec2(uHall.w, -uHall.z));
   if (w > uHallBox.x && w < uHallBox.y && v > uHallBox.z && v < uHallBox.w && wp.y < 9.9) {

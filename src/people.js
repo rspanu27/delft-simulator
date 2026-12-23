@@ -20,8 +20,9 @@ const MAIN = [[-10, -340, 100], [90, -380, 80], [-50, -190, 70], [10, -10, 80], 
 export const busy = (x, z) => { let m = 0; for (const [a, b, r] of MAIN) m = Math.max(m, 1 - (Math.hypot(x - a, z - b) - r) / 80); return Math.max(0, Math.min(1, m)); }; // 1 in a main place, 0 from 80 m outside it
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, isFree, count, fine = true }) {
+export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, isFree, indoors = () => false, count, fine = true }) {
   const group = new THREE.Group(), pool = [], nearTram = (x, z, r) => crowd.trackDist(x, z) < r;
+  const throughHall = l => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k <= n; k++) if (indoors(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, 0.2)) return true; } return false; }; // nobody cycles through the corridor of X
   const groundY = (x, z, y) => { let g = heightAt(x, z); for (const f of surfaces) { const h = f(x, z); if (h !== null && h <= y + 0.6 && h > g) g = h; } return g; };
   for (let i = 0; i < count; i++) {
     const char = createCharacter(randomLook(), { fine }), rig = new THREE.Group(); rig.add(char.root); rig.visible = false; group.add(rig);
@@ -73,7 +74,7 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
     if (Math.random() < 0.5) line.reverse();
     const [x, z] = line[0];
     if (!crowd.open(x, z, 0.4) || nearTram(x, z, 3) || crowd.bodies.some(b => b.on && Math.hypot(b.x - x, b.z - z) < 1.5)) return false;
-    p.kind = roll < 0.45 ? 'bike' : 'walk'; p.speed = (p.kind === 'bike' ? BIKE : WALK) * (0.85 + Math.random() * 0.3);
+    p.kind = roll < 0.45 && !throughHall(line) ? 'bike' : 'walk'; p.speed = (p.kind === 'bike' ? BIKE : WALK) * (0.85 + Math.random() * 0.3);
     if (p.kind === 'bike') { p.bike = rideBike(BIKE_COLORS[Math.floor(Math.random() * BIKE_COLORS.length)]); p.rig.add(p.bike.group); p.body.r = 0.4; }
     follow(p, line, true); place(p, x, z, Math.atan2(-(line[1][0] - x), -(line[1][1] - z)));
     return true;
