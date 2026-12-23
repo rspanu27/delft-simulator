@@ -50,7 +50,7 @@ export function createAudio({ context = null, base = 'media/sounds/' } = {}) {
   }
   if (context) build(context);
   else {
-    for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, start, { passive: true });
+    for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, start, { passive: true, capture: true }); // capture: also when a card or a phone button keeps the tap to itself
     document.addEventListener('visibilitychange', () => { if (!ctx) return; (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); }); // nothing plays behind another tab
   }
 
