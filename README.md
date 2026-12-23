@@ -72,6 +72,8 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **Bridges** (`src/bridges.js`): railings, deck edges and fascias wherever a mapped bridge crosses water.
 - **Corrections** from people on campus live in `src/overrides.js`.
 - **Sky:** sun path for Delft, time of day, weather (clear, cloudy, rain, mist), sun shadows (`src/env.js`).
+- **Sound:** `src/audio.js` makes every sound and mixes them in six groups, each with a slider in Settings; `src/soundscape.js`
+  decides what you hear where. Nothing plays all the time. `tools/sound.js` measures loudness and draws spectrograms.
 - **Guided tour** (`src/guide.js`): 21 small tasks that show everything there is to do; `tools/tour.js` takes it by itself.
 - **English and Dutch** (`src/lang.js`, `src/nl.js`): the English text is the key, Dutch lives in `nl.js`. The browser
   decides, Settings can change it. `smoke('lang')` lists texts without a Dutch version.
@@ -112,5 +114,6 @@ GitHub Pages: push this folder to a repository and enable Pages from the main br
 - three.js (MIT), loaded from unpkg at a pinned version. Campus toolkit code (MIT, see `LICENSE`).
 - Landmarks were modelled by hand using photos as visual reference only (Wikimedia Commons categories named in each
   builder file). No photos, textures or third-party models are shipped; `media/share.jpg` is a picture of the game itself.
+  The birds in `media/sounds` are public-domain recordings (makers named in the credits panel).
 - Unofficial fan project, not affiliated with or endorsed by TU Delft. The TU Delft letter signs are modelled as
   campus landmarks; the UI uses no university logo.

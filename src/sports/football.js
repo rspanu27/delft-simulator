@@ -12,7 +12,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
   const team = i => i % 2, role = i => i >> 1, att = i => (team(i) ? -1 : 1), out = N / 2 - 1; // team 0 plays toward +z
   const A = looks.map((l, i) => new Athlete(group, crowd, l, { fine })), cool = new Float32Array(N), all = [...A.keys()];
   const S = { phase: 'kickoff', t: 1, owner: -1, last: 0, score: [0, 0], me: -1, think: 0, taker: -1, hold: -1, rolled: -1, ask: 0 };
-  const far = d => { const [x, z] = f.world(ball.x, ball.z); return Math.hypot(player.pos.x - x, player.pos.z - z) * d; };
+  const spot = () => f.world(ball.x, ball.z);
   const pos = i => { if (i !== S.me) return A[i]; const [x, z] = f.local(player.pos.x, player.pos.z), v = player.body, c = [v.vx * f.X[0] + v.vz * f.X[1], v.vx * f.Z[0] + v.vz * f.Z[1]]; return { x, z, vx: c[0], vz: c[1] }; };
   const gap = (i, x = ball.x, z = ball.z) => { const p = pos(i); return Math.hypot(p.x - x, p.z - z); };
   const facing = i => { const y = i === S.me ? player.yaw : A[i].yaw, wx = -Math.sin(y), wz = -Math.cos(y); return [wx * f.X[0] + wz * f.X[1], wx * f.Z[0] + wz * f.Z[1]]; };
@@ -21,7 +21,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
   const line = i => { const [x, z] = slot(i); return { x: x * att(i), z: z * att(i) }; };
 
   function kickoff(t) { S.phase = 'kickoff'; S.t = 1.2; S.owner = S.hold = -1; ball.put(0, ball.r, 0).live = false; S.taker = all.filter(i => team(i) === t && role(i) > 0 && i !== S.me).sort((a, b) => gap(a, 0, 0) - gap(b, 0, 0))[0]; }
-  function launch(i, v) { ball.go(v); if (ball.y <= ball.r) ball.y = ball.r + 0.001; S.owner = S.hold = -1; S.last = i; S.rolled = -1; cool[i] = 0.55; audio.call('kick', far(1)); }
+  function launch(i, v) { ball.go(v); if (ball.y <= ball.r) ball.y = ball.r + 0.001; S.owner = S.hold = -1; S.last = i; S.rolled = -1; cool[i] = 0.55; audio.call('kick', spot()); }
   const to = (x, z, speed, vy = 0) => { const dx = x - ball.x, dz = z - ball.z, d = Math.hypot(dx, dz) || 1; return { vx: dx / d * speed, vz: dz / d * speed, vy }; };
   function kick(i, v) { if (A[i].act) return; A[i].play('kick', 0.1, () => { if (gap(i) < 1.35 && (S.owner === i || S.owner < 0)) launch(i, v()); }); }
   function passTo(i, j) { const p = pos(j), d = gap(j), T = d / 11, x = clamp(p.x + p.vx * T * 0.8, -HW + 1, HW - 1), z = clamp(p.z + p.vz * T * 0.8, -HL + 1, HL - 1), e = d * 0.035; return to(x + rand(-e, e), z + rand(-e, e), ground(d), d > 17 ? 3 : 0); }
@@ -32,7 +32,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
   }
 
   function goal(t) {
-    S.score[t]++; S.phase = 'goal'; S.t = 3; S.owner = -1; for (const i of all) if (i !== S.me && team(i) === t && Math.random() < 0.8) A[i].play('cheer'); audio.call('whistle', far(1));
+    S.score[t]++; S.phase = 'goal'; S.t = 3; S.owner = -1; for (const i of all) if (i !== S.me && team(i) === t && Math.random() < 0.8) A[i].play('cheer'); audio.call('whistle', spot()); audio.call('cheer', spot());
     if (S.me >= 0) hud.say(team(S.me) === t ? (S.last === S.me ? 'You score!' : 'Goal for your team!') : 'Goal against'); S.next = 1 - t;
   }
   function restart(x, z, t) { S.phase = 'restart'; S.t = 0.6; S.owner = S.hold = -1; ball.put(x, ball.r, z).live = false; S.taker = all.filter(i => team(i) === t && i !== S.me && (Math.abs(z) < HL - 3 ? role(i) > 0 : true)).sort((a, b) => gap(a) - gap(b))[0]; }
@@ -41,7 +41,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
     const g = Math.sign(ball.z), over = Math.abs(ball.z) > HL;
     if (over && Math.abs(z0) <= HL) { // crossing the goal line
       const post = Math.abs(Math.abs(ball.x) - GW) < 0.15 && ball.y < GH + 0.1, bar = Math.abs(ball.y - GH) < 0.13 && Math.abs(ball.x) < GW;
-      if (post || bar) { ball.z = g * (HL - 0.02); ball.vz *= -0.55; ball.vx += rand(-2, 2); audio.call('bounce', far(1)); return; }
+      if (post || bar) { ball.z = g * (HL - 0.02); ball.vz *= -0.55; ball.vx += rand(-2, 2); audio.call('bounce', spot()); return; }
       if (Math.abs(ball.x) < GW && ball.y < GH) { goal(g > 0 ? 0 : 1); return; }
     }
     if (over && Math.abs(ball.x) < GW + 0.3 && ball.y < GH + 0.1) { if (Math.abs(ball.z) > HL + 1.15) { ball.z = g * (HL + 1.15); ball.vz *= -0.1; ball.vx *= 0.3; } return; } // in the net
@@ -111,7 +111,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
     if (S.phase === 'kickoff' || S.phase === 'restart') { S.t -= dt; const k = S.taker; if (S.t < 0 && !A[k].act && (gap(k) < 0.95 || S.t < -7)) { const j = best(k), m = j >= 0 ? j : mates(k).find(q => role(q) > 0); A[k].play('kick', 0.1, () => { if (S.phase === 'kickoff' || S.phase === 'restart') { S.phase = 'play'; launch(k, passTo(k, m)); } }); } }
     if (S.phase === 'goal') { S.t -= dt; if (S.t < 0) kickoff(S.next); }
     brain(dt); if (S.phase === 'play') contact(dt);
-    const z0 = ball.z, y0 = ball.vy; if (ball.step(dt) && y0 < -2) audio.call('bounce', far(1)); bounds(z0);
+    const z0 = ball.z, y0 = ball.vy; if (ball.step(dt) && y0 < -2) audio.call('bounce', spot()); bounds(z0);
     for (const i of all) { const a = A[i]; a.out = i === S.me; if (a.out) a.show(false); else a.update(dt, t, shadow); }
     if (S.me >= 0) { const m = team(S.me); hud.score({ a: m ? 'Orange (you)' : 'Blue (you)', b: m ? 'Blue' : 'Orange', score: `${S.score[m]} – ${S.score[1 - m]}`, sub: '' }); }
     ball.draw(f, dt);
@@ -131,13 +131,13 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
 export function looseBall({ scene, crowd, audio, f, start, player, onGoal, net, id }) {
   const ball = new Ball(scene, { r: 0.11, look: football(), bounce: 0.58, grip: 0.8, roll, show: 1.15 }); ball.put(start[0], 0.11, start[1]); let lost = 0, cool = 0, scored = false;
   const here = () => { const [x, z] = f.local(player.pos.x, player.pos.z); return [ball.x - x, ball.z - z]; };
-  function send(v, tell = true) { ball.go(v); ball.y = Math.max(ball.y, ball.r + 0.001); cool = 0.35; scored = false; audio.call('kick', Math.hypot(...here())); if (tell) net?.emit('sport', { c: id, k: 'kick', b: [ball.x, ball.y, ball.z, v.vx, v.vy, v.vz].map(n => +n.toFixed(3)) }); }
+  function send(v, tell = true) { ball.go(v); ball.y = Math.max(ball.y, ball.r + 0.001); cool = 0.35; scored = false; audio.call('kick', f.world(ball.x, ball.z)); if (tell) net?.emit('sport', { c: id, k: 'kick', b: [ball.x, ball.y, ball.z, v.vx, v.vy, v.vz].map(n => +n.toFixed(3)) }); }
   return {
     ball, id, dist: () => Math.hypot(...here()),
     kick(hard) { player.act('kick', () => { if (Math.hypot(...here()) > 2) return; const y = player.yaw, wx = -Math.sin(y), wz = -Math.cos(y), s = hard ? 22 : 13; send({ vx: (wx * f.X[0] + wz * f.X[1]) * s, vz: (wx * f.Z[0] + wz * f.Z[1]) * s, vy: hard ? 5.5 : 2.6 }); }, 0.15); },
     remote(b) { const v = b.map(Number); if (v.length === 6 && v.every(n => Math.abs(n) < 80)) { ball.put(v[0], v[1], v[2]); send({ vx: v[3], vy: v[4], vz: v[5] }, false); } },
     update(dt) {
-      cool -= dt; const z0 = ball.z, y0 = ball.vy; if (ball.step(dt) && y0 < -2) audio.call('bounce', Math.hypot(...here()));
+      cool -= dt; const z0 = ball.z, y0 = ball.vy; if (ball.step(dt) && y0 < -2) audio.call('bounce', f.world(ball.x, ball.z));
       const [wx, wz] = f.world(ball.x, ball.z), c = crowd.hit(wx, wz, ball.r, ball.y);
       if (c && ball.live) { const dx = c.bx - c.ax, dz = c.bz - c.az, L2 = dx * dx + dz * dz || 1, t = clamp(((wx - c.ax) * dx + (wz - c.az) * dz) / L2, 0, 1); let nx = wx - c.ax - dx * t, nz = wz - c.az - dz * t; const d = Math.hypot(nx, nz) || 1e-3; nx /= d; nz /= d; const lx = nx * f.X[0] + nz * f.X[1], lz = nx * f.Z[0] + nz * f.Z[1], k = ball.vx * lx + ball.vz * lz, p = c.r + ball.r - d; ball.x += lx * p; ball.z += lz * p; if (k < 0) { ball.vx -= 1.45 * k * lx; ball.vz -= 1.45 * k * lz; } }
       if (cool <= 0) for (const b of crowd.bodies) { if (!b.on || ball.y > 1.6) continue; const dx = wx - b.x, dz = wz - b.z, m = b.r + ball.r, d = Math.hypot(dx, dz); if (d > m || d < 1e-3) continue; const nx = dx / d, nz = dz / d, lx = nx * f.X[0] + nz * f.X[1], lz = nx * f.Z[0] + nz * f.Z[1], v = Math.max(0, b.vx * nx + b.vz * nz) * 1.3 + 0.4, k = ball.vx * lx + ball.vz * lz; ball.x += lx * (m - d); ball.z += lz * (m - d); if (k < v) { ball.vx += (v - k) * lx; ball.vz += (v - k) * lz; ball.live = true; } }

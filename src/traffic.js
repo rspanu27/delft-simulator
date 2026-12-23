@@ -142,7 +142,7 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     if (gap < Infinity) { const g = who?.kind === 'car' ? 1.6 : 2.0, vm = Math.sqrt(2 * 2.4 * Math.max(0, gap - g)); if (vm < want) { want = vm; if (V.v > vm + 0.5) hard = Math.min(9, Math.max(brake, V.v * V.v / (2 * Math.max(0.3, gap - 0.7)))); } }
     V.v += Math.max(-hard * dt, Math.min((V.bus ? 1.1 : 1.9) * dt, want - V.v)); V.v = Math.max(0, Math.min(V.v, Math.sqrt(2 * 9 * Math.max(0, gap - 0.35)))); if (V.v < 0.05 && want < 0.1) V.v = 0;
     V.s += Math.min(V.v * dt, Math.max(0, gap - 0.3)); V.stuck = V.v < 0.2 && V.dwell <= 0 ? V.stuck + dt : 0; V.who = who; V.gap = gap;
-    if (V.stuck > 4 && gap < 4 && who && who.kind === 'player') { V.horn -= dt; if (V.horn <= 0) { audio?.call('horn', Math.hypot(player.x - V.x, player.z - V.z)); V.horn = 7 + Math.random() * 5; } }
+    if (V.stuck > 4 && gap < 4 && who && who.kind === 'player') { V.horn -= dt; if (V.horn <= 0) { audio?.call('horn', [V.x, V.z]); V.horn = 7 + Math.random() * 5; } }
   }
 
   // ---- cars come and go around the player
@@ -194,21 +194,21 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     heads.forEach((h, i) => showLight(i, state(h)));
     for (const g of gates) { g.want = Math.max(0, (g.want || 0) - dt); g.a = Math.max(0, Math.min(1, (g.a || 0) + (g.want > 0 ? dt / 1.4 : -dt / 2.2))); g.set(g.a); }
     camera.getWorldDirection(dirV); const seen = (x, z) => { const dx = x - camera.position.x, dz = z - camera.position.z, L = Math.hypot(dx, dz) || 1; return (dx * dirV.x + dz * dirV.z) / L > 0.45; };
-    const want = Math.round(MAX * (hour >= 7 && hour < 19 ? 1 : hour >= 19 && hour < 23 ? 0.55 : 0.2)); let n = 0, close = 1e9;
+    const want = Math.round(MAX * (hour >= 7 && hour < 19 ? 1 : hour >= 19 && hour < 23 ? 0.55 : 0.2)); let n = 0;
     for (const V of bodies) if (V.on && !V.bus) n++;
     for (const V of bodies) {
       if (V.bus) { const d = Math.hypot(V.x - focus.x, V.z - focus.z), end = V.T.d.at(-1);
         if (d < 420) drive(V, dt, player); else { V.v = 8; V.s += 8 * dt; for (const e of V.T.ev) if (e.kind === 'stop' && Math.abs(e.s - V.s) < 1) e.done = true; } if (d < 420 && V.stuck > 45 && !(d < 160 && seen(V.x, V.z))) { V.s += 14; V.stuck = 0; }
         if (V.s > end - V.hl - 1) { V.s = V.hl + 1; V.v = 0; for (const e of V.T.ev) e.done = false; for (const [k, c] of claims) if (c.who.delete(V) && !c.who.size) claims.delete(k); }
-        pose(V); V.d = d; if (d < close && V.v > 1) close = d; continue; }
+        pose(V); V.d = d; continue; }
       if (!V.on) { if (n < want && (first || Math.random() < 0.12) && spawn(V, focus, seen, first)) n++; continue; }
       const d = Math.hypot(V.x - focus.x, V.z - focus.z); V.d = d;
       if (d > 330 || (V.stuck > 22 && d > 70 && !seen(V.x, V.z)) || (V.last && V.s > V.T.d.at(-1) - V.hl - 2) || (n > want + 1 && d > 120 && !seen(V.x, V.z))) { drop(V); n--; continue; }
       for (let j = 0; j < 3 && !V.last && V.T.d.at(-1) - V.s < 60; j++) extend(V);
       if (V.T.p.length > 160 && V.T.d[90] < V.s - 25) { V.T.p.splice(0, 80); V.T.d.splice(0, 80); V.T.v.splice(0, 80); V.T.ev = V.T.ev.filter(e => (e.s1 ?? e.s) > V.s - 30); }
-      drive(V, dt, player); pose(V); if (d < close && V.v > 1) close = d;
+      drive(V, dt, player); pose(V);
     }
-    first = false; audio?.traffic?.(close < 60 ? (1 - close / 60) ** 2 : 0);
+    first = false;
     const c = meshes.map(() => 0); let nb = 0;
     for (const V of bodies) { if (!V.on || V.d > (V.bus ? 520 : 330)) continue; q4.setFromAxisAngle(up, V.yaw); m4.compose(v3.set(V.x, V.body.y, V.z), q4, one); if (V.bus) busMesh.setMatrixAt(nb++, m4); else { const m = meshes[V.type]; m.setMatrixAt(c[V.type], m4); m.setColorAt(c[V.type]++, col.set(V.colour)); } }
     meshes.forEach((m, i) => { m.count = c[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); busMesh.count = nb; busMesh.instanceMatrix.needsUpdate = true;

@@ -13,7 +13,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
   const ball = new Ball(scene, { r: 0.033, look: tennisBall(), bounce: 0.74, grip: 0.76, roll: 1.4, show: 1.7 }), ring = marker(scene);
   const A = looks.map((l, i) => { const a = new Athlete(group, crowd, l, { fine, name: ['Sam', 'Noor'][i] }); a.place(f, 0, i ? 12.4 : -12.4); a.char.hold('R', racket(i ? '#2f6fc0' : '#d8452f')); a.carry = true; return a; });
   const S = { phase: 'between', t: 1, server: 0, pts: [0, 0], games: [0, 0], fault: 0, last: 0, bounces: 0, me: -1, rival: null, rally: 0, serveIn: false, plan: null, swing: null, msg: '' };
-  const side = i => (i ? 1 : -1), dist = d => { const [x, z] = f.world(0, 0); return Math.hypot(player.pos.x - x, player.pos.z - z) * d; };
+  const side = i => (i ? 1 : -1), here = () => f.world(ball.x, ball.z);
   const pos = i => { if (i === S.me) { const [x, z] = f.local(player.pos.x, player.pos.z); return { x, z }; } if (S.rival && i !== S.me) { const [x, z] = f.local(S.rival.body.x, S.rival.body.z); return { x, z }; } return A[i]; };
   const right = i => -side(i);                      // which way +x lies for a player's racket hand (the frame is mirrored)
   const court = () => ((S.pts[0] + S.pts[1]) % 2 ? -1 : 1); // deuce side first
@@ -29,7 +29,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
   function point(w, why) {
     if (S.phase === 'over') return; const l = 1 - w; let head = why;
     S.fault = 0; S.pts[w]++;
-    if (S.pts[w] >= 4 && S.pts[w] - S.pts[l] >= 2) { S.games[w]++; S.pts = [0, 0]; S.server = 1 - S.server; head = _t('Game {name}!', { name: human(w) ? _t('you') : name(w) }); audio.call('ding'); if (npc(w)) A[w].play('cheer'); }
+    if (S.pts[w] >= 4 && S.pts[w] - S.pts[l] >= 2) { S.games[w]++; S.pts = [0, 0]; S.server = 1 - S.server; head = _t('Game {name}!', { name: human(w) ? _t('you') : name(w) }); if (S.me >= 0) audio.call('ding'); audio.call('cheer', f.world(0, 0), 0.7); if (npc(w)) A[w].play('cheer'); }
     say(`${head}`); begin('over', 1.9); ball.dead = true; share('point', { p: S.pts, g: S.games, s: S.server });
   }
   const name = i => (human(i) ? _t('You') : S.rival ? S.rival.name : A[i].name);
@@ -40,7 +40,7 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
   }
 
   // the ball leaves the racket of player i
-  function strike(i, v, serve = false) { ball.go(v); S.last = i; S.bounces = 0; S.serveIn = serve; S.rally++; S.phase = 'rally'; S.swing = null; audio.call('racket', dist(1)); if (npc(1 - i)) think(1 - i); aimRing(); }
+  function strike(i, v, serve = false) { ball.go(v); S.last = i; S.bounces = 0; S.serveIn = serve; S.rally++; S.phase = 'rally'; S.swing = null; audio.call('racket', here()); if (npc(1 - i)) think(1 - i); aimRing(); }
   // an opponent works out where to meet it
   function think(i) {
     const a = A[i], p = ball.path(2.8); let best = null;
@@ -103,9 +103,9 @@ export function tennisGame({ scene, group, crowd, audio, f, looks, fine, player,
     }
     if (S.phase === 'rally' || S.phase === 'over') {
       const z0 = ball.z, y0 = ball.y, hit = ball.step(dt);
-      if (z0 * ball.z < 0 && Math.abs(ball.x) < 6.4 && Math.min(y0, ball.y) < NET && ball.live) { ball.z = Math.sign(z0) * 0.06; ball.vz *= -0.12; ball.vx *= 0.3; ball.vy *= 0.3; audio.call('net', dist(1)); }
+      if (z0 * ball.z < 0 && Math.abs(ball.x) < 6.4 && Math.min(y0, ball.y) < NET && ball.live) { ball.z = Math.sign(z0) * 0.06; ball.vz *= -0.12; ball.vx *= 0.3; ball.vy *= 0.3; audio.call('net', here()); }
       if (Math.abs(ball.x) > 8.5 || Math.abs(ball.z) > 18.2) { ball.vx *= -0.2; ball.vz *= -0.2; ball.x = clamp(ball.x, -8.5, 8.5); ball.z = clamp(ball.z, -18.2, 18.2); }
-      if (hit) audio.call('bounce', dist(1));
+      if (hit) audio.call('bounce', here());
       if (hit && S.phase === 'rally') {
         const to = 1 - S.last, over = ball.z * side(to) > 0; S.bounces++;
         const mine = S.me < 0 || !S.rival || human(to);                 // online, the receiver calls the ball

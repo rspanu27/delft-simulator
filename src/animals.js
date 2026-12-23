@@ -113,7 +113,8 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), scl = new THREE.Vector3(1, 1, 1);
-  let frame = 0, quackT = 2;
+  const voice = a => ({ egyptian: 'egyptian', greylag: 'honk', duckling: 'peep' })[a.sp] || 'quack';
+  let frame = 0, quackT = 4;
   function update(dt, player) {
     frame++;
     const px = player.pos.x, pz = player.pos.z, fast = player.speed > 5;
@@ -127,7 +128,7 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
       // react to the player
       if (dP < (fast ? 5 : 2.2) && a.state !== 'flee' && !(goose && a.state === 'approach')) {
         a.state = 'flee'; a.t = 1.5 + r(); const k = 6 / Math.max(dP, 0.3); a.tx = a.x + (a.x - px) * k; a.tz = a.z + (a.z - pz) * k;
-        if (audio && dP < 20 && r() < 0.5) audio.call(goose ? 'honk' : 'quack', dP);
+        if (audio && dP < 20 && r() < 0.5) audio.call(voice(a), [a.x, a.z]);
       }
       if (goose && a.state !== 'approach' && a.state !== 'flee' && !player.busy && dP < 14 && dP > 3 && r() < step * 0.04) {
         a.state = 'approach'; a.t = 5 + r() * 3;
@@ -140,7 +141,7 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
         a.state = isWater(a.x, a.z) ? 'swim' : 'walk';
       } else if (a.state === 'approach') {
         a.tx = px; a.tz = pz; a.v = dP > 1.6 ? 0.9 : 0;
-        if (dP < 2 && r() < step * 0.6) { if (audio) audio.call('hiss', dP); player.onHiss?.(a); }
+        if (dP < 2 && r() < step * 0.6) { if (audio) audio.call('hiss', [a.x, a.z]); player.onHiss?.(a); }
         if (a.t < 0) { a.state = 'walk'; goal(a, 12, isLand); a.t = 6; }
       } else if (a.state === 'flee') {
         a.v = goose ? 1.8 : 2.0;
@@ -172,7 +173,7 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
         else { a.t = 0; a.state = 'walk'; }
       }
       // pose
-      const onWater = isWater(a.x, a.z);
+      const onWater = isWater(a.x, a.z); if (audio && onWater && !a.wet && a.wet !== undefined && !a.follow && dP < 25) audio.call('splash', [a.x, a.z], a.state === 'flee' ? 1 : 0.6); a.wet = onWater;
       a.ph += moving * step * (onWater ? 2 : 9);
       const y = onWater ? WATER_Y - (goose ? 0.18 : 0.12) + Math.sin(a.ph * 0.6 + a.k) * 0.01 : heightAt(a.x, a.z) - (a.state === 'rest' ? 0.07 : 0);
       let pitch = 0, roll = 0;
@@ -189,9 +190,9 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
     for (const m of Object.values(meshes)) m.instanceMatrix.needsUpdate = true;
     // ambient quacks near the player
     if (audio && quackT < 0) {
-      quackT = 1.5 + r() * 4;
+      quackT = 5 + r() * 11;
       let best = null; for (const a of A) { const d = Math.hypot(a.x - px, a.z - pz); if (d < 30 && (!best || d < best.d)) best = { a, d }; }
-      if (best && r() < 0.6) audio.call(best.a.sp === 'egyptian' || best.a.sp === 'greylag' ? 'honk' : 'quack', best.d);
+      if (best && r() < 0.6) audio.call(voice(best.a), [best.a.x, best.a.z]);
     }
   }
   return { group, update, list: A, stats: { animals: A.length } };

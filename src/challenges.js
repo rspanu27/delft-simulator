@@ -59,7 +59,7 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
       mesh.setMatrixAt(d.i, m4);
       if (Math.hypot(player.pos.x - d.x, player.pos.z - d.z) < 1.3 && Math.abs(player.pos.y - d.y) < 2.5) {
         d.got = true; prog.ducks.push(d.id); save(prog);
-        audio?.call('ding'); audio?.call('quack', 0);
+        audio?.call('ding'); audio?.call('quack');
         const n = ducks.filter(x => x.got).length;
         toast(`<b>${_t('Golden duck {n}/{all}', { n, all: ducks.length })}</b><br>${_t(d.hint || 'Found one!')}`);
         if (n === ducks.length) toast(_t('<b>All golden ducks found.</b> The geese are, grudgingly, impressed.'));
@@ -88,8 +88,7 @@ export function createChallenges({ scene, spots, trials, groundAt, audio, toast,
         const dist = Math.hypot(player.pos.x - gx, player.pos.z - gz);
         gate.rotation.y += 0; gate.material.opacity = 0.7 + Math.sin(t * 6) * 0.2;
         if (dist < 4.2) {
-          audio?.call('ding');
-          run.next++;
+          run.next++; audio?.call(run.next >= run.trial.points.length ? 'done' : 'gate');
           if (run.next >= run.trial.points.length) {
             const best = prog.best[run.trial.id];
             const rec = !best || el < best;

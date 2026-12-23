@@ -14,7 +14,7 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
   const team = i => (i < 2 ? 0 : 1), sd = i => (team(i) ? 1 : -1), mate = i => i ^ 1, right = i => -sd(i);
   const A = looks.map((l, i) => { const a = new Athlete(group, crowd, l, { fine }); a.place(f, i % 2 ? 1.9 : -1.9, sd(i) * 5); return a; });
   const S = { phase: 'between', t: 0.5, serving: 0, turn: [0, 0], pts: [0, 0], last: -1, side: -1, touches: 0, me: -1, plan: null, swing: null, toss: false };
-  const far = d => { const [x, z] = f.world(0, 0); return Math.hypot(player.pos.x - x, player.pos.z - z) * d; };
+  const here = () => f.world(ball.x, ball.z);
   const pos = i => { if (i !== S.me) return A[i]; const [x, z] = f.local(player.pos.x, player.pos.z); return { x, z }; };
   const server = () => S.serving * 2 + S.turn[S.serving];
   const home = i => (S.phase !== 'rally' && i === server() ? { x: 1.2 * right(i), z: sd(i) * 8.7 } : { x: i % 2 ? 1.9 : -1.9, z: sd(i) * (S.phase !== 'rally' && i === mate(server()) ? 3 : 5) });
@@ -23,13 +23,13 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
 
   function point(w, why) {
     S.pts[w]++; if (w !== S.serving) { S.serving = w; S.turn[w] ^= 1; }
-    let msg = why; const l = 1 - w; if (S.pts[w] >= WIN && S.pts[w] - S.pts[l] >= 2) { msg = S.me >= 0 ? (mine() === w ? 'You win the set!' : 'They win the set') : ''; S.pts = [0, 0]; audio.call('ding'); }
+    let msg = why; const l = 1 - w; if (S.pts[w] >= WIN && S.pts[w] - S.pts[l] >= 2) { msg = S.me >= 0 ? (mine() === w ? 'You win the set!' : 'They win the set') : ''; S.pts = [0, 0]; if (S.me >= 0) audio.call('ding'); audio.call('cheer', f.world(0, 0)); }
     if (S.me >= 0) hud.say(msg || why); for (let i = w * 2; i < w * 2 + 2; i++) if (i !== S.me && Math.random() < 0.6) A[i].play('cheer');
     begin('over', 1.8);
   }
   // the ball leaves the hands of player i
   function send(i, v) {
-    ball.go(v); if (team(i) !== S.side) { S.side = team(i); S.touches = 0; } S.touches++; S.last = i; S.swing = null; S.phase = 'rally'; audio.call('volley', far(1)); assign();
+    ball.go(v); if (team(i) !== S.side) { S.side = team(i); S.touches = 0; } S.touches++; S.last = i; S.swing = null; S.phase = 'rally'; audio.call('volley', here()); assign();
   }
   // when does the ball come down through height h?
   const falls = h => { const k = ball.vy ** 2 + 2 * G * (ball.y - h); if (k < 0) return null; const t = (ball.vy + Math.sqrt(k)) / G; return t > 0.12 ? { t, x: ball.x + ball.vx * t, y: h, z: ball.z + ball.vz * t } : null; };
@@ -84,9 +84,9 @@ export function volleyGame({ scene, group, crowd, audio, f, looks, fine, player,
     }
     if (S.phase === 'rally' || S.phase === 'over') {
       const z0 = ball.z, hit = ball.step(dt);
-      if (z0 * ball.z < 0 && ball.y < NET + 0.02 && Math.abs(ball.x) < 4.5) { ball.z = Math.sign(z0) * 0.12; ball.vz *= -0.12; ball.vx *= 0.4; ball.vy = Math.min(ball.vy, 0) * 0.5; audio.call('net', far(1)); if (S.phase === 'rally') assign(); }
+      if (z0 * ball.z < 0 && ball.y < NET + 0.02 && Math.abs(ball.x) < 4.5) { ball.z = Math.sign(z0) * 0.12; ball.vz *= -0.12; ball.vx *= 0.4; ball.vy = Math.min(ball.vy, 0) * 0.5; audio.call('net', here()); if (S.phase === 'rally') assign(); }
       if (Math.abs(ball.x) > 7) { ball.x = Math.sign(ball.x) * 7; ball.vx *= -0.2; } if (Math.abs(ball.z) > 13) { ball.z = Math.sign(ball.z) * 13; ball.vz *= -0.2; }
-      if (hit) audio.call('bounce', far(1));
+      if (hit) audio.call('bounce', here());
       if (hit && S.phase === 'rally') { const inside = Math.abs(ball.x) < HW + 0.12 && Math.abs(ball.z) < HL + 0.12, on = ball.z > 0 ? 1 : 0, by = team(S.last), w = inside ? 1 - on : 1 - by; point(w, S.me < 0 ? '' : !inside ? (by === mine() ? 'Out' : 'Out! Your point') : w === mine() ? 'Your point' : 'Their point'); }
     }
     if (S.phase === 'over' && S.t <= 0) { begin('between', 0.9); ball.live = false; S.last = S.side = -1; S.touches = 0; }

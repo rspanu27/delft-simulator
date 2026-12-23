@@ -29,7 +29,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
     { f: FOOTBALL, make: footballGame, looks: (mobile ? [KIT.y, KIT.g, KIT.a, KIT.b, KIT.a, KIT.b] : [KIT.y, KIT.g, KIT.a, KIT.b, KIT.a, KIT.b, KIT.a, KIT.b]) },
     ...(mobile ? [] : [{ f: TENNIS[1], make: tennisGame, looks: [KIT.a, KIT.y] }, { f: BEACH[2], make: volleyGame, looks: [KIT.g, KIT.g, KIT.r, KIT.r] }]),
   ].map(p => ({ ...p, game: null, awake: false }));
-  const ball = looseBall({ scene, crowd, audio, f: BIGFIELD, start: [4, 34], player, net, id: 'loose', onGoal: () => { toast(_t('<b>Goal!</b>')); audio.call('ding'); } });
+  const ball = looseBall({ scene, crowd, audio, f: BIGFIELD, start: [4, 34], player, net, id: 'loose', onGoal: () => { toast(_t('<b>Goal!</b>')); audio.call('ding'); audio.call('cheer', null, 0.6); } });
   // the host behind the desk in X
   const h = host && { char: createCharacter({ ...randomLook(), top: 3, topStyle: 0, extra: 0 }, { fine: !mobile }), rig: new THREE.Group() }; let hostAt = 0;
   if (h) { h.rig.add(h.char.root); h.rig.position.set(host[0][0], 0.03, host[0][1]); h.rig.rotation.y = host[1]; group.add(h.rig); crowd.body({ x: host[0][0], z: host[0][1], r: 0.28 }); }

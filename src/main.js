@@ -23,7 +23,8 @@ import { buildAnimals } from './animals.js';
 import { buildLights } from './lights.js';
 import { createEnv, WEATHER } from './env.js';
 import { createPlayer } from './player.js';
-import { createAudio } from './audio.js';
+import { createAudio, GROUPS, SOUND_DEFAULTS } from './audio.js';
+import { createSoundscape } from './soundscape.js';
 import { createMap } from './map.js';
 import { createChallenges } from './challenges.js';
 import { createNet } from './net.js';
@@ -58,7 +59,7 @@ const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getIte
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const SETTINGS_KEY = 'campusDelft.settings.v1', LOOK_KEY = 'campusDelft.look.v1';
-const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, names: true, mp: true, clock: 1, weather: 'auto', lang: 'auto' });
+const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, muted: false, sound: SOUND_DEFAULTS, names: true, mp: true, clock: 1, weather: 'auto', lang: 'auto' });
 setLang(settings.lang);
 const QUALITY = {
   low: { dpr: 1, px: 1.0e6, shadow: 0, shadowRange: 0, shadowEvery: 3, grass: false, treeFar: 700, label: 'Low' },
@@ -182,7 +183,8 @@ async function main() {
   scene.add(buildLights({ lamps: props.lamps, floods: courts.lights, field, coarse: MOBILE, rings: buildings.records.filter(b => !b.mh && Math.abs(area(b.rings[0])) > 500).map(b => b.rings[0]) }));
   const grass = buildGrass({ ground, count: MOBILE ? 8000 : 26000, radius: MOBILE ? 22 : 36 });
   scene.add(grass.mesh);
-  const audio = createAudio(); audio.setVolume(settings.volume);
+  const audio = createAudio(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); settings.sound = { ...SOUND_DEFAULTS, ...settings.sound }; for (const g in GROUPS) audio.setLevel(g, settings.sound[g]);
+  addEventListener('click', e => { if (e.target.closest?.('button, .opt')) audio.call('tap'); }, true);
   const animals = buildAnimals({ data, ground, buildings, heightAt, audio });
   scene.add(animals.group);
   const tram = buildTram({ data, heightAt, ground, audio, roads, edge, coarse: MOBILE, seen: (x, z) => { const d = camera.getWorldDirection(new THREE.Vector3()), dx = x - camera.position.x, dz = z - camera.position.z, L = Math.hypot(dx, dz); return L < 280 && (dx * d.x + dz * d.z) / L > 0.3; } });
@@ -292,6 +294,7 @@ async function main() {
   });
   let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
+  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera });
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
@@ -332,7 +335,8 @@ async function main() {
     opts('s-speed', [['0', 'Stopped'], ['1', 'Normal'], ['6', 'Fast']], String(settings.clock), v => { settings.clock = +v; env.state.speed = +v / 60; save(); });
     opts('s-weather', [['auto', 'Changing'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['mist', 'Mist']], settings.weather, v => { settings.weather = v; env.state.auto = v === 'auto'; if (v !== 'auto') env.state.weather = v; save(); });
     opts('s-quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.quality, v => { settings.quality = v; preset = v === 'auto' ? (MOBILE ? 'medium' : 'high') : v; renderScale = 1; applyQuality(); save(); });
-    $('s-sens').value = settings.sensitivity; $('s-vol').value = settings.volume;
+    $('s-sens').value = settings.sensitivity; $('s-vol').value = settings.volume; for (const g in GROUPS) $(`s-snd-${g}`).value = settings.sound[g];
+    opts('s-mute', [['false', 'On'], ['true', 'Off']], String(settings.muted), v => { settings.muted = v === 'true'; audio.setMuted(settings.muted); save(); });
     opts('s-invert', [['false', 'Off'], ['true', 'On']], String(settings.invertY), v => { settings.invertY = v === 'true'; save(); });
     opts('s-names', [['true', 'Show'], ['false', 'Hide']], String(settings.names), v => { settings.names = v === 'true'; save(); });
     opts('s-mp', mpUrl ? [['true', 'On'], ['false', 'Off']] : [['off', 'No server set up']], mpUrl ? String(settings.mp) : 'off', v => { if (!mpUrl) return; settings.mp = v === 'true'; save(); if (settings.mp) net.connect(); else net.close(); });
@@ -340,7 +344,10 @@ async function main() {
   const save = () => keep(SETTINGS_KEY, settings);
   $('s-time').addEventListener('input', e => { env.state.hour = +e.target.value; $('s-time-v').textContent = clock(env.state.hour); });
   $('s-sens').addEventListener('input', e => { settings.sensitivity = +e.target.value; save(); });
-  $('s-vol').addEventListener('input', e => { settings.volume = +e.target.value; audio.setVolume(settings.volume); save(); });
+  $('s-vol').addEventListener('input', e => { settings.volume = +e.target.value; audio.setVolume(settings.volume); save(); }); $('s-vol').addEventListener('change', () => audio.call('ding'));
+  // each slider plays a sound of its own when you let go, so you can hear what you set
+  const SAMPLE = { nature: 'greattit', animals: 'quack', you: 'bell', traffic: 'tram', sports: 'racket', menu: 'ding' };
+  for (const g in GROUPS) { const el = $(`s-snd-${g}`); el.addEventListener('input', () => { settings.sound[g] = +el.value; audio.setLevel(g, settings.sound[g]); save(); }); el.addEventListener('change', () => audio.call(SAMPLE[g])); }
   function applyQuality() { env.setShadowSize(quality().shadow); resize(); }
 
   const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -442,8 +449,8 @@ async function main() {
   tram.onSoon = (T, h, s) => toast(_t('<b>Line 19 to {name}</b> arrives in about {s} seconds.', { name: T.to, s }));
   function rideAlong() { // the announcements; the last stop on campus is as far as you go
     if (!aboard) return; const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
-    if (h && h !== saidHere) { saidHere = h; audio.call('ding'); toast(_t(h.last ? '<b>{name}.</b> The last stop on campus: everybody off here.' : '<b>{name}.</b> {E} to get off.', { name: h.name })); }
-    if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('ding'); toast(_t('Next stop: <b>{name}</b>.', { name: n.name })); }
+    if (h && h !== saidHere) { saidHere = h; audio.call('stopping'); toast(_t(h.last ? '<b>{name}.</b> The last stop on campus: everybody off here.' : '<b>{name}.</b> {E} to get off.', { name: h.name })); }
+    if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('stopping'); toast(_t('Next stop: <b>{name}</b>.', { name: n.name })); }
     if (h?.last && T.dwell < 6) getOff();
   }
   // a shared bike, anywhere you can stand (not on the letters, not on water); getting off returns it
@@ -590,7 +597,7 @@ async function main() {
   function frame(dt) {
     const t = performance.now();
     env.update(dt, camera.position);
-    audio.weather(env.state.w.rain);
+    soundscape.update(dt, state === 'play' && !anyPanel());
     hissT -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
     tram.update(dt, player, crowd);
@@ -670,7 +677,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

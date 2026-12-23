@@ -279,7 +279,7 @@ export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse =
       if (gap < Infinity) {
         const v = Math.sqrt(2 * 1.25 * Math.max(0, gap - 2.6)); // a smooth stop, nose 2.6 m short of them
         if (v < want) { want = v; if (T.v > v + 0.6) brake = Math.min(9, Math.max(1.5, T.v * T.v / (2 * Math.max(0.4, gap - 1.4)))); }
-        if (gap < 26 && T.v + (T.held || 0) > 0.4) { T.bellT -= dt; if (T.bellT < 0) { const [hx, hz] = at(T.c, T.s); audio?.call('tram', Math.hypot(player.pos.x - hx, player.pos.z - hz)); T.bellT = T.v > 0.5 ? 1.6 : 6; } }
+        if (gap < 26 && T.v + (T.held || 0) > 0.4) { T.bellT -= dt; if (T.bellT < 0) { const [hx, hz] = at(T.c, T.s); audio?.call('tram', [hx, hz]); T.bellT = T.v > 0.5 ? 1.6 : 6; } }
       }
       if (T.dwell <= 0) T.halt = null;
       T.open += ((T.dwell > 1.4 && T.halt ? 1 : 0) - T.open) * Math.min(1, dt * 3);

@@ -27,13 +27,13 @@
  "imports": {
   "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
   "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/",
-  "./src/animals.js": "./src/animals.js?v=7be81c7d0e",
-  "./src/audio.js": "./src/audio.js?v=818b40ba95",
+  "./src/animals.js": "./src/animals.js?v=4153b956ba",
+  "./src/audio.js": "./src/audio.js?v=c371913775",
   "./src/banks.js": "./src/banks.js?v=6fd0d8173e",
   "./src/bike.js": "./src/bike.js?v=7b33d9f637",
   "./src/bridges.js": "./src/bridges.js?v=053e08f2f4",
   "./src/buildings.js": "./src/buildings.js?v=e4e9650422",
-  "./src/challenges.js": "./src/challenges.js?v=c327d4bc43",
+  "./src/challenges.js": "./src/challenges.js?v=efcba1f14f",
   "./src/character.js": "./src/character.js?v=75efb6a9c3",
   "./src/clouds.js": "./src/clouds.js?v=e61f399095",
   "./src/crowd.js": "./src/crowd.js?v=e6e9fc3d72",
@@ -72,11 +72,11 @@
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=5a227608e9",
-  "./src/main.js": "./src/main.js?v=c31fdc351c",
+  "./src/main.js": "./src/main.js?v=38339b2654",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=88a0a6c4ef",
-  "./src/nl.js": "./src/nl.js?v=fc73aa8234",
+  "./src/nl.js": "./src/nl.js?v=33f901ecea",
   "./src/outer.js": "./src/outer.js?v=cbd3f6e5ad",
   "./src/overrides.js": "./src/overrides.js?v=cc11fd567e",
   "./src/people.js": "./src/people.js?v=8281537943",
@@ -85,18 +85,19 @@
   "./src/rig.js": "./src/rig.js?v=9676d0929d",
   "./src/route.js": "./src/route.js?v=affc2ba186",
   "./src/sign.js": "./src/sign.js?v=2b71006247",
+  "./src/soundscape.js": "./src/soundscape.js?v=03649222ff",
   "./src/sports/courts.js": "./src/sports/courts.js?v=0b534bd63d",
-  "./src/sports/football.js": "./src/sports/football.js?v=7b837b96f2",
-  "./src/sports/index.js": "./src/sports/index.js?v=bd7ab3a36c",
+  "./src/sports/football.js": "./src/sports/football.js?v=4f74b3827a",
+  "./src/sports/index.js": "./src/sports/index.js?v=9c1044f26b",
   "./src/sports/play.js": "./src/sports/play.js?v=7493ec972c",
-  "./src/sports/tennis.js": "./src/sports/tennis.js?v=9e80a75333",
-  "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=c2e6aef23a",
+  "./src/sports/tennis.js": "./src/sports/tennis.js?v=9803ff4b1c",
+  "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=9cd83defeb",
   "./src/street.js": "./src/street.js?v=2f23a66b24",
   "./src/surfaces.js": "./src/surfaces.js?v=1c56ddce0f",
   "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=b109b00ca0",
-  "./src/traffic.js": "./src/traffic.js?v=116813db65",
-  "./src/tram.js": "./src/tram.js?v=41c674e319",
+  "./src/traffic.js": "./src/traffic.js?v=5ea0cf996c",
+  "./src/tram.js": "./src/tram.js?v=4b9ddbd3d9",
   "./src/trees.js": "./src/trees.js?v=8d57aec3d7",
   "./src/vehicles.js": "./src/vehicles.js?v=8f30b9e5f3",
   "./src/water.js": "./src/water.js?v=35cacb068c"
@@ -369,8 +370,16 @@
   <h3>Controls</h3>
   <div class="row"><label>Mouse speed</label><input id="s-sens" type="range" min="0.3" max="2.5" step="0.05"></div>
   <div class="row"><label>Invert look</label><div class="opts" id="s-invert"></div></div>
-  <h3>Sound and people</h3>
-  <div class="row"><label>Volume</label><input id="s-vol" type="range" min="0" max="1" step="0.05"></div>
+  <h3>Sound</h3>
+  <div class="row"><label>Sound</label><div class="opts" id="s-mute"></div></div>
+  <div class="row"><label for="s-vol">Overall volume</label><input id="s-vol" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-nature">Nature and places</label><input id="s-snd-nature" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-animals">Animals</label><input id="s-snd-animals" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-you">Steps and bike</label><input id="s-snd-you" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-traffic">Tram and buses</label><input id="s-snd-traffic" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-sports">Sports</label><input id="s-snd-sports" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="s-snd-menu">Menus and messages</label><input id="s-snd-menu" type="range" min="0" max="1" step="0.05"></div>
+  <h3>People</h3>
   <div class="row"><label>Name tags</label><div class="opts" id="s-names"></div></div>
   <div class="row"><label>Multiplayer</label><div class="opts" id="s-mp"></div></div>
 </div></div>
@@ -431,6 +440,8 @@
   <p>Buildings, paths, canals and trees come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, &copy; its contributors, under the Open Database License. Something wrong on the map? It can be put right there by anyone.</p>
   <h3>Buildings and people</h3>
   <p>Modelled by hand in code, with photographs as reference only, many of them from <a href="https://commons.wikimedia.org/wiki/Category:Delft_University_of_Technology" target="_blank" rel="noopener">Wikimedia Commons</a>. No photos or bought models are used in the game. The buildings themselves are the work of their architects, among them Van den Broek and Bakema (Aula), Mecanoo (Library) and UNStudio (Echo).</p>
+  <h3>Sounds</h3>
+  <p>The birds are public-domain recordings: ducks by SamuelGremaud, ducklings and Egyptian geese by TheKingOfGeeks360 and barryshamir, a hissing goose by el_boss (<a href="https://freesound.org" target="_blank" rel="noopener">freesound.org</a>), greylag geese and landing ducks by the U.S. Fish and Wildlife Service, garden birds by Oona Räisänen (<a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>). All other sounds are made in code.</p>
   <h3>Software</h3>
   <p><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT) and the campus toolkit from <a href="https://stanfordsimulator.com" target="_blank" rel="noopener">stanfordsimulator.com</a> (MIT). The code of this project is on <a href="https://github.com/rspanu27/delft-simulator" target="_blank" rel="noopener">GitHub</a>; mistakes and ideas are welcome there.</p>
   <h3>Your privacy</h3>
@@ -490,6 +501,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=c31fdc351c"></script>
+<script type="module" src="src/main.js?v=38339b2654"></script>
 </body>
 </html>
