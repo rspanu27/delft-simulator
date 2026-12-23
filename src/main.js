@@ -300,7 +300,7 @@ async function main() {
   });
   let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
-  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera, library });
+  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, sports, camera, library });
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers

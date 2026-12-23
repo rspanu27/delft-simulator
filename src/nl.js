@@ -258,7 +258,7 @@ export default {
   "On": "Aan",
   "Sound": "Geluid",
   "Overall volume": "Totaal volume",
-  "Nature and places": "Natuur en plekken",
+  "Nature": "Natuur",
   "Animals": "Dieren",
   "Steps and bike": "Voetstappen en fiets",
   "Tram and buses": "Tram en bussen",

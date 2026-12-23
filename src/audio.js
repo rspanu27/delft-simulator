@@ -5,7 +5,7 @@
 // calm mix: steps and rolling just audible, a bell or a call clear but never sharp (tools/sound.js measures them). One
 // limiter at the end keeps pile-ups soft. A sound with a place in the world gets quieter and duller with distance and
 // comes from its own side; under a roof it echoes a little.
-export const GROUPS = { nature: 'Nature and places', animals: 'Animals', you: 'Steps and bike', traffic: 'Tram and buses', sports: 'Sports', menu: 'Menus and messages' };
+export const GROUPS = { nature: 'Nature', animals: 'Animals', you: 'Steps and bike', traffic: 'Tram and buses', sports: 'Sports', menu: 'Menus and messages' };
 export const SOUND_DEFAULTS = Object.fromEntries(Object.keys(GROUPS).map(k => [k, 0.5]));
 const curve = (v, mid) => (v <= 0 ? 0 : (v / mid) ** 1.5); // slider to loudness: 1 at its default, about +9 dB at the top
 
@@ -104,7 +104,6 @@ export function createAudio({ context = null, base = 'media/sounds/' } = {}) {
     gust: ['nature', 12, 80, 0, o => { puff(o, 260, { a: 1.6, d: 2.8, q: 0.5, peak: 0.05, to: 420 }); }],
     leaves: ['nature', 8, 40, 0, o => { for (let i = 0; i < 7; i++) puff(o, rnd(2600, 5200), { t: i * rnd(0.18, 0.32), a: 0.16, d: rnd(0.3, 0.7), q: 0.7, peak: 0.016 * rnd(0.4, 1) }); }],
     lap: ['nature', 4, 22, 0, o => { puff(o, 420, { a: 0.16, d: 0.5, q: 0.8, peak: 0.05, to: 240 }); for (let i = 0; i < 3; i++) if (Math.random() < 0.6) { const f = rnd(380, 760); ring(o, f, { t: rnd(0.1, 0.6), a: 0.008, d: 0.06, to: f * 1.5, peak: 0.012 }); } }],
-    clink: ['nature', 4, 28, 0, o => { const f = rnd(2700, 4200); metal(o, f, [[1, 0.6, 1], [1.58, 0.35, 0.6], [2.61, 0.15, 0.3]], { peak: 0.022, d: 0.12 }); if (Math.random() < 0.4) metal(o, f * 1.12, [[1, 0.6, 1], [1.6, 0.3, 0.5]], { t: rnd(0.07, 0.16), peak: 0.014, d: 0.1 }); }],
     // your own movement
     pave: ['you', 5, 40, 0.05, o => { ring(o, rnd(88, 104), { to: 55, d: 0.055, peak: 0.075 }); puff(o, rnd(1100, 1600), { d: 0.035, q: 1.1, peak: 0.075 }); puff(o, 3400, { t: 0.02, a: 0.012, d: 0.05, q: 0.7, peak: 0.012 }); }],
     lawn: ['you', 5, 40, 0.05, o => { puff(o, rnd(520, 700), { a: 0.012, d: 0.1, q: 0.7, peak: 0.055, to: 380 }); puff(o, rnd(3200, 4600), { t: 0.01, a: 0.02, d: 0.08, q: 0.6, peak: 0.013 }); }],
@@ -167,23 +166,8 @@ export function createAudio({ context = null, base = 'media/sounds/' } = {}) {
     const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = (MAKE.hush.buffer ||= MAKE.hush()); n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 160; ng.gain.value = 0; n.connect(nf).connect(ng).connect(o); n.start(); lp.type = 'lowpass'; o.gain.value = 0; o.connect(lp).connect(p).connect(bus[group]);
     return (loops[name] = { set(v, { f = 50, wheels = 0, cut = 2000, pan = 0 } = {}) { glide(o.gain, v, 0.15); for (const [c, r] of w) glide(c.frequency, f * r, 0.12); glide(ng.gain, wheels, 0.15); glide(nf.frequency, 130 + wheels * 110, 0.15); glide(lp.frequency, cut, 0.15); glide(p.pan, pan, 0.1); }, level: () => o.gain.value });
   }
-  // people talking a little way off: voices without words, made once in the background
-  let talk = null; async function babble() {
-    if (talk) return talk; const sec = 9, c = new OfflineAudioContext(1, 22050 * sec, 22050);
-    return (talk = (async () => {
-      for (let v = 0; v < 5; v++) {
-        const w = c.createOscillator(), g = c.createGain(), base = v % 2 ? rnd(175, 225) : rnd(98, 132), F = [[560, 5, 1], [1450, 7, 0.45]].map(([f, q, k]) => { const b = c.createBiquadFilter(), gk = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; gk.gain.value = k; w.connect(b).connect(gk).connect(g); return b; }); w.type = 'sawtooth'; g.gain.value = 0; g.connect(c.destination);
-        for (let t = rnd(0.1, 1.5); t < sec - 1;) { // a phrase, then somebody else gets a word in
-          const n = 3 + Math.floor(rnd(0, 7)), lift = rnd(1.05, 1.25); for (let i = 0; i < n && t < sec - 0.5; i++) { const d = rnd(0.11, 0.24), p = base * (lift - (lift - 0.92) * i / n) * rnd(0.96, 1.05); w.frequency.setTargetAtTime(p, t, 0.03); F[0].frequency.setTargetAtTime(rnd(320, 760), t, 0.03); F[1].frequency.setTargetAtTime(rnd(1000, 2100), t, 0.03); g.gain.setTargetAtTime(rnd(0.1, 0.2), t, 0.02); g.gain.setTargetAtTime(0.0, t + d * 0.7, 0.03); t += d; } g.gain.setTargetAtTime(0, t, 0.02); t += rnd(0.6, 2.4);
-        }
-        w.start(); w.stop(sec);
-      }
-      return c.startRendering();
-    })());
-  }
-
   return {
-    start, loadClips, babble, get ready() { return !!ctx; }, get context() { return ctx; }, get output() { return master; }, kinds: () => Object.entries(S).map(([k, s]) => [k, s[0]]),
+    start, loadClips, get ready() { return !!ctx; }, get context() { return ctx; }, get output() { return master; }, kinds: () => Object.entries(S).map(([k, s]) => [k, s[0]]),
     hear, loop: (...a) => (ctx ? loop(...a) : null), motor: (...a) => (ctx ? motor(...a) : null),
     listen(x, z, rx, rz) { L.x = x; L.z = z; L.rx = rx; L.rz = rz; },
     // kind: a name in S; at: [x, z] in the world, or nothing for a sound right here; k: how strong
