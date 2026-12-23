@@ -9,21 +9,25 @@
 // Street side and air photos: beyond the leaning glass the roof goes on as a white slab with a row of round holes, a
 // slim white column standing through each; the glass is drawn in long low panes; the paths on the lawn are rows of
 // separate paving slabs; the cone is pale cast concrete, its spire twelve bare steel bars.
+// Where the cone stands, how wide it is, the ring of glass round it and the glass along the two long sides follow the
+// architects' roof plan. The doors are open: the inside is libraryhall.js.
 import * as THREE from 'three';
-import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick } from './kit.js';
+import { tris, NOGRID, std, merge, ccw, gridMaterial, cap, stick, clearGlass } from './kit.js';
+import { buildHall, frameOf, CONE, F, TILE } from './libraryhall.js';
 import { inside } from '../geom.js';
 import { U, LIGHT, FOG } from '../look.js';
 
 // the lawn on the roof: mottled like the campus lawns, with mowing stripes running up the slope
-function lawnMaterial() {
+function lawnMaterial(cone) { // cone: x, z, r: no grass inside the ring of glass
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uGrass: { value: new THREE.Color('#5f8f3c') } },
+    uniforms: { ...U, uGrass: { value: new THREE.Color('#5f8f3c') }, uCone: { value: new THREE.Vector3(...cone) } },
     vertexShader: /* glsl */`
       varying vec3 vWorld, vN;
       void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: /* glsl */`${LIGHT}${FOG}
-      uniform vec3 uGrass; varying vec3 vWorld, vN;
+      uniform vec3 uGrass, uCone; varying vec3 vWorld, vN;
       void main() {
+        if (length(vWorld.xz - uCone.xy) < uCone.z) discard;
         float d = length(vWorld - cameraPosition);
         float big = texture2D(uNoise, vWorld.xz * 0.02).g, mid = texture2D(uNoise, vWorld.xz * 0.18).b, fine = texture2D(uNoise, vWorld.xz * 2.6).r;
         vec3 c = uGrass * (0.86 + 0.28 * big) * (0.93 + 0.14 * mid);
@@ -54,7 +58,7 @@ export default function library({ building, solidMat }) {
   const s1 = sOf(a), s0 = Math.min(...ring.map(sOf)), HMAX = 12.5;
   const h = (x, z) => y0 + HMAX * Math.max(0, Math.min(1, (sOf([x, z]) - s0) / (s1 - s0)));
 
-  const S = [], G = [], columns = []; let overhang = null;
+  const S = [], G = [], columns = [], clear = [], far = []; let overhang = null; // clear: glass you can look through, far: what stands in for it from a distance
   // the grass roof: the footprint triangulated, lifted onto the slope (finely enough to follow the slight curve)
   // split every triangle along its longest edge until no edge is longer than 2 m (the outline stays exact), then lift
   // each vertex onto the profile, so the kink between the steep front and the long lawn is followed
@@ -79,19 +83,20 @@ export default function library({ building, solidMat }) {
       const t0 = k / steps, t1 = (k + 0.62) / steps; // a slab, then a gap of grass
       const q = [[from[0] + dx * t0 - ox, from[1] + dz * t0 - oz], [from[0] + dx * t0 + ox, from[1] + dz * t0 + oz], [from[0] + dx * t1 + ox, from[1] + dz * t1 + oz], [from[0] + dx * t1 - ox, from[1] + dz * t1 - oz]];
       const qc = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
-      if (!q.every(([x, z]) => inside([ring], x, z)) || !inside([ring], ...qc)) continue; // only on the roof, never past its edge
+      if (!q.every(([x, z]) => inside([ring], x, z)) || !inside([ring], ...qc) || Math.hypot(qc[0] - coneX, qc[1] - coneZ) < CONE.ring + 1.2) continue; // only on the roof, never past its edge
       for (const j of [0, 1, 2, 0, 2, 3]) { const [x, z] = q[j]; P.push(x, h(x, z) + 0.06, z); N.push(0, 1, 0); UV.push(NOGRID, NOGRID); }
     }
     return tris(P, N, UV, hex);
   };
   let cx = 0, cz = 0; for (const q of ring) { cx += q[0]; cz += q[1]; } cx /= ring.length; cz /= ring.length;
-  // the cone stands toward the high side, on the middle of the slope
-  const coneX = cx * 0.35 + (a[0] + b[0]) / 2 * 0.65 - n[0] * 22, coneZ = cz * 0.35 + (a[1] + b[1]) / 2 * 0.65 - n[1] * 22;
+  const frame = frameOf(a, b), [coneX, coneZ] = frame.at(CONE.u, CONE.v);
   const lowTip = ring.reduce((m, q) => (sOf(q) < sOf(m) ? q : m), ring[0]);
   S.push(strip(lowTip, [coneX, coneZ], 1.9, '#c9c6b8'));
   { const m = [(a[0] + b[0]) / 2 - n[0] * 7, (a[1] + b[1]) / 2 - n[1] * 7], e = 46; S.push(strip([m[0] - n[1] * e, m[1] + n[0] * e], [m[0] + n[1] * e, m[1] - n[0] * e], 1.5, '#c9c6b8')); } // along the high edge
   S.push(strip([cx - n[0] * 10 + n[1] * 25, cz - n[1] * 10 - n[0] * 25], [coneX - n[1] * 6, coneZ + n[0] * 6], 1.6, '#c9c6b8'));
 
+  // the wall with the doors: the innermost corner of the cut and the one before it
+  const cutCorner = ring.reduce((m, q) => { const u = frame.uv(...q)[0]; return u > 55 && u < 65 && frame.uv(...q)[1] > 30 && frame.uv(...q)[1] < 50 ? q : m; }, ring[0]), ci = ring.indexOf(cutCorner), doorEnds = Math.hypot(ring[(ci + 1) % ring.length][0] - cutCorner[0], ring[(ci + 1) % ring.length][1] - cutCorner[1]) > 6 ? [cutCorner, ring[(ci + 1) % ring.length]] : [ring[(ci - 1 + ring.length) % ring.length], cutCorner];
   // walls: white wedges rising with the slope, a white parapet; the east side is the leaning glass facade
   for (let i = 0; i < ring.length; i++) {
     const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ha = h(...p0), hb = h(...p1);
@@ -134,7 +139,21 @@ export default function library({ building, solidMat }) {
     }
     const P = [], N = [], UV = [], par = 0.55;
     const q = [[p0[0], y0 - 0.2, p0[1]], [p1[0], y0 - 0.2, p1[1]], [p1[0], hb + par, p1[1]], [p0[0], ha + par, p0[1]]];
-    for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(nx, 0, nz); UV.push(NOGRID, NOGRID); }
+    // f0..f1 along the wall, from height ya to yb; a height is a number, or null: along the slope, `down` metres under it
+    const pt = f => [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f], piece = (f0, f1, ya, yb, down, out) => { const A = pt(f0), B = pt(f1), y = (Y, f) => (Y === null ? ha + (hb - ha) * f - down : Y), r = [[A[0], y(ya, f0), A[1]], [B[0], y(ya, f1), B[1]], [B[0], y(yb, f1), B[1]], [A[0], y(yb, f0), A[1]]];
+      if (out) { const g = [[], [], []]; for (const j of [0, 1, 2, 0, 2, 3]) { g[0].push(...r[j]); g[1].push(nx, 0, nz); g[2].push((j === 1 || j === 2 ? f1 : f0) * ln, r[j][1] - y0 - F); } out.push(tris(...g, '#dfe2e4')); return; }
+      for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...r[j]); N.push(nx, 0, nz); UV.push(NOGRID, NOGRID); } };
+    const long = [a, b].some(e => e === p0 || e === p1), door = p1 === doorEnds[1] && p0 === doorEnds[0]; // the two long sides of the building; the wall with the doors
+    if (door) { piece(0, 1, y0 + F + 3.1, null, -par); piece(0, 1, y0 - 0.2, y0 + F - 0.02, 0); piece(0, 1, y0 + F, y0 + F + 3.05, 0, far); }
+    else if (long) { // glass from the floor of the hall up to the edge of the lawn, as far down the slope as a room fits under it
+      const uA = frame.uv(...p0)[0], uB = frame.uv(...p1)[0], fOf = u => Math.max(0, Math.min(1, (u - uA) / (uB - uA))), cut = [fOf(0.6), fOf(Math.min(88, Math.max(uA, uB) - 0.4))].sort((x, y) => x - y), see = (uA + uB > 90 ? [13.4, 41.9] : [55.1, 63.1]).map(fOf).sort((x, y) => x - y);
+      piece(0, 1, y0 - 0.2, y0 + F - 0.15, 0);  // below it a plinth, above it a white band
+      { const A = pt(0), B = pt(1), r = [[A[0], ha - TILE, A[1]], [B[0], hb - TILE, B[1]], q[2], q[3]]; for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...r[j]); N.push(nx, 0, nz); UV.push(NOGRID, NOGRID); } }
+      for (const [f0, f1] of [[0, cut[0]], [cut[1], 1]]) if (f1 - f0 > 1e-4) piece(f0, f1, y0 + F - 0.15, null, TILE);
+      for (const [f0, f1, out] of [[cut[0], see[0], G], [see[0], see[1], clear], [see[1], cut[1], G]]) if (f1 - f0 > 1e-4) piece(f0, f1, y0 + F - 0.15, null, TILE, out); piece(see[0], see[1], y0 + F - 0.15, null, TILE, far);
+      const steps = Math.round((cut[1] - cut[0]) * ln / 2.7); for (let k = 0; k <= steps; k++) { const f = cut[0] + (cut[1] - cut[0]) * k / steps, [x, z] = pt(f), t = ha + (hb - ha) * f - TILE; S.push(stick([x + nx * 0.04, y0 + F - 0.2, z + nz * 0.04], [x + nx * 0.04, t + 0.02, z + nz * 0.04], 0.07, 0.16, '#aeb6ba', [nx, 0, nz])); }
+      for (const y of [3.0, 5.9, 8.8]) { const f = [cut[0], cut[1]].map(f => [f, ha + (hb - ha) * f - TILE - y0 - F]), hit = (y - f[0][1]) / (f[1][1] - f[0][1]), e = [f[0][1] > y ? cut[0] : cut[0] + (cut[1] - cut[0]) * hit, f[1][1] > y ? cut[1] : cut[0] + (cut[1] - cut[0]) * hit]; if (f[0][1] < y && f[1][1] < y) continue; const A = pt(e[0]), B = pt(e[1]); S.push(stick([A[0] + nx * 0.05, y0 + F + y, A[1] + nz * 0.05], [B[0] + nx * 0.05, y0 + F + y, B[1] + nz * 0.05], 0.12, 0.09, '#aeb6ba', [nx, 0, nz])); }
+    } else piece(0, 1, y0 - 0.2, null, -par);
     // parapet inner face and top
     const iq = [[p0[0] - nx * 0.3, ha, p0[1] - nz * 0.3], [p1[0] - nx * 0.3, hb, p1[1] - nz * 0.3], [p1[0] - nx * 0.3, hb + par, p1[1] - nz * 0.3], [p0[0] - nx * 0.3, ha + par, p0[1] - nz * 0.3]];
     for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...iq[j]); N.push(-nx, 0, -nz); UV.push(NOGRID, NOGRID); }
@@ -247,7 +266,7 @@ export default function library({ building, solidMat }) {
     const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
     const nx = (p1[1] - p0[1]) / ln, nz = -(p1[0] - p0[0]) / ln;
     const mxe = (p0[0] + p1[0]) / 2, mze = (p0[1] + p1[1]) / 2;
-    if (!doorA || Math.hypot(mxe - doorA[0], mze - doorA[1]) > ln / 2 + 1 || ln < 2) continue; // the walls meeting at the cut's inner corner
+    if (!doorA || p0 === doorEnds[0] || Math.hypot(mxe - doorA[0], mze - doorA[1]) > ln / 2 + 1 || ln < 2) continue; // the walls meeting at the cut's inner corner
     // only the 8 m of each wall nearest the corner is the glass entrance; the rest stays white wall
     const atA0 = Math.hypot(p0[0] - doorA[0], p0[1] - doorA[1]) < 0.01, L8 = Math.min(8, ln), f = L8 / ln;
     const g0 = atA0 ? p0 : [p1[0] + (p0[0] - p1[0]) * f, p1[1] + (p0[1] - p1[1]) * f], g1 = atA0 ? [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f] : p1;
@@ -269,13 +288,14 @@ export default function library({ building, solidMat }) {
     for (let t = 0; t <= ln; t += 2) { const f = t / ln, y = ha + (hb - ha) * f + (i === east ? 0 : 0.55); S.push(std(new THREE.BoxGeometry(0.04, 1.05, 0.04).translate(p0[0] + (p1[0] - p0[0]) * f + nx * off, y + 0.52, p0[1] + (p1[1] - p0[1]) * f + nz * off), '#8e9497')); }
   }
 
-  // the cone: a white frustum through the roof, then an open steel spire
-  const cy = h(coneX, coneZ), R0 = 8.2, R1 = 5.0, HW = 10, apex = cy + 30;
-  S.push(std(new THREE.CylinderGeometry(R1, R0, HW + 4, 72, 1, true).translate(coneX, cy - 2 + (HW + 4) / 2, coneZ), '#dddcd6'));
-  for (let k = 0; k < 24; k++) { const g = k / 24 * Math.PI * 2, at = (r, y) => [coneX + Math.cos(g) * r, y, coneZ + Math.sin(g) * r], rr = y => R0 + (R1 - R0) * (y - cy + 2) / (HW + 4); S.push(stick(at(rr(cy) + 0.01, cy), at(rr(cy + HW + 2) + 0.01, cy + HW + 2), 0.05, 0.04, '#c3c2bb', [-Math.sin(g), 0, Math.cos(g)])); } // the joints of the casting
-  S.push(std(new THREE.TorusGeometry(R1 + 0.02, 0.12, 5, 48).rotateX(Math.PI / 2).translate(coneX, cy + HW + 2, coneZ), '#c9c8c2'));
-  S.push(std(new THREE.CylinderGeometry(R1, R1, 0.3, 28).translate(coneX, cy + HW + 2 - 0.15, coneZ), '#5f6b73'));
-  const topY = cy + HW + 2, spireN = 12;
+  // the hall inside, and the cone: a white frustum that hangs in the hall and goes up through the roof, then an open steel spire
+  const uvI = frame.uv(...doorEnds[0]), uvJ = frame.uv(...doorEnds[1]), hall = buildHall({ frame, y0, I: uvI[1] < uvJ[1] ? doorEnds[0] : doorEnds[1], J: uvI[1] < uvJ[1] ? doorEnds[1] : doorEnds[0], coarse: matchMedia('(pointer: coarse)').matches });
+  const cy = h(coneX, coneZ), topY = y0 + CONE.top, R1 = CONE.r(CONE.top), apex = topY + R1 / 0.34; // the bars go on along the slope of the cone
+  S.push(hall.outerShell);
+  for (let k = 0; k < 24; k++) { const g = (k + 0.5) / 24 * Math.PI * 2, at = y => [coneX + Math.cos(g) * (CONE.r(y - y0) + 0.01), y, coneZ + Math.sin(g) * (CONE.r(y - y0) + 0.01)], low = h(coneX + Math.cos(g) * 11, coneZ + Math.sin(g) * 11) - 0.3; S.push(stick(at(low), at(topY), 0.05, 0.04, '#c3c2bb', [-Math.sin(g), 0, Math.cos(g)])); } // the joints of the casting
+  S.push(std(new THREE.TorusGeometry(R1 + 0.02, 0.12, 5, 64).rotateX(Math.PI / 2).translate(coneX, topY, coneZ), '#c9c8c2'));
+  S.push(std(new THREE.CylinderGeometry(R1, R1, 0.3, 48).translate(coneX, topY - 0.15, coneZ), '#5f6b73'));
+  const spireN = 12, coneSolids = [];
   for (let k = 0; k < spireN; k++) {
     const ang = k / spireN * Math.PI * 2, x0 = coneX + Math.cos(ang) * R1, z0 = coneZ + Math.sin(ang) * R1;
     const A = new THREE.Vector3(x0, topY, z0), B = new THREE.Vector3(coneX, apex, coneZ), len = A.distanceTo(B);
@@ -283,11 +303,25 @@ export default function library({ building, solidMat }) {
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
     S.push(std(g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), '#a9b0b4'));
   }
-  S.push(std(new THREE.TorusGeometry(R1 * 0.52, 0.05, 4, 24).rotateX(Math.PI / 2).translate(coneX, topY + (apex - topY) * 0.48, coneZ), '#a9b0b4')); // one ring ties the bars
+  S.push(std(new THREE.TorusGeometry(R1 * 0.52, 0.05, 4, 32).rotateX(Math.PI / 2).translate(coneX, topY + (apex - topY) * 0.48, coneZ), '#a9b0b4')); // one ring ties the bars
+  // the ring of glass between the cone and the lawn, a low kerb round it and a railing; the cone itself stops you from the roof up
+  { const P = [], N = [], UV = [], nR = 48, at = (r, g, up) => { const x = coneX + Math.cos(g) * r, z = coneZ + Math.sin(g) * r; return [x, h(x, z) + up, z]; };
+    for (let k = 0; k < nR; k++) {
+      const g0 = k / nR * Math.PI * 2, g1 = (k + 1) / nR * Math.PI * 2, gm = (g0 + g1) / 2, side = [Math.cos(gm), 0, Math.sin(gm)], q = [at(10.4, g0, 0.03), at(CONE.ring, g0, 0.03), at(CONE.ring, g1, 0.03), at(10.4, g1, 0.03)];
+      for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(0, 1, 0); UV.push(NOGRID, NOGRID); }
+      S.push(stick(at(CONE.ring + 0.1, g0, 0.1), at(CONE.ring + 0.1, g1, 0.1), 0.24, 0.36, '#e4e3dd', side), stick(at(10.6, g0, 0.05), at(CONE.ring, g0, 0.05), 0.05, 0.06, '#dfe3e4', [0, 1, 0]));
+      S.push(stick(at(CONE.ring + 0.1, g0, 1.05), at(CONE.ring + 0.1, g1, 1.05), 0.05, 0.05, '#8e9497', side), stick(at(CONE.ring + 0.1, g0, 0.62), at(CONE.ring + 0.1, g1, 0.62), 0.025, 0.025, '#8e9497', side), stick(at(CONE.ring + 0.1, g0, 0), at(CONE.ring + 0.1, g0, 1.05), 0.04, 0.04, '#8e9497', side));
+      const block = (r0, r1, low, high, id) => { const c = [at(r0, g0, 0), at(r1, g0, 0), at(r1, g1, 0), at(r0, g1, 0)], hs = c.map(v => v[1]); coneSolids.push({ id: `library-${id}-${k}`, rings: [ccw(c.map(v => [v[0], v[2]]))], base: Math.min(...hs) - low, minY: Math.min(...hs) - low, mh: 99, top: high ?? Math.max(...hs) + 1.05, h: (high ?? Math.max(...hs) + 1.05) - Math.min(...hs) + low }); };
+      const rk = CONE.r(h(coneX + Math.cos(gm) * 11, coneZ + Math.sin(gm) * 11) - y0); block(rk - 0.3, rk + 0.03, 0.25, topY, 'cone'); block(CONE.ring, CONE.ring + 0.2, 0.25, null, 'ring');
+    }
+    S.push(tris(P, N, UV, '#8fa5b0', 0.35)); }
 
   const glassMat = gridMaterial({ cell: [2.7, 1.1], glass: [0.975, 0.93], frameHex: '#cfd6d8', glassHex: '#6d8790', lit: 0.65, side: THREE.DoubleSide, room: [5.4, 3.3] });
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial()));
+  const farGlass = new THREE.Mesh(merge(far), glassMat), nearGlass = clearGlass(null, 0, 0, { list: clear }), mid = [cx, cz]; farGlass.visible = false;
+  group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial([coneX, coneZ, CONE.ring])), farGlass, nearGlass, hall.group);
+  // far away the hall is not drawn, and ordinary panes stand in for the glass you can look through
+  const update = cam => { const near = Math.hypot(cam.x - mid[0], cam.z - mid[1]) < 160; if (near === hall.group.visible) return; hall.group.visible = nearGlass.visible = near; farGlass.visible = !near; };
 
   // edge collision: short blocks along the parapets (and along the railing at the outer edge of the overhang), only
   // where the roof is too high to step onto, so you can still walk onto the lawn at the low front but not off its sides,
@@ -306,18 +340,22 @@ export default function library({ building, solidMat }) {
     }
   }
 
-  const coneRing = Array.from({ length: 16 }, (_, k) => [coneX + Math.cos(k / 16 * Math.PI * 2) * (R0 - 0.3), coneZ + Math.sin(k / 16 * Math.PI * 2) * (R0 - 0.3)]);
-  return {
-    object: group,
-    surface: (x, z) => {
+  // the spire: it stops nobody (it starts 20 m up), but keeps the spot taken on the map
+  const coneRing = Array.from({ length: 16 }, (_, k) => [coneX + Math.cos(k / 16 * Math.PI * 2) * 12, coneZ + Math.sin(k / 16 * Math.PI * 2) * 12]);
+  // y: where your feet are. Under the roof it is the floor you stand on (the hall, a gallery, the cone); without it, or
+  // from the lawn up, it is the lawn
+  const surface = (x, z, y) => {
       const st = stepH(x, z); if (st !== null) return st;
-      if (inside([ring], x, z)) return h(x, z);
+      if (inside([ring], x, z)) return (y === undefined ? null : hall.place(x, z, y)) ?? h(x, z);
       const sv = sOf([x, z]), ta = tOf(a), tb = tOf(b), tv = tOf([x, z]);       // the lawn overhanging the leaning glass
       if (sv >= s1 - 0.1 && sv <= s1 + 2.4 && tv >= Math.min(ta, tb) && tv <= Math.max(ta, tb)) return h(...a);
       return null;
-    },
-    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: y0, top: apex, h: apex - y0 }, ...edgeSolids,
+  };
+  surface.low = (x, z, y) => inside([ring], x, z) && stepH(x, z) === null && hall.low(x, z, y);
+  return {
+    object: group, surface, update, floor: y0 + F, seats: hall.seats, people: hall.people, indoors: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && hall.place(x, z, y) !== null,
+    solids: [{ id: 'library-cone', rings: [ccw(coneRing)], base: topY, minY: topY, top: apex, h: apex - topY }, ...coneSolids, ...hall.solids, ...edgeSolids,
       ...columns.map(([x, z], i) => ({ id: `library-column-${i}`, rings: [ccw(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * Math.PI / 3) * 0.2, z + Math.sin(k * Math.PI / 3) * 0.2]))], base: y0, top: y0 + 9, h: 9 }))],
-    spots: { low: lowTip, cone: [coneX, coneZ, cy], steps: stepInfo, overhang },
+    spots: { low: lowTip, cone: [coneX, coneZ, cy], frame, steps: stepInfo, overhang },
   };
 }

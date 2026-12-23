@@ -44,6 +44,7 @@ import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
 import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, EWI_FLOOR, EWI_RACK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
+import { createReaders } from './readers.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
@@ -239,7 +240,7 @@ async function main() {
   const duckSpots = [];
   const addDuck = (id, xz, hint, y) => { if (xz) duckSpots.push({ id, x: xz[0], z: xz[1], y, hint }); };
   addDuck('aula', aulaSpots?.under, 'Under the Aula, where the concrete hangs overhead.');
-  if (lib) { const x = lib[0] - 14, z = lib[1] + 2; addDuck('library', [x, z], 'High on the Library roof.', landmarks.surfaces[0]?.(x, z) ?? undefined); }
+  if (lib) { const x = lib[0] - 17, z = lib[1] + 2; addDuck('library', [x, z], 'High on the Library roof.', landmarks.surfaces[0]?.(x, z) ?? undefined); }
   addDuck('eemcs', freeNear(-70, 0, 30), 'In the shadow of the EEMCS tower.');
   if (echoRec) { const r = echoRec.rings[0]; addDuck('echo', freeNear((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2 - 1.5, 20), 'Sheltering under the roof of Echo.'); }
   addDuck('x', nearPlace('x', -60, 0), 'Doing laps around X.');
@@ -279,6 +280,8 @@ async function main() {
   ].filter(Boolean);
   const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, count: MOBILE ? 6 : 14, fine: !MOBILE });
   scene.add(people.group);
+  const library = landmarks.byKey.library?.res, readers = createReaders({ scene, places: library?.people || [], crowd, fine: !MOBILE });
+  for (const s of library?.seats || []) props.seats.push(s);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
@@ -294,7 +297,7 @@ async function main() {
   });
   let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
-  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera });
+  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera, library });
   if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
@@ -430,7 +433,7 @@ async function main() {
       if (!b.parked) continue;
       consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: _t('Ride this bike'), act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(_t(MOBILE ? 'Use the stick to ride, {Shift} to pedal hard, {E} to get off.' : 'Ride with {WASD}, {Shift} to pedal hard, {B} for the bell, {E} to get off.')); ui.toldRide = true; } } });
     }
-    for (const s of props.seats) if (!s.busy) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: _t(s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table'), act: () => player.sitAt(s) });
+    for (const s of props.seats) if (!s.busy && (s.y === undefined || Math.abs(p.y - s.y) < 0.6)) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: _t(s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table'), act: () => player.sitAt(s) });
     if (best) return best; if (game) return game;
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: _t('About {name}', { name: _t(pl.info.name) }), act: () => showInfo(pl.key) };
     return canSharedBike() ? { label: _t('Get a bike'), act: sharedBike } : null;
@@ -594,6 +597,7 @@ async function main() {
     if (t - streetAt > 500) { streetAt = t; const n = aboard && (tram.atStop(aboard.T) || tram.ahead(aboard.T)), sn = aboard ? (n ? _t(tram.atStop(aboard.T) ? 'Now at: {name}' : 'Next stop: {name}', { name: n.name }) : '') : map.streetNear(p.x, p.z); $('street').textContent = sn && sn !== $('place').textContent ? sn : ''; } // no repeat of the label above
   }
 
+  const indoors = c => { const [w, v] = toX(c.x, c.z); return (c.y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || !!library?.indoors(c.x, c.y, c.z); };
   function frame(dt) {
     const t = performance.now();
     env.update(dt, camera.position);
@@ -622,6 +626,8 @@ async function main() {
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
+    library?.update(camera.position); if (state === 'play') readers.update(dt, player.pos, camera.position);
+    if (env.rain.visible && indoors(camera.position)) env.rain.visible = false; // no rain in the Library or in the corridor of X
     people.update(dt, focus, env.state.hour, player.pos);
     traffic.update(dt, focus, camera, env.state.hour, player.pos);
     trees.update(camera.position, quality().treeFar); beyond?.update(camera.position, 2600);
@@ -677,7 +683,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

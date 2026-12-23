@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
+// Parts: counts, steps, library, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -37,8 +37,23 @@ export async function smoke(part) {
       for (const off of [1.1, -1.1]) { const w = hold(fwd + off, 20); check(Math.min(...w) > lib.height - 0.05, `library landing drop near wall (${off})`); }
     }
   }
+  if (part === 'library') { // in through the doors, up the stair of the book wall, over both bridges into the cone and back; then wander about with jumps
+    const res = T.landmarks.byKey.library?.res, fr = res?.spots.frame; if (!fr) fails.push('no library');
+    else {
+      const down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c })), step = () => { T.setState('play'); P.update(1 / 30); };
+      const walk = pts => { down('keydown', 'KeyW'); for (const [u, v, y] of pts) { const [x, z] = fr.at(u, v); let d = 9; for (let n = 0; n < 500 && d > 0.35; n++) { st.camYaw = Math.atan2(-(x - P.pos.x), -(z - P.pos.z)); step(); d = Math.hypot(P.pos.x - x, P.pos.z - z); } check(d < 0.36 && Math.abs(P.pos.y - res.floor - y) < 0.12, `stuck on the way to ${u}, ${v}: ${fr.uv(P.pos.x, P.pos.z).map(q => q.toFixed(1))} at ${(P.pos.y - res.floor).toFixed(2)}`); } down('keyup', 'KeyW'); };
+      place(...lib.from); const [tu, tv] = fr.uv(...lib.to);
+      walk([[tu, tv, 0], [66, 39.2, 0], [56, 36.5, 0], [50, 24, 0], [47, 14, 0], [20, 13, 0], [19.5, 10.5, 0], [17.1, 11.4, 0], [17.1, 18, 2.9], [15.4, 18.5, 2.9], [15.4, 31, 2.9], [25, 31, 2.9], [27.5, 27, 2.9], [36, 22, 2.9], [45, 33, 2.9], [36, 40, 2.9], [27, 36, 2.9], [25.5, 31, 2.9], [15.4, 30.8, 2.9], [15.4, 19, 2.9], [17.1, 19, 2.9], [17.1, 25.5, 5.8], [15.4, 25.6, 5.8], [15.4, 31, 5.8], [26, 31, 5.8], [28, 34, 5.8]]);
+      down('keydown', 'KeyW'); let k = 11, worst = 9, out = 0; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+      for (const [u, v, y] of [[50, 38, 0], [20, 25, 0], [45, 50, 0], [15.4, 40, 2.9], [15.4, 40, 5.8], [45, 33, 2.9], [45, 33, 5.8], [26.7, 70, 0], [59, 5, 0], [58, 30, 0]]) { const [x, z] = fr.at(u, v); P.go(x, z); P.pos.y = res.floor + y; for (let n = 0; n < 1200; n++) { if (n % 40 === 0) st.camYaw = rnd() * 6.28; if (rnd() < 0.012) P.jump(); step(); const [a, b] = fr.uv(P.pos.x, P.pos.z); if (!res.indoors(P.pos.x, P.pos.y, P.pos.z)) { if (!(a > 62 && b > 30 && b < 46)) { out++; info.escaped = [a, b, P.pos.y]; } break; } worst = Math.min(worst, P.pos.y - res.floor); } }
+      down('keyup', 'KeyW'); check(!out, `left the hall other than by the door ${out} times`); check(worst > -0.05, `sank ${worst.toFixed(2)} m under the floor`);
+      // on the lawn, round the cone: nobody falls in
+      let low = 9; for (let a = 0; a < 12; a++) { const [x, z] = fr.at(36 + Math.cos(a / 2) * 16, 31 + Math.sin(a / 2) * 16); P.travel(x, z); down('keydown', 'KeyW'); st.camYaw = Math.atan2(-(res.spots.cone[0] - x), -(res.spots.cone[1] - z)); for (let n = 0; n < 200; n++) { if (n % 25 === 20) P.jump(); step(); low = Math.min(low, P.pos.y - res.surface(P.pos.x, P.pos.z)); } down('keyup', 'KeyW'); }
+      check(low > -0.3, `fell ${low.toFixed(2)} m through the lawn by the cone`); T.step(5);
+    }
+  }
   if (part === 'roof') {
-    for (const yaw of [-Math.PI / 2, 0, Math.PI]) { place(120, -395, 14); const w = hold(yaw, 45); check(Math.min(...w) > 8, `library roof fall (yaw ${yaw.toFixed(2)})`); }
+    for (const yaw of [-Math.PI / 2, 0, Math.PI]) { place(127, -402, 14); const w = hold(yaw, 45); check(Math.min(...w) > 8, `library roof fall (yaw ${yaw.toFixed(2)})`); }
   }
   if (part === 'aula') {
     place(-55, -290); const a0 = P.pos.clone(); hold(Math.atan2(-(-78 + 55), -(-344 + 290)), 70); // ~9 s at walking pace

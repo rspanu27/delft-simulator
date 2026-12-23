@@ -411,6 +411,7 @@ export default {
   "Library, Prometheusplein 1": "Library, Prometheusplein 1",
   "Designed by Mecanoo and opened in 1997: the building is a lawn that tilts up out of the ground.": "Ontworpen door Mecanoo en geopend in 1997: het gebouw is een grasveld dat schuin uit de grond komt.",
   "You can walk up the grass roof. The cone pierces it and lights the study hall underneath.": "Je kunt het grasdak op lopen. De kegel steekt erdoorheen en geeft licht aan de studiezaal eronder.",
+  "Walk in through the glass doors: three storeys of books hang in front of a deep blue wall, and a stair and two bridges take you up into the cone.": "Loop door de glazen deuren naar binnen: drie verdiepingen boeken hangen voor een diepblauwe wand, en via een trap en twee bruggen kom je in de kegel.",
   "Students picnic on the slope on the first warm day of every year.": "Op de eerste warme dag van het jaar picknicken studenten op de helling.",
   "Aula": "Aula",
   "Aula Conference Centre, Mekelweg 5": "Aula Congrescentrum, Mekelweg 5",

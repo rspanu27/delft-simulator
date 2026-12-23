@@ -198,7 +198,9 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     for (const V of bodies) if (V.on && !V.bus) n++;
     for (const V of bodies) {
       if (V.bus) { const d = Math.hypot(V.x - focus.x, V.z - focus.z), end = V.T.d.at(-1);
-        if (d < 420) drive(V, dt, player); else { V.v = 8; V.s += 8 * dt; for (const e of V.T.ev) if (e.kind === 'stop' && Math.abs(e.s - V.s) < 1) e.done = true; } if (d < 420 && V.stuck > 45 && !(d < 160 && seen(V.x, V.z))) { V.s += 14; V.stuck = 0; }
+        // far away a bus just moves on, also through a tram: one that is still inside a tram when you get there drives on out of it (else both would wait for ever)
+        const tramAt = (t, m) => { const q = at(V.T, V.s + t); return crowd.inBox(q[0], q[1], m); }, inTram = V.stuck > 3 && tramAt(0, -0.2) || V.stuck > 3 && tramAt(V.hl - 0.5, -0.2);
+        if (inTram) { V.v = 0; V.s += 6 * dt; V.stuck += dt; } else if (d < 420) drive(V, dt, player); else { V.v = 8; V.s += 8 * dt; for (const e of V.T.ev) if (e.kind === 'stop' && Math.abs(e.s - V.s) < 1) e.done = true; } if (d < 420 && V.stuck > 45 && !(d < 160 && seen(V.x, V.z)) && ![8, 14, 20].some(t => tramAt(t, 1))) { V.s += 14; V.stuck = 0; }
         if (V.s > end - V.hl - 1) { V.s = V.hl + 1; V.v = 0; for (const e of V.T.ev) e.done = false; for (const [k, c] of claims) if (c.who.delete(V) && !c.who.size) claims.delete(k); }
         pose(V); V.d = d; continue; }
       if (!V.on) { if (n < want && (first || Math.random() < 0.12) && spawn(V, focus, seen, first)) n++; continue; }

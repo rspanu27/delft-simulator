@@ -2,7 +2,7 @@
 //
 // pose(p, dt) works out where every bone should be for what the person is doing, then cross-fades from the pose they
 // were in, so changes of mode are never a jump. p:
-//   mode    walk (also standing still), air, bike, sit, sitHigh, sitGround, lie, climb
+//   mode    walk (also standing still), air, bike, sit, study, sitHigh, sitGround, lie, climb
 //   speed   metres per second; phase 0..1 of the stride (advance it by distance / strideOf(speed)); move [x, z]: the
 //           direction of travel in the body's own frame when it is not straight ahead (side steps on a court)
 //   crank   turns of the pedals; lean; vy (vertical speed in the air); land (1 just landed .. 0)
@@ -83,7 +83,7 @@ export function makeRig() {
   const pos = new THREE.Vector3(...REST.pelvis), posFrom = pos.clone(), posCur = pos.clone();
   const e = new THREE.Euler(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(1, 0, 0), k3 = [0, 0, 0], seed = Math.random() * 100;
-  let mode = '', blend = 1, blendTime = 0.3, blink = 2 + Math.random() * 3, first = true;
+  let waved = 0, lift = 0, waveWas = 0, mode = '', blend = 1, blendTime = 0.3, blink = 2 + Math.random() * 3, first = true;
   const rig = { bones, skeleton, scale: 1, pose, hold };
 
   const set = (b, x = 0, y = 0, z = 0) => T[b].setFromEuler(e.set(x, y, z));
@@ -158,6 +158,25 @@ export function makeRig() {
     T[6].slerp(q1.setFromEuler(e.set(0.5 + 0.12 * Math.sin(t * 4.6), -0.1, -0.16)), 0.9 * b); T[7].slerp(q1.setFromEuler(e.set(1.2 + 0.25 * Math.sin(t * 5.1), 0, 0)), 0.9 * b);
     T[B.head].multiply(q1.setFromEuler(e.set(0.05 * Math.sin(t * 2.1), 0, 0.04 * Math.sin(t * 1.3))));
   }
+  // a wave: the arm swings out and up with a little overshoot, the elbow stays beside the shoulder and the forearm goes
+  // from side to side over it, the hand trailing behind. The swings start wide, die away as the arm comes down, and the
+  // whole body goes along: shoulder up, weight on the other leg, head tilted toward the hand.
+  function wave(w, dt) {
+    // up in a third of a second, down in half a second, whatever way the signal comes (yours, or over the net)
+    lift = w >= waveWas && w > 0.02 ? Math.min(1, lift + dt / 0.34) : Math.max(0, lift - dt / 0.5); waveWas = w; if (!lift) { waved = 0; return; }
+    waved += dt; const up = sm(0, 1, lift), t = waved, over = 0.16 * Math.exp(-t * 5) * Math.sin(Math.min(t, 0.63) * 5), a = t * 11.5 - 1.1, wide = 0.5 * sm(0.12, 0.4, t) * up * (0.82 + 0.18 * Math.cos(t * 1.7));
+    const s = Math.sin(a) * wide, lag = Math.sin(a - 0.95) * wide;
+    aim(v3.set(0.72, -0.14 + over + 0.05 * Math.sin(a + 0.5) * wide, -0.46), v4.set(0.16 + s, 1, -0.16)); T[B.uaR].slerp(q1, up); T[B.faR].slerp(q2, sm(0.1, 1, lift));
+    T[B.haR].slerp(q3.setFromEuler(e.set(0.12, 0.05, -0.75 * lag)), up);
+    T[B.chest].multiply(q1.setFromEuler(e.set(-0.02 * up, 0.07 * up + 0.05 * s, 0.075 * up + 0.05 * s)));
+    T[B.neck].multiply(q1.setFromEuler(e.set(0.03 * up, -0.05 * up, -0.04 * up))); T[B.head].multiply(q1.setFromEuler(e.set(0.05 * up * Math.max(0, Math.sin(t * 3.4)), -0.07 * up, -0.09 * up - 0.05 * s)));
+  }
+  // the right arm along two directions in the chest's frame: q1 gets the upper arm, q2 the elbow
+  function aim(upper, fore) {
+    upper.normalize(); fore.normalize(); const flex = Math.acos(Math.min(1, Math.max(-1, upper.dot(fore))));
+    fore.addScaledVector(upper, -fore.dot(upper)).normalize().negate(); upper.negate();
+    v5.crossVectors(upper, fore); q1.setFromRotationMatrix(m4.makeBasis(v5, upper, fore)); q2.setFromAxisAngle(X, flex);
+  }
   function sitOn(h, t, knees = 0.42) { // on a seat h metres up
     pos.set(0, h + 0.1, 0.06); set(B.pelvis, 0.12); set(B.spine, -0.06); set(B.chest, 0.01 * Math.sin(t * 1.6) - 0.03);
     leg(-1, -0.13, REST.ankle, -knees + 0.03, 0, 0.12); leg(1, 0.12, REST.ankle, -knees - 0.05, 0.02, 0.15);
@@ -186,6 +205,11 @@ export function makeRig() {
       }
     },
     sit: p => sitOn(0.47, (p.t ?? 0) + seed),
+    study(p) { // at a desk: hands on the keyboard, looking down at the screen, up again now and then
+      const t = (p.t ?? 0) + seed, up = sm(0.55, 0.9, Math.sin(t * 0.21)); sitOn(0.47, t); set(B.spine, -0.12); set(B.chest, 0.01 * Math.sin(t * 1.6) - 0.08);
+      for (const s of [-1, 1]) arm(s, s * 0.12, 0.8 + 0.008 * Math.sin(t * (9 + s)) * (1 - up), -0.36 + 0.012 * Math.sin(t * 3.1 + s), s * 0.7, -0.6, 0.35);
+      set(B.neck, -0.16 + 0.16 * up, 0.45 * up * Math.sin(t * 0.33)); set(B.head, -0.2 + 0.2 * up, 0.35 * up * Math.sin(t * 0.33) + 0.05 * Math.sin(t * 0.4));
+    },
     sitHigh(p) { // on top of a letter: legs dangle over the front edge
       const t = (p.t ?? 0) + seed; pos.set(0, 0.11, 0.06); set(B.pelvis, 0.1); set(B.spine, -0.05); set(B.chest, 0.01 * Math.sin(t * 1.6)); set(B.neck, -0.03, 0.2 * Math.sin(t * 0.3)); set(B.head, 0, 0.2 * Math.sin(t * 0.3));
       for (const s of [-1, 1]) { const w = Math.sin(t * 1.4 + s); set(s < 0 ? 12 : 15, 1.5, 0, s * 0.1); set(s < 0 ? 13 : 16, -1.32 + 0.22 * w); set(s < 0 ? 14 : 17, -0.2 - 0.1 * w); arm(s, s * 0.29, 0.06, 0.02, s * 0.5, 0.1, 0.8); }
@@ -216,8 +240,7 @@ export function makeRig() {
     T[B.lids].identity();
     poses[m](p);
     if (p.talk) talk((p.t ?? 0) + seed);
-    const wv = Math.min(1, p.wave || 0);
-    if (wv > 0) { const t = p.t ?? 0; T[9].slerp(q1.setFromEuler(e.set(0.35, 0.2, 2.35)), sm(0, 1, wv)); T[10].slerp(q1.setFromEuler(e.set(0.55, 0, 0.42 * Math.sin(t * 9.5))), sm(0, 1, wv)); T[11].slerp(q1.setFromEuler(e.set(0, 0, 0.2 * Math.sin(t * 9.5 - 0.6))), wv); T[B.head].multiply(q1.setFromEuler(e.set(0, 0, 0.06 * wv))); }
+    wave(Math.min(1, p.wave || 0), dt);
     const A = p.act && ACTS[p.act.name];
     if (A) {
       const u = Math.min(1, Math.max(0, p.act.u)), w = sm(0, 0.12, u) * (1 - sm(0.8, 1, u)), legs = A.legs ? key(A.legs, u, k3)[0] : 0, right = A.rightLeg ? key(A.rightLeg, u, k3)[0] : 0;

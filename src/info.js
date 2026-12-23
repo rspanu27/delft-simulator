@@ -33,6 +33,7 @@ export const PLACES = {
     lines: [
       'Designed by Mecanoo and opened in 1997: the building is a lawn that tilts up out of the ground.',
       'You can walk up the grass roof. The cone pierces it and lights the study hall underneath.',
+      'Walk in through the glass doors: three storeys of books hang in front of a deep blue wall, and a stair and two bridges take you up into the cone.',
       'Students picnic on the slope on the first warm day of every year.',
     ],
   },

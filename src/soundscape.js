@@ -1,7 +1,7 @@
 // soundscape.js: what you hear while you walk around. It looks at the game a few times a second and decides which
 // sounds of audio.js play, and where. There is no constant noise: a calm day is quiet, with a bird now and then.
 //   nature    birds by day, crickets on clear nights, a gust when the weather is up, water beside a canal, rain
-//   places    voices and cutlery at the terraces, the hall of X, people standing together
+//   places    voices and cutlery at the terraces, the hall of X, the hush of the Library, people standing together
 //   you       a footstep each time a foot comes down (rig.js: at phase 0 and 0.5), by what you walk on; the bike
 //   traffic   the nearest tram and bus, their doors, tyres of passing cars
 import { inside, passageAt } from './geom.js';
@@ -12,15 +12,15 @@ const TERRACES = [[166, -119, 26, 10, 23.5, 1], [240, 976, 28, 10, 22, 1], [-3, 
 const BIRDS = [['blackbird', 4], ['greattit', 2], ['chaffinch', 2], ['pigeon', 2]];
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera }) {
+export function createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, people, sports, camera, library }) {
   const near = { birds: 4, crickets: 3, gust: 8, lap: 2, clink: 3, hall: 3 }, spots = []; // seconds until the next one of each
-  let wind = 0.2, think = 0, roof = 0, inHall = false, floor = 'pave', brakeT = 0, phase = 0, wasAir = false, wasBike = false, bikeV = 0, voices = null, asked = false, terrace = 0, chat = null, water = null, lastDoors = new Map(), busV = 0;
+  let wind = 0.2, think = 0, roof = 0, inHall = false, inLib = false, floor = 'pave', brakeT = 0, phase = 0, wasAir = false, wasBike = false, bikeV = 0, voices = null, asked = false, terrace = 0, chat = null, water = null, lastDoors = new Map(), busV = 0;
   const due = (k, dt, a, b) => { near[k] -= dt; if (near[k] > 0) return false; near[k] = rnd(a, b); return true; };
 
   function look() { // where am I standing, and what is around me
     const { x, y, z } = player.pos, [w, v] = toX(x, z); inHall = w > HALL.w0 && w < HALL.w1 && v > HALL.v0 - 0.5 && v < HALL.v1 + 3.5;
-    roof = inHall ? 0.42 : 0; if (!roof) for (const b of buildings.grid.at(x, z)) { if (b.mh && b.mh < 20 && b.minY > y + 1.5 && inside(b.rings, x, z)) roof = Math.max(roof, 0.3); else if (b.passages && !b.mh && passageAt(b, x, z) && inside(b.rings, x, z)) roof = 0.34; }
-    const up = y - heightAt(x, z); floor = inHall ? 'hall' : ground.water(x, z) ? 'wood' : up > 0.6 ? 'pave' : ground.grass(x, z) ? 'lawn' : 'pave';
+    inLib = !!library?.indoors(x, y, z); roof = inHall || inLib ? 0.42 : 0; if (!roof) for (const b of buildings.grid.at(x, z)) { if (b.mh && b.mh < 20 && b.minY > y + 1.5 && inside(b.rings, x, z)) roof = Math.max(roof, 0.3); else if (b.passages && !b.mh && passageAt(b, x, z) && inside(b.rings, x, z)) roof = 0.34; }
+    const up = y - heightAt(x, z); floor = inHall || inLib ? 'hall' : ground.water(x, z) ? 'wood' : up > 0.6 ? 'pave' : ground.grass(x, z) ? 'lawn' : 'pave';
     terrace = 0; const h = env.state.hour; for (const [tx, tz, r, a, b, c] of TERRACES) if (h >= a && h < b) { const d = Math.hypot(tx - x, tz - z); if (d < r * 2) terrace = { at: [tx, tz], d, r, c }; }
     chat = null; let best = 14; for (const p of people.pool) if (p.active && p.kind === 'chat') { const d = Math.hypot(p.body.x - x, p.body.z - z); if (d < best) { best = d; chat = [p.body.x, p.body.z]; } }
     water = null; let wd = 13; for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = rnd(1.5, 13), wx = x + Math.cos(a) * d, wz = z + Math.sin(a) * d; if (d < wd && ground.water(wx, wz)) { wd = d; water = [wx, wz]; } }
@@ -30,21 +30,21 @@ export function createSoundscape({ audio, player, env, ground, heightAt, buildin
   function nature(dt) {
     const w = env.state.w, h = env.state.hour, day = h > 6 && h < 20.5, want = clamp(w.over * 0.45 + w.rain * 0.3 + 0.1, 0, 0.85); wind += (want - wind) * Math.min(1, dt * 0.05);
     // rain: only while it falls; under a roof it drums further off
-    const rain = audio.loop('rain', 'nature', 'rain', { f: 9000 }); rain?.set(w.rain > 0.02 ? w.rain * (inHall ? 0.05 : roof ? 0.1 : 0.2) : 0, { freq: inHall ? 700 : roof ? 2200 : 9000 });
-    if (due('birds', dt, day ? 5 : 14, day ? 15 : 40) && day && !inHall && Math.random() > w.rain * 0.8) {
+    const rain = audio.loop('rain', 'nature', 'rain', { f: 9000 }); rain?.set(w.rain > 0.02 ? w.rain * (inHall || inLib ? 0.05 : roof ? 0.1 : 0.2) : 0, { freq: inHall || inLib ? 700 : roof ? 2200 : 9000 });
+    if (due('birds', dt, day ? 5 : 14, day ? 15 : 40) && day && !inHall && !inLib && Math.random() > w.rain * 0.8) {
       let r = Math.random() * BIRDS.reduce((a, b) => a + b[1], 0), k = 0; while ((r -= BIRDS[k][1]) > 0) k++; const a = Math.random() * 6.283, d = rnd(16, 45); audio.call(BIRDS[k][0], [player.pos.x + Math.cos(a) * d, player.pos.z + Math.sin(a) * d], h < 9 ? 1 : 0.75);
     }
-    if (!day && w.rain < 0.1 && (h > 21 || h < 4.5) && !inHall) { // two crickets somewhere in the grass, taking turns
+    if (!day && w.rain < 0.1 && (h > 21 || h < 4.5) && !inHall && !inLib) { // two crickets somewhere in the grass, taking turns
       if (!spots.length || Math.hypot(spots[0][0] - player.pos.x, spots[0][1] - player.pos.z) > 40) { spots.length = 0; for (let k = 0; k < 30 && spots.length < 2; k++) { const a = Math.random() * 6.283, d = rnd(8, 22), x = player.pos.x + Math.cos(a) * d, z = player.pos.z + Math.sin(a) * d; if (ground.grass(x, z)) spots.push([x, z]); } }
       if (spots.length && due('crickets', dt, 0.7, 1.5)) { audio.call('cricket', spots[Math.floor(Math.random() * spots.length)]); if (Math.random() < 0.08) near.crickets = rnd(6, 16); }
     }
-    if (due('gust', dt, wind > 0.4 ? 7 : 22, wind > 0.4 ? 16 : 50) && !inHall) { const t = treeNear(24), a = Math.random() * 6.283; if (wind > 0.25) audio.call('gust', [player.pos.x + Math.cos(a) * 12, player.pos.z + Math.sin(a) * 12], clamp(wind * 1.6, 0.4, 1.2)); if (t) audio.call('leaves', [t[0], t[1]], 0.5 + wind); }
-    if (due('lap', dt, 1.4, 4) && water && !inHall) audio.call('lap', water);
+    if (due('gust', dt, wind > 0.4 ? 7 : 22, wind > 0.4 ? 16 : 50) && !inHall && !inLib) { const t = treeNear(24), a = Math.random() * 6.283; if (wind > 0.25) audio.call('gust', [player.pos.x + Math.cos(a) * 12, player.pos.z + Math.sin(a) * 12], clamp(wind * 1.6, 0.4, 1.2)); if (t) audio.call('leaves', [t[0], t[1]], 0.5 + wind); }
+    if (due('lap', dt, 1.4, 4) && water && !inHall && !inLib) audio.call('lap', water);
   }
 
   function places(dt) {
     if (!asked && audio.ready) { asked = true; audio.babble().then(b => { voices = b; }).catch(() => {}); } if (!voices) return;
-    const t = audio.loop('terrace', 'nature', voices, { f: 1500 }), g = terrace ? audio.hear(terrace.at, 7, terrace.r * 2) : null; t?.set(g ? 0.3 * g.g : inHall ? 0.035 : 0, { freq: g ? Math.min(1900, g.cut) : 700, pan: g ? g.pan : 0, rate: 1 });
+    const t = audio.loop('terrace', 'nature', voices, { f: 1500 }), g = terrace ? audio.hear(terrace.at, 7, terrace.r * 2) : null; t?.set(g ? 0.3 * g.g : inHall ? 0.035 : inLib ? 0.012 : 0, { freq: g ? Math.min(1900, g.cut) : 700, pan: g ? g.pan : 0, rate: 1 });
     const c = audio.loop('chat', 'nature', voices, { f: 1700 }), cg = chat ? audio.hear(chat, 3, 16) : null; c?.set(cg ? 0.22 * cg.g : 0, { pan: cg ? cg.pan : 0, rate: 1.06 });
     if (due('clink', dt, 1.5, 6) && terrace && terrace.d < terrace.r * 1.3 && Math.random() < terrace.c) audio.call('clink', [terrace.at[0] + rnd(-5, 5), terrace.at[1] + rnd(-3, 3)]);
     if (due('hall', dt, 1.2, 5) && inHall) audio.call(Math.random() < 0.8 ? 'bounce' : 'squeak', [player.pos.x + rnd(-25, 25), player.pos.z + rnd(-25, 25)], 0.45); // a game going on behind the doors
@@ -74,7 +74,7 @@ export function createSoundscape({ audio, player, env, ground, heightAt, buildin
 
   const e = camera.matrixWorld.elements; let cover = 0;
   return {
-    get state() { return { wind, roof, inHall, floor, terrace, water, chat }; },
+    get state() { return { wind, roof, inHall, inLib, floor, terrace, water, chat }; },
     // playing: false on the title screen and while a panel is open; there you only hear the birds, softly
     update(dt, playing) {
       if (!audio.ready) return; dt = Math.min(dt, 0.1); const s = Math.hypot(e[0], e[2]) || 1; audio.listen(player.pos.x, player.pos.z, e[0] / s, e[2] / s); audio.quiet(playing ? 1 : 0.55);

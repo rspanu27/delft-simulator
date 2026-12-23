@@ -53,12 +53,12 @@ export function createPlayer({ camera, dom, world, look }) {
   // ---- the world: ground height under a point, and what blocks it
   function groundAt(x, z, y, stay = false) { // stay: do not count what hangs overhead (the Aula) as ground
     let g = world.heightAt(x, z);
-    for (const f of world.surfaces) { const h = f(x, z); if (h !== null && h <= y + STEP && h > g) g = h; }
+    for (const f of world.surfaces) { const h = f(x, z, y); if (h !== null && h <= y + STEP && h > g) g = h; }
     for (const b of world.grid.at(x, z)) if (stay && (b.minY ?? b.base) > world.heightAt(x, z) + 1.9) continue; else if ((b.platform || b.top - b.base < 30) && !b.walkable && b.top <= y + STEP && b.top > g && inside(b.rings, x, z)) g = b.top;
     return g;
   }
   function blockedSurface(x, z, y) { // a walkable surface too high to step onto
-    for (const f of world.surfaces) { const h = f(x, z); if (h !== null && h > y + STEP) return true; }
+    for (const f of world.surfaces) { const h = f(x, z, y); if ((h !== null && h > y + STEP) || f.low?.(x, z, y)) return true; }
     return false;
   }
   const near = (x, z, r) => { const s = new Set(); for (const [a, b] of [[r, r], [-r, r], [r, -r], [-r, -r]]) for (const rec of world.grid.at(x + a, z + b)) s.add(rec); return s; };
@@ -90,7 +90,7 @@ export function createPlayer({ camera, dom, world, look }) {
     }
   }
   const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > (b.minY ?? b.base) - (b.minY ? 0.3 : 1) && !(passageAt(b, x, z) > y - b.base + 0.4) && inside(b.rings, x, z))
-    || world.surfaces.some(f => { const h = f(x, z); return h !== null && y < h + 0.3; })
+    || world.surfaces.some(f => { const h = f(x, z, y); return h !== null && y < h + 0.3; })
     || (y < 3.4 && st.mode !== 'ride' && !!world.crowd?.inBox(x, z, 0.2));   // not inside a tram
 
   // ---- actions (main.js decides when they apply)
@@ -110,14 +110,14 @@ export function createPlayer({ camera, dom, world, look }) {
     st.mode = 'walk'; st.bikeV = 0; st.zoom = Math.min(st.zoom, 5.5); loosen();
     return out;
   }
-  function sitAt(seat) { st.mode = 'sit'; st.seat = seat; pos.set(seat.x, world.heightAt(seat.x, seat.z), seat.z); st.yaw = seat.yaw; }
+  function sitAt(seat) { st.mode = 'sit'; st.seat = seat; pos.set(seat.x, seat.y ?? world.heightAt(seat.x, seat.z), seat.z); st.yaw = seat.yaw; }
   // on the tram: seat.at() says where the seat is now, seat.leave() is called when you are off it
   function ride(seat) { endRide(); st.mode = 'ride'; st.ride = seat; st.rideOut = false; const q = seat.at(); st.yaw = st.camYaw = q.yaw; st.camPitch = -0.05; st.vx = st.vz = st.vy = st.v = 0; if (body) body.on = false; }
   function endRide() { if (!st.ride) return; st.ride.leave?.(); st.ride = null; if (st.mode === 'ride') st.mode = 'walk'; if (body) body.on = true; }
   function sitGround() { st.mode = st.mode === 'sitGround' ? 'lie' : 'sitGround'; }
   function stand() {
     if (st.mode === 'sign') return climbDown();
-    if (st.mode === 'sit' && st.seat) { pos.x -= Math.sin(st.yaw) * 0.7; pos.z -= Math.cos(st.yaw) * 0.7; }
+    if (st.mode === 'sit' && st.seat) { const k = st.seat.out ?? 0.7; pos.x -= Math.sin(st.yaw) * k; pos.z -= Math.cos(st.yaw) * k; } // out: how far, and which way, you step off it
     st.mode = 'walk'; st.seat = null; st.photo = null; loosen();
   }
   function climbTo(seat, photo) {
