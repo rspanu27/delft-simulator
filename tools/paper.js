@@ -4,16 +4,16 @@
 //   paper: a face with another one right behind it (under `thin` metres), looking the other way: a sheet.
 //   const A = await import('/tools/paper.js'); A.look()                    all of campus, share k of n: look({ k: 0, n: 4 })
 //   A.look({ at: [[x, z], ...], rays: 2000 })                              from these places
-let cache = null;
+let cache = null, cacheAll = null;
 const C = 4;
-function world() { // every triangle of the buildings, landmarks and street things, in a grid (instanced things are left out)
-  if (cache) return cache;
+function world(all = false) { // all: glass too. every triangle of the buildings, landmarks and street things, in a grid (instanced things are left out)
+  if (all ? cacheAll : cache) return all ? cacheAll : cache;
   const T = window.toolkit, V = T.camera.position.constructor, tris = [], grid = new Map(), a = new V(), b = new V(), c = new V(), e1 = new V(), e2 = new V(), n = new V();
   const skip = new Set([T.people.group, T.trees.group, T.traffic.group, T.animals?.group, T.ground?.group].filter(Boolean));
   T.scene.updateMatrixWorld(true);
   (function walk(o, name) {
     if (skip.has(o) || !o.visible) return; name = o.name || name;
-    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.material.transparent && o.geometry.attributes.normal && !o.geometry.isInstancedBufferGeometry) {
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (all ? o.geometry.attributes.position.count > 5 : !o.material.transparent) && o.geometry.attributes.normal && !o.geometry.isInstancedBufferGeometry) {
       const g = o.geometry, P = g.attributes.position, I = g.index, m = o.matrixWorld, N = I ? I.count : P.count, at = i => (I ? I.getX(i) : i);
       for (let i = 0; i < N; i += 3) {
         a.fromBufferAttribute(P, at(i)).applyMatrix4(m); b.fromBufferAttribute(P, at(i + 1)).applyMatrix4(m); c.fromBufferAttribute(P, at(i + 2)).applyMatrix4(m);
@@ -26,7 +26,7 @@ function world() { // every triangle of the buildings, landmarks and street thin
     }
     for (const k of o.children) walk(k, name);
   })(T.scene, '');
-  return (cache = { tris, grid });
+  return all ? (cacheAll = { tris, grid }) : (cache = { tris, grid });
 }
 const hit = (o, d, t) => { // Moller-Trumbore, both sides
   const p = t.p, px = d[1] * p[8] - d[2] * p[7], py = d[2] * p[6] - d[0] * p[8], pz = d[0] * p[7] - d[1] * p[6], det = p[3] * px + p[4] * py + p[5] * pz; if (det < 1e-9 && det > -1e-9) return -1;
@@ -86,4 +86,29 @@ export function across({ k = 0, n = 1, kinds = ['road', 'cycle', 'path', 'steps'
     }
   }
   return { ways, ms: Math.round(performance.now() - t0), list: [...out.values()].map(e => ({ ...e, h: [...e.h].join() })).sort((a, b) => b.n - a.n) };
+}
+
+// invisible walls: along the outline of everything that stops the player, is there something to see where they are stopped?
+// Each metre of outline is looked at from just outside, at knee, hip and head height. Gives the stretches with nothing there.
+export function ghosts({ k = 0, n = 1, reach = 1.5 } = {}) {
+  const T = window.toolkit, { grid } = world(true), t0 = performance.now(), recs = [...new Set([...T.landmarks.solids, ...Object.values(T.landmarks.byKey).map(l => l.rec), ...T.buildings.records])], out = []; let tried = 0;
+  for (let r = k; r < recs.length; r += n) { const b = recs[r]; if (b.walkable || b.mh || (b.minY ?? b.base) > T.heightAt(b.rings[0]?.[0][0] ?? 0, b.rings[0]?.[0][1] ?? 0) + 1.9 || !b.rings.length) continue; let run = null; const flush = () => { if (run && run.n >= 2) out.push(run); run = null; };
+    for (const ring of b.rings) { let A = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; A += p[0] * q[1] - q[0] * p[1]; }); const sg = A > 0 ? 1 : -1;
+      for (let i = 0; i < ring.length; i++) { const a = ring[i], c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.4) continue; const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz * sg, nz = -ux * sg;
+        for (let s = Math.min(0.5, L / 2); s < L; s += 1) { const x = a[0] + ux * s, z = a[1] + uz * s, px = x + nx * 0.45, pz = z + nz * 0.45; if (!T.edge.inside(px, pz) || !T.isFree(px, pz) || T.isFree(x - nx * 0.25, z - nz * 0.25)) { flush(); continue; } tried++;
+          const y = T.heightAt(px, pz); let seen = false; for (const h of [0.35, 0.7, 1.1, 1.6]) for (const o of [0, 0.35, -0.35]) if (!seen && y + h < b.top + 0.05 && cast(grid, [px + ux * o, y + h, pz + uz * o], [-nx, 1e-6, -nz], reach).length) seen = true;
+          if (seen) { flush(); continue; } if (!run) { const H = cast(grid, [px, y + 1.1, pz], [-nx, 1e-6, -nz], 12); run = { id: b.id, n: 0, gap: H.length ? +(H[0][0] - 0.45).toFixed(1) : 99, from: [+x.toFixed(1), +z.toFixed(1)] }; } run.n++; run.to = [+x.toFixed(1), +z.toFixed(1)]; } flush(); } } }
+  return { tried, ms: Math.round(performance.now() - t0), list: out.sort((a, b) => b.n - a.n) };
+}
+
+// walls you can walk through: neighbouring places that are both free, with something to see in between at hip height
+export function through({ box = null, step = 0.8, h = [0.6, 1.2], min = 2 } = {}) {
+  const T = window.toolkit, { grid } = world(true), t0 = performance.now(), out = new Map(), [x0, z0, x1, z1] = box || [-420, -760, 340, 480];
+  const ok = (x, z) => T.edge.inside(x, z) && T.isFree(x, z) && [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]].every(([a, b]) => T.isFree(x + a, z + b)) && !T.crowd.hit(x, z, 0.28);
+  for (let x = x0; x < x1; x += step) for (let z = z0; z < z1; z += step) for (const [dx, dz] of [[1, 0], [0, 1]]) {
+    const y = T.heightAt(x, z), H = h.map(v => cast(grid, [x, y + v, z], [dx + 1e-7, 1e-7, dz + 1e-7], step)[0]).filter(Boolean); if (H.length < h.length || !ok(x, z) || !ok(x + dx * step, z + dz * step)) continue;
+    if (T.landmarks.surfaces?.some(f => { const v = f(x, z); return v !== null && v > y + 0.5; }) || [0.25, 0.5, 0.75].some(f => !ok(x + dx * step * f, z + dz * step * f))) continue;
+    const name = H[0][1].name.replace('landmark:', ''), key = `${name}|${Math.round(x / 6)}|${Math.round(z / 6)}`, e = out.get(key) || { mesh: name, n: 0, deep: 0, at: [+(x + dx * H[0][0]).toFixed(1), +(z + dz * H[0][0]).toFixed(1)] }; e.n++; { const d = [0, 0]; for (const s of [0, 1]) while (d[s] < 6 && ok(x + dx * (H[0][0] + (s ? -1 : 1) * d[s]), z + dz * (H[0][0] + (s ? -1 : 1) * d[s]))) d[s] += 0.2; e.deep = Math.max(e.deep, +Math.min(...d).toFixed(1)); } out.set(key, e); // deep: how far you get on both sides of it
+  }
+  return { ms: Math.round(performance.now() - t0), list: [...out.values()].filter(e => e.n >= min).sort((a, b) => b.n - a.n) };
 }

@@ -290,7 +290,8 @@ export default function library({ building, solidMat }) {
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), new THREE.Mesh(lawn[0], lawnMaterial()));
 
   // edge collision: short blocks along the parapets (and along the railing at the outer edge of the overhang), only
-  // where the roof is more than a metre up, so you can still walk onto the lawn at the low front but not off its sides
+  // where the roof is too high to step onto, so you can still walk onto the lawn at the low front but not off its sides,
+  // nor in under it
   const edgeSolids = [];
   for (let i = 0; i < ring.length; i++) {
     const p0 = ring[i], p1 = ring[(i + 1) % ring.length], ln = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
@@ -298,7 +299,7 @@ export default function library({ building, solidMat }) {
     const pieces = Math.max(1, Math.ceil(ln / 2));
     for (let k = 0; k < pieces; k++) {
       const f0 = k / pieces, f1 = (k + 1) / pieces, q0 = [p0[0] + (p1[0] - p0[0]) * f0, p0[1] + (p1[1] - p0[1]) * f0], q1 = [p0[0] + (p1[0] - p0[0]) * f1, p0[1] + (p1[1] - p0[1]) * f1];
-      const hm = h((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2) - y0; if (hm < 1) continue;
+      const hm = h((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2) - y0; if (hm < 0.55) continue;
       const o0 = off - th / 2, o1 = off + th / 2;
       const r = ccw([[q0[0] + nx * o0, q0[1] + nz * o0], [q1[0] + nx * o0, q1[1] + nz * o0], [q1[0] + nx * o1, q1[1] + nz * o1], [q0[0] + nx * o1, q0[1] + nz * o1]]);
       edgeSolids.push({ id: `library-edge-${i}-${k}`, rings: [r], base: y0 + hm - 0.6, top: y0 + hm + up, h: 0.6 + up });

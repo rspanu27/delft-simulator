@@ -1,6 +1,7 @@
 // people.js: students on campus. A small pool of people lives around the player: they walk the paths (keeping to the
-// right), cycle, stand and talk, sit on benches and lie on the lawns, more at lunchtime and fewer at night. Each is one
-// draw call (character.js), only drawn within 130 m, and only casts a shadow up close.
+// right), cycle, stand and talk, sit on benches and lie on the lawns, more in the middle of the day and fewer at night,
+// most of them around the main places (MAIN) and only a few elsewhere. Each is one draw call (character.js), only drawn
+// within 130 m, and only casts a shadow up close. People with a role (players, the host at X, tram passengers) are not in here.
 //
 // Walkers and cyclists follow a route over the real path network, but nobody is on rails: crowd.js steers each one
 // round the others, round you and round whatever stands in the way. Somebody who cannot get through for a few seconds
@@ -14,6 +15,9 @@ import { closest } from './geom.js';
 
 const WALK = 1.35, BIKE = 4.4, SEE = 130, SHADOW = 45, FAR = 190;
 const BIKE_COLORS = ['#1f1f22', '#2f4f7a', '#7a2f2f', '#d9d4c8', '#3f5f3f', '#5a5a5e'];
+// where it is busy: Aula and Library, Mekelpark from Applied Sciences down to Civil Engineering, the square at the shop, Echo, Pulse and IDE, X
+const MAIN = [[-10, -340, 100], [90, -380, 80], [-50, -190, 70], [10, -10, 80], [60, 110, 80], [172, -125, 45], [262, -40, 75], [-215, -270, 75], [130, 405, 85]];
+export const busy = (x, z) => { let m = 0; for (const [a, b, r] of MAIN) m = Math.max(m, 1 - (Math.hypot(x - a, z - b) - r) / 80); return Math.max(0, Math.min(1, m)); }; // 1 in a main place, 0 from 80 m outside it
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, isFree, count, fine = true }) {
@@ -38,20 +42,21 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
   const follow = (p, line, fresh = false) => { if (fresh || !p.home) { p.home = line[0]; p.avoid = []; } p.line = line; p.len = measure(line); p.s = 0; p.stuck = 0; };
 
   function place(p, x, z, yaw) { p.body.x = x; p.body.z = z; p.body.y = groundY(x, z, heightAt(x, z) + 0.3); p.body.vx = p.body.vz = 0; p.yaw = yaw; p.rig.position.set(x, p.body.y, z); p.rig.rotation.y = yaw; }
+  const here = (x, z) => Math.random() < 0.15 + 0.85 * busy(x, z); // away from the main places, few turn up
   function spawn(p, focus) {
     p.dist = 0; p.seat = null; p.tries = 0; p.stuck = 0; p.halt = 0; p.body.parts = null; p.body.r = 0.29;
     if (p.bike) { p.rig.remove(p.bike.group); p.bike = null; }
     if (Math.random() < 0.5) p.char.setLook(randomLook());                       // someone new
     const roll = Math.random();
-    if (roll < 0.24) { // sit on a free bench near the player, on a lawn, or stand and talk
+    if (roll < 0.24 && pool.filter(q => q.active && q.kind !== 'walk' && q.kind !== 'bike').length < count * 0.3) { // sit on a free bench near the player, on a lawn, or stand and talk
       const seats = props.seats.filter(s => !s.busy && s.kind === 'bench' && isFree(s.x, s.z) && Math.hypot(s.x - focus.x, s.z - focus.z) < 110 && Math.hypot(s.x - focus.x, s.z - focus.z) > 3 && !nearTram(s.x, s.z, 2.6)); // not the bench you sit on
       if (seats.length && Math.random() < 0.45) {
-        const s = seats[Math.floor(Math.random() * seats.length)];
+        const s = seats[Math.floor(Math.random() * seats.length)]; if (!here(s.x, s.z)) return false;
         s.busy = p; p.seat = s; p.kind = 'sit'; p.timer = 40 + Math.random() * 80; place(p, s.x, s.z, s.yaw); return true;
       }
       for (let k = 0; k < 20; k++) {
         const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 80, x = focus.x + Math.cos(a) * r, z = focus.z + Math.sin(a) * r;
-        if (!ground.grass(x, z) || !crowd.open(x, z, 0.9) || nearTram(x, z, 6)) continue;   // lawns only, never one under a building outline
+        if (!ground.grass(x, z) || !crowd.open(x, z, 0.9) || nearTram(x, z, 6) || !here(x, z)) continue;   // lawns only, never one under a building outline
         if (crowd.bodies.some(b => b.on && Math.hypot(b.x - x, b.z - z) < 2)) continue;
         const yaw = Math.random() * Math.PI * 2, mate = Math.random() < 0.5 && pool.find(q => !q.active && q !== p);
         if (mate) { // two friends, standing face to face or sitting side by side
@@ -63,7 +68,7 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
       }
     }
     let line = null;
-    for (let k = 0; k < 4 && !line; k++) { const l = router.wander(focus.x, focus.z, 40, 150); if (l && clear(l)) line = l; }
+    for (let k = 0; k < 4 && !line; k++) { const l = router.wander(focus.x, focus.z, 40, 150); if (l && Math.max(here(...l[0]), here(...l.at(-1))) && clear(l)) line = l; }
     if (!line) return false;
     if (Math.random() < 0.5) line.reverse();
     const [x, z] = line[0];
@@ -94,7 +99,7 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
 
   let shadowsAt = 0;
   function update(dt, focus, hour, player, limit = count) {
-    const want = Math.round(Math.min(limit, count) * density(hour)), now = performance.now() / 1000; let active = 0;
+    const want = Math.round(Math.min(limit, count) * density(hour) * (0.35 + 0.65 * busy(focus.x, focus.z))), now = performance.now() / 1000; let active = 0;
     for (const p of pool) if (p.active) active++;
     dt = Math.min(dt, 0.1);
     for (const p of pool) {

@@ -36,6 +36,8 @@ export const IDE_SQUARE = [[-198, -285, -200, -289.6, -207.7, -310, -214.5, -316
   [-223.1, -300.7, -220.1, -298.1, -219.8, -294.4, -222.3, -289.8, -231.1, -279.4, -240.1, -279.9, -242.6, -283.1, -242.1, -288.2, -227.7, -300.3]];
 // tiles under the raised auditorium of the Aula, up to the glass of the entrance hall (no lawn grows there)
 export const AULA_FLOOR = [-57.5, -353.6, -74.3, -346.3, -94.7, -329.4, -80.2, -296.0, -53.9, -299.4, -37.1, -306.7];
+// the same under the raised end of EEMCS, the way in; its bikes stand along the tower, not across that way in
+export const EWI_FLOOR = [1.0, 21.4, 9.8, 41.5, -3.1, 47.1, -11.8, 26.9], EWI_RACK = [-2.9, 35.1, -36.8, 6.1];
 export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
 // buildings whose height the map does not know: the tennis hall beside the clay courts, the small sheds
 export const BUILDING_HEIGHT = { w149267276: 8.5, w253723830: 3.2, w1299095812: 3.2,

@@ -32,7 +32,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   const ball = looseBall({ scene, crowd, audio, f: BIGFIELD, start: [4, 34], player, net, id: 'loose', onGoal: () => { toast(_t('<b>Goal!</b>')); audio.call('ding'); } });
   // the host behind the desk in X
   const h = host && { char: createCharacter({ ...randomLook(), top: 3, topStyle: 0, extra: 0 }, { fine: !mobile }), rig: new THREE.Group() }; let hostAt = 0;
-  if (h) { h.rig.add(h.char.root); h.rig.position.set(host[0][0], 0.03, host[0][1]); h.rig.rotation.y = host[1] + Math.PI; group.add(h.rig); crowd.body({ x: host[0][0], z: host[0][1], r: 0.28 }); }
+  if (h) { h.rig.add(h.char.root); h.rig.position.set(host[0][0], 0.03, host[0][1]); h.rig.rotation.y = host[1]; group.add(h.rig); crowd.body({ x: host[0][0], z: host[0][1], r: 0.28 }); }
 
   let me = null; const told = new Set(); // the game you are in; games explained already
   const near = (f, x, z) => Math.hypot(f.c[0] - x, f.c[1] - z);

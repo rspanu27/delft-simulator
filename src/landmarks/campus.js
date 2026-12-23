@@ -13,11 +13,12 @@
 //   The Ridge: no photo found; six storeys of brick with French balconies is a guess.
 import * as THREE from 'three';
 import { std, walls, cap, band, merge, ccw, offset, stick, skirt, clearGlass, gridMaterial, passageParts } from './kit.js';
-import { inside, closest, passageAt } from '../geom.js';
+import { inside, closest, passageAt, post } from '../geom.js';
 import { shop } from './sw2.js';
 import { front, room, table, shelf, planter, pendant, railing, placer, lit, totem } from './detail.js';
 import { label } from '../label.js';
 
+const block = (id, ring, y, h, b = null) => ({ id, rings: [ring], base: y, top: y + h, h, ...(b?.passages ? { passages: b.passages } : {}) });
 const ROOF = '#66696b', ring0 = b => ccw(b.rings[0].map(p => [...p])), one = (a, b, y0, y1, hex, o = {}) => walls([a, b], y0, y1, hex, { ...o, skip: p => p === b });
 const box = (S, x, y, z, sx, sy, sz, yaw, hex, glow = 0) => S.push(std(new THREE.BoxGeometry(sx, sy, sz).rotateY(yaw).translate(x, y, z), hex, glow));
 const pole = (S, x, y0, y1, z, r, hex, n = 12) => S.push(std(new THREE.CylinderGeometry(r, r, y1 - y0, n).translate(x, (y0 + y1) / 2, z), hex));
@@ -29,10 +30,11 @@ const near = (r, x, z) => edges(r).reduce((m, e) => { const [px, pz] = e.at(e.L 
 
 export function tpm({ building, solidMat }) {
   const y = building.base, S = [], W = [], G = [], P = ['w641737781', 'w641737782'].map(id => building.parts.find(p => p.id === id)).map(p => ccw(p.rings[0].map(q => [...q]))), mid = ccw(building.parts.find(p => p.id === 'w641737780').rings[0].map(q => [...q])), BLOCK = '#b3b1aa', H = 3.75 + 3.4 * 4 + 0.6;
+  const stand = [block('tpm-hall', mid, y, 8.2)];
   P.forEach((r, i) => {
-    const inn = offset(r, -1.7); G.push(walls(inn, y, y + 3.4, '#2c3236', { gridY: y })); S.push(cap([r], y + 3.4, '#d9d7d0', true), cap([r], y + H, ROOF), ...band(r, y + H - 0.1, y + H + 0.35, 0.1, '#8d9194'), ...band(r, y + 3.4, y + 3.75, 0.05, '#8f8d87'));
+    const inn = offset(r, -1.7); stand.push(block(`tpm-foot${i}`, inn, y, 3.4)); G.push(walls(inn, y, y + 3.4, '#2c3236', { gridY: y })); S.push(cap([r], y + 3.4, '#d9d7d0', true), cap([r], y + H, ROOF), ...band(r, y + H - 0.1, y + H + 0.35, 0.1, '#8d9194'), ...band(r, y + 3.4, y + 3.75, 0.05, '#8f8d87'));
     W.push(walls(r, y + 3.4, y + H, BLOCK, { gridY: y + 3.75, cell: [5.4, 3.4], margin: 0.8, blank: 6 })); for (let k = 0; k < 4; k++) S.push(...band(r, y + 3.75 + k * 3.4 + 2.86, y + 3.75 + k * 3.4 + 2.95, 0.035, '#eeece5')); // thin white lines over the windows (photos)
-    along(offset(r, -0.55), 5.4, (x, z, e) => { const [bx, bz] = [x - e.n[0] * 0.35, z - e.n[1] * 0.35]; S.push(stick([x + e.n[0] * 0.25, y, z + e.n[1] * 0.25], [bx, y + 3.45, bz], 0.5, 0.38, '#efede6', [e.u[0], 0, e.u[1]])); });
+    along(offset(r, -0.55), 5.4, (x, z, e) => { stand.push(post('tpm-column', x + e.n[0] * 0.15, z + e.n[1] * 0.15, 0.27, y, 3.4)); const [bx, bz] = [x - e.n[0] * 0.35, z - e.n[1] * 0.35]; S.push(stick([x + e.n[0] * 0.25, y, z + e.n[1] * 0.25], [bx, y + 3.45, bz], 0.5, 0.38, '#efede6', [e.u[0], 0, e.u[1]])); });
     const up = offset(r, i ? -3.4 : -3.0); G.push(walls(up, y + H, y + H + 3.0, '#5b666c', { gridY: y + H })); S.push(cap([up], y + H + 3.0, ROOF), ...band(up, y + H + 2.85, y + H + 3.15, 0.5, '#c9ccce'));
   });
   const face = near(mid, -225.6, -391.5), GL = [], M = [], solids = []; G.push(walls(mid, y, y + 8.2, '#5b666c', { gridY: y, skip: p => p === face.a })); S.push(cap([mid], y + 8.2, ROOF), ...band(mid, y + 7.9, y + 8.5, 0.12, '#c9ccce'));
@@ -52,7 +54,7 @@ export function tpm({ building, solidMat }) {
     for (const s of [-3.6, -1.2, 1.2, 3.6]) p(m + s, 1.2, 3.78, 0.5, 0.05, 0.5, '#fff0cf', 1); { const [x, z] = e.at(m + 5.6, 24.5); totem(S, M, x, z, y, Math.atan2(e.n[0], e.n[1]), 31, ['TU Delft', 'Technology,', 'Policy and', 'Management']); solids.push({ id: 'tpm-totem', rings: [ccw([[x - 0.35, z - 0.35], [x + 0.35, z - 0.35], [x + 0.35, z + 0.35], [x - 0.35, z + 0.35]])], base: y, top: y + 3.5, h: 3.5 }); }
   }
   const g = done(S, solidMat, clearGlass(null, 0, 0, { list: GL }), ...M, [W, gridMaterial({ cell: [5.4, 3.4], glass: [0.76, 0.46], frameHex: '#b8703a', glassHex: '#4c5b66', bars: [3, 1], brick: true, deep: 0.25 })], [G, gridMaterial({ cell: [1.8, 3.4], glass: [0.94, 0.94], frameHex: '#30363a', glassHex: '#4f6470', lit: 0.6, deep: 0.05 })], sign('Technology, Policy and Management', 0.62, e, m, 2.53, y + 4.35, { color: '#22262a', weight: 600 }));
-  return { object: g, solids };
+  return { object: g, solids: [...solids, ...stand], hollow: true };
 }
 
 export function mining({ building, solidMat }) {
@@ -84,7 +86,8 @@ export function mining({ building, solidMat }) {
   }
   // dormers with white fronts along the slopes
   for (const e of edges(O)) { if (e.L < 14) continue; for (let s = 5; s < e.L - 4; s += 7.2) { const [x, z] = e.at(s, -1.5); if (Math.hypot(x - F(L / 2, -5)[0], z - F(L / 2, -5)[1]) < 15) continue; box(S, x, y + EAVE + 1.5, z, 1.9, 2.0, 2.4, e.yaw, SLATE); const [fx, fz] = e.at(s, -0.28); box(S, fx, y + EAVE + 1.45, fz, 1.6, 1.6, 0.08, e.yaw, '#efece4'); const [gx, gz] = e.at(s, -0.22); box(S, gx, y + EAVE + 1.45, gz, 1.3, 1.3, 0.06, e.yaw, '#3c4852', 0.3); const [rx, rz] = e.at(s, -1.3); box(S, rx, y + EAVE + 2.58, rz, 2.2, 0.16, 2.8, e.yaw, '#5c646c'); } }
-  return { object: done(S, solidMat, [W, gridMaterial({ cell: [2.7, 4.7], glass: [0.56, 0.72], frameHex: '#efece4', glassHex: '#465560', bars: [2, 3], brick: true, deep: 0.2 })], glass) };
+  const front = (id, s0, s1, t, h) => block(id, ccw([F(s0, -1), F(s1, -1), F(s1, t), F(s0, t)]), y, h);
+  return { solids: [front('mining-front', 0, L, 0.5, H), front('mining-door', L / 2 - 2.3, L / 2 + 2.3, 1.2, 11)], object: done(S, solidMat, [W, gridMaterial({ cell: [2.7, 4.7], glass: [0.56, 0.72], frameHex: '#efece4', glassHex: '#465560', bars: [2, 3], brick: true, deep: 0.2 })], glass) };
 }
 
 export function greenhouses({ building, solidMat }) { // the Van Iterson greenhouses of the botanical garden
@@ -108,11 +111,11 @@ export function greenhouses({ building, solidMat }) { // the Van Iterson greenho
 export function roundTower({ building, solidMat }) { // Balthasar van der Polweg 1 and 2
   const y = building.base, r = ring0(building), S = [], W = [], D = [], B = 5.4, F = 2.95, H = B + F * 10 + 0.8, ALU = '#a6a9ab', core = offset(r, -5.5), E = edges(r), long = E.reduce((m, e) => (e.L > m.L ? e : m));
   S.push(walls(core, y, y + B, '#dd8a2c', { grid: false }), cap([r], y + B, '#c9c9c4', true), cap([r], y + H, ROOF), ...band(r, y + H - 0.1, y + H + 0.9, 0.1, ALU), ...band(r, y + B, y + B + 0.4, 0.08, '#8e9193'));
-  along(offset(r, -1.5), 5, (x, z) => pole(S, x, y - 0.5, y + B, z, 0.36, '#e9e8e3'));
+  const stand = [block('tower-core', core, y, B)]; along(offset(r, -1.5), 5, (x, z) => stand.push(post('tower-column', x, z, 0.34, y, B)) && pole(S, x, y - 0.5, y + B, z, 0.36, '#e9e8e3'));
   E.forEach((e, i) => { const open = e !== long && e.L > 3 && i % 3 !== 0, list = open ? D : W; list.push(one(e.a, e.b, y + B, y + H, open ? '#3b444a' : ALU, { gridY: y + B + 0.4, cell: open ? [Math.max(1.2, e.L / Math.max(1, Math.round(e.L / 1.6))) - 0.001, F] : [2.7, F], margin: open ? 0 : 0.5 }));
     if (open) for (let k = 0; k < 10; k++) { const h = y + B + 0.4 + k * F, [x, z] = e.at(e.L / 2, 0.75); box(S, x, h, z, e.L + 0.35, 0.18, 1.5, e.yaw, '#dcdcd7'); const [rx, rz] = e.at(e.L / 2, 1.46); box(S, rx, h + 0.62, rz, e.L + 0.35, 0.85, 0.05, e.yaw, '#c3c6c7'); box(S, rx, h + 1.1, rz, e.L + 0.4, 0.05, 0.09, e.yaw, '#7d8184'); } });
   S.push(...band(offset(r, -3.5), y + H, y + H + 2.6, 0, '#8e9193'), cap([offset(r, -3.5)], y + H + 2.6, ROOF));
-  return { object: done(S, solidMat, [W, gridMaterial({ cell: [2.7, F], glass: [0.4, 0.5], frameHex: '#3a3e41', glassHex: '#475560', bars: [2, 1], deep: 0.15 })], [D, gridMaterial({ cell: [1.6, F], glass: [0.9, 0.82], frameHex: '#d5d7d6', glassHex: '#4c5a63', lit: 0.5, deep: 0.06 })]) };
+  return { hollow: true, solids: stand, object: done(S, solidMat, [W, gridMaterial({ cell: [2.7, F], glass: [0.4, 0.5], frameHex: '#3a3e41', glassHex: '#475560', bars: [2, 1], deep: 0.15 })], [D, gridMaterial({ cell: [1.6, F], glass: [0.9, 0.82], frameHex: '#d5d7d6', glassHex: '#4c5a63', lit: 0.5, deep: 0.06 })]) };
 }
 
 export function pleated({ building, solidMat }) { // Balthasar van der Polweg 3: the white tower
@@ -121,18 +124,18 @@ export function pleated({ building, solidMat }) { // Balthasar van der Polweg 3:
   // the pleats: a slanted white hood under and beside every window on the broken fronts
   for (const e of E) if (e.L > 2.2 && e.L < 4) for (let k = 0; k < 15; k++) { const h = y + B + 0.3 + k * F, p = (s, t, d) => { const [x, z] = e.at(s, d); return [x, h + t, z]; }, q = [p(0.1, 0.0, 0.01), p(e.L - 0.1, 0.0, 0.01), p(e.L - 0.5, 0.72, 0.34), p(0.5, 0.72, 0.34)], t = [p(0.5, 0.72, 0.34), p(e.L - 0.5, 0.72, 0.34), p(e.L - 0.42, 0.8, 0.01), p(0.42, 0.8, 0.01)]; for (const f of [q, t]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([2, 1, 0, 3, 2, 0].flatMap(i => f[i]), 3)); g.computeVertexNormals(); const nn = g.attributes.normal; if (nn.getX(0) * e.n[0] + nn.getZ(0) * e.n[1] < 0 && f === q) { g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => f[i]), 3)); g.computeVertexNormals(); } S.push(std(g, WHITE)); } }
   const c = r.reduce((m, p) => [m[0] + p[0] / r.length, m[1] + p[1] / r.length], [0, 0]), ax = [0.3965, 0.918], q = (s, t) => [c[0] + ax[0] * s - ax[1] * t, c[1] + ax[1] * s + ax[0] * t], inn = ccw([q(-9, -4.5), q(9, -4.5), q(9, 4.5), q(-9, 4.5)]); S.push(walls(inn, y - 1, y + B, '#d98f3a', { grid: false })); // stairs and lifts; the rest stands open on its columns
-  along(offset(r, -1.6), 6.5, (x, z) => pole(S, x, y - 1, y + B, z, 0.42, '#d8d7d2'));
+  const stand = [block('white-core', inn, y, B)]; along(offset(r, -1.6), 6.5, (x, z) => stand.push(post('white-column', x, z, 0.4, y, B)) && pole(S, x, y - 1, y + B, z, 0.42, '#d8d7d2'));
   const top = offset(r, -2.6); S.push(walls(top, y + H, y + H + 2.8, '#cfd1d1', { grid: false }), cap([top], y + H + 2.8, ROOF));
   // the low wing beside it
-  const wing = ccw([[-120.7, 350.8], [-101.7, 342.8], [-100.2, 351.1], [-97.5, 355.2], [-115.4, 362.9]]), D = [walls(wing, y, y + 4.6, '#4a5258', { gridY: y + 0.2, cell: [2.4, 4] })]; S.push(cap([wing], y + 4.6, ROOF), ...band(wing, y + 4.3, y + 5.0, 0.15, '#dcdcd8'));
-  return { object: done(S, solidMat, [W, gridMaterial({ cell: [2.55, F], glass: [0.6, 0.62], frameHex: '#26323a', glassHex: '#3c5563', lit: 0.45, deep: 0.3 })], [D, gridMaterial({ cell: [2.4, 4], glass: [0.92, 0.86], frameHex: '#2a2f33', glassHex: '#56707c', lit: 0.6, deep: 0.05 })]) };
+  const wing = ccw([[-120.7, 350.8], [-101.7, 342.8], [-100.2, 351.1], [-97.5, 355.2], [-115.4, 362.9]]); stand.push(block('white-wing', wing, y, 4.6)); const D = [walls(wing, y, y + 4.6, '#4a5258', { gridY: y + 0.2, cell: [2.4, 4] })]; S.push(cap([wing], y + 4.6, ROOF), ...band(wing, y + 4.3, y + 5.0, 0.15, '#dcdcd8'));
+  return { hollow: true, solids: stand, object: done(S, solidMat, [W, gridMaterial({ cell: [2.55, F], glass: [0.6, 0.62], frameHex: '#26323a', glassHex: '#3c5563', lit: 0.45, deep: 0.3 })], [D, gridMaterial({ cell: [2.4, 4], glass: [0.92, 0.86], frameHex: '#2a2f33', glassHex: '#56707c', lit: 0.6, deep: 0.05 })]) };
 }
 
 export function darkBlock({ building, solidMat }) { // Balthasar van der Polweg 4
   const y = building.base, r = ring0(building), S = [], W = [], D = [], B = 4.1, F = 3.0, H = B + F * 4 + 0.9, inn = offset(r, -1.8);
   for (const p of building.passages || []) p.clear = B - 0.12; D.push(walls(inn, y, y + B, '#3a4146', { gridY: y, passages: { list: building.passages, base: y } })); S.push(...passageParts([inn], building.passages, y - 0.3, y, '#d5d3cc')); S.push(cap([r], y + B, '#e2e1dc', true), cap([r], y + H, ROOF), ...band(r, y + H - 0.05, y + H + 0.3, 0.06, '#2f3236')); W.push(walls(r, y + B, y + H, '#474a4f', { gridY: y + B + 0.35, cell: [2.15, F], margin: 0.5 }));
-  along(offset(r, -0.5), 6.4, (x, z) => { if (!passageAt(building, x, z)) pole(S, x, y, y + B, z, 0.24, '#eceae5'); });
-  return { object: done(S, solidMat, [W, gridMaterial({ cell: [2.15, F], glass: [0.5, 0.6], frameHex: '#2c2f33', glassHex: '#52616b', variety: 0.08, varietyHex: '#c9584a', boards: 0.6, deep: 0.12 })], [D, gridMaterial({ cell: [2, B], glass: [0.94, 0.94], frameHex: '#26292c', glassHex: '#5a7480', lit: 0.7, deep: 0.05 })]) };
+  const stand = [block('block-foot', inn, y, B, building)]; along(offset(r, -0.5), 6.4, (x, z) => { if (!passageAt(building, x, z)) { pole(S, x, y, y + B, z, 0.24, '#eceae5'); stand.push(post('block-column', x, z, 0.22, y, B)); } });
+  return { hollow: true, solids: stand, object: done(S, solidMat, [W, gridMaterial({ cell: [2.15, F], glass: [0.5, 0.6], frameHex: '#2c2f33', glassHex: '#52616b', variety: 0.08, varietyHex: '#c9584a', boards: 0.6, deep: 0.12 })], [D, gridMaterial({ cell: [2, B], glass: [0.94, 0.94], frameHex: '#26292c', glassHex: '#5a7480', lit: 0.7, deep: 0.05 })]) };
 }
 
 export function gridTower({ building, solidMat }) { // SW2
@@ -157,25 +160,28 @@ export function flux({ building, solidMat }) {
 }
 
 export function nanolab({ building, solidMat }) { // Van Leeuwenhoek Laboratory
-  const y = building.base, r = ring0(building), S = [], W = [], G = [], B = 3.9, H = 14.2, METAL = '#a4aaae', CON = '#c6c3bb';
-  // two driveways run through under the building: the glass stops beside them, and no column stands in them
+  const y = building.base, r = ring0({ rings: [building.rings[0].filter(([x, z]) => Math.hypot(x - 102.8, z + 189.3) > 0.5 && Math.hypot(x - 101.5, z + 192.1) > 0.5)] }), S = [], W = [], G = [], B = 3.9, H = 14.2, METAL = '#a4aaae', CON = '#c6c3bb';
+  // the outline reaches over Van der Waalsweg, but only a footbridge does (skybridge.js): that piece is left off, and its passage
+  // with it. A driveway does run through under the building: the glass stops beside it, and no column stands in it
+  building.passages = building.passages?.filter(p => p.ax > 150);
   for (const p of building.passages || []) p.clear = B - 0.12; const inn = offset(r, -1.1), way = { list: building.passages, base: y };
   G.push(walls(inn, y, y + B, '#363c40', { gridY: y, passages: way })); S.push(...passageParts([inn], building.passages, y - 0.3, y, '#b9b6ae')); S.push(cap([r], y + B, CON, true), ...band(r, y + B - 0.1, y + B + 0.35, 0.12, CON), cap([r], y + H, ROOF), ...band(r, y + H - 0.1, y + H + 0.45, 0.06, '#8c9296'));
-  along(offset(r, -0.25), 4.2, (x, z, e) => { if (![-0.7, 0, 0.7].some(k => passageAt(building, x + e.u[0] * k, z + e.u[1] * k)) && closest(x, z, 184, -225, 166, -217.5)[2] > 9) box(S, x, y + B / 2, z, 0.45, B, 0.95, e.yaw, CON); });
+  const stand = [block('lab-foot', inn, y, B, building)]; along(offset(r, -0.25), 4.2, (x, z, e) => { if (![-0.7, 0, 0.7].some(k => passageAt(building, x + e.u[0] * k, z + e.u[1] * k)) && closest(x, z, 184, -225, 166, -217.5)[2] > 9) { box(S, x, y + B / 2, z, 0.45, B, 0.95, e.yaw, CON); stand.push(post('lab-column', x, z, 0.36, y, B)); } });
   for (const e of edges(r)) { if (e.L < 0.4) continue; const cuts = e.L > 24 ? [0.12, 0.47, 0.86].map(c => [e.L * c - 1.1, e.L * c + 1.1]) : e.L > 12 ? [[e.L * 0.5 - 1.1, e.L * 0.5 + 1.1]] : []; let s = 0; for (const [a, b] of [...cuts, [e.L, e.L]]) { if (a > s) W.push(one(e.at(s), e.at(a), y + B, y + H, METAL, { gridY: y + B + 4.2, cell: [5.2, 5.2], margin: 1.4, blank: 9 })); if (b > a) G.push(one(e.at(a), e.at(b), y + B, y + H, '#4a555c', { gridY: y + B })); s = b; } }
   // the plant floor with its five chimneys
   const c = [148, -226], yaw = Math.atan2(22.6, 53.3); box(S, c[0], y + H + 1.7, c[1], 34, 3.4, 13, yaw, '#8f969a'); for (let k = 0; k < 5; k++) { const d = (k - 2) * 3, x = c[0] + Math.cos(yaw) * d, z = c[1] - Math.sin(yaw) * d; pole(S, x, y + H + 3.4, y + H + 8.6, z, 0.62, '#c9cdd0', 16); pole(S, x, y + H + 8.5, y + H + 8.8, z, 0.72, '#8f969a', 16); }
-  return { object: done(S, solidMat, [W, gridMaterial({ cell: [5.2, 5.2], glass: [0.42, 0.2], frameHex: '#3c4246', glassHex: '#4f5e68', boards: 0.42, lit: 0.3, deep: 0.1 })], [G, gridMaterial({ cell: [1.1, 3.9], glass: [0.94, 0.95], frameHex: '#5d6569', glassHex: '#587080', lit: 0.6, deep: 0.04 })]) };
+  return { hollow: true, solids: stand, object: done(S, solidMat, [W, gridMaterial({ cell: [5.2, 5.2], glass: [0.42, 0.2], frameHex: '#3c4246', glassHex: '#4f5e68', boards: 0.42, lit: 0.3, deep: 0.1 })], [G, gridMaterial({ cell: [1.1, 3.9], glass: [0.94, 0.95], frameHex: '#5d6569', glassHex: '#587080', lit: 0.6, deep: 0.04 })]) };
 }
 
 export function bouwcampus({ building, solidMat }) {
   const y = building.base, r = ring0(building), tw = ccw(building.parts.find(p => p.id === 'w455097918').rings[0].map(p => [...p])), S = [], W = [], T = [], G = [], B = 3.6, F = 3.55, H = B + F * 2 + 0.9, GREY = '#b4afa3';
   const E = edges(r); G.push(walls(offset(r, -1.3), y, y + B, '#343b40', { gridY: y })); S.push(cap([r], y + B, '#c8c5bd', true), cap([r], y + H, ROOF), ...band(r, y + H - 0.1, y + H + 0.5, 0.12, '#c5c8c8'), ...band(r, y + B - 0.05, y + B + 0.35, 0.1, '#cfccc4'));
-  for (const e of E) { const strip = e.L > 25; (strip ? G : W).push(one(e.a, e.b, y + B, y + H, strip ? '#c3c8c8' : GREY, { gridY: y + B + 0.35, cell: strip ? [1.7, F] : null, margin: 0.8, grid: strip })); if (e.L < 25) S.push(one(e.at(0, -1.2), e.at(e.L, -1.2), y, y + B, GREY, { grid: false })); }
-  along(offset(r, -0.5), 5.1, (x, z) => pole(S, x, y, y + B, z, 0.24, '#a9a69e'));
+  for (const e of E) { const strip = e.L > 25; (strip ? G : W).push(one(e.a, e.b, y + B, y + H, strip ? '#c3c8c8' : GREY, { gridY: y + B + 0.35, cell: strip ? [1.7, F] : null, margin: 0.8, grid: strip })); }
+  for (const e of edges(offset(r, -1.25))) if (e.L < 23) S.push(one(e.a, e.b, y, y + B, GREY, { grid: false })); // the short sides are closed
+  const stand = [block('bouw-foot', offset(r, -1.25), y, B, building), block('bouw-tower', tw, y, 33)]; along(offset(r, -0.5), 5.1, (x, z) => !passageAt(building, x, z) && stand.push(post('bouw-column', x, z, 0.22, y, B)) && pole(S, x, y, y + B, z, 0.24, '#a9a69e'));
   T.push(walls(tw, y, y + 33.6, '#c9b896', { gridY: y + 3.6, cell: [2.45, 2.92], margin: 0.9 })); const up = offset(tw, -1.8); S.push(cap([tw], y + 33.6, ROOF), ...band(tw, y + 33.4, y + 34.2, 0.12, '#dbcfb4'), walls(up, y + 33.6, y + 36.6, '#d6d3ca', { grid: false }), cap([up], y + 36.6, ROOF)); for (let k = 1; k < 10; k++) S.push(...band(tw, y + 3.5 + k * 2.92, y + 3.62 + k * 2.92, 0.03, '#ddd2ba', false));
   { const c = tw.reduce((m, p) => [m[0] + p[0] / tw.length, m[1] + p[1] / tw.length], [0, 0]); pole(S, c[0], y + 36.6, y + 44, c[1], 0.07, '#8d9194', 6); pole(S, c[0] + 3, y + 36.6, y + 40.5, c[1] + 1, 0.05, '#8d9194', 6); }
-  return { object: done(S, solidMat, [W, gridMaterial({ brick: true })], [G, gridMaterial({ cell: [1.7, F], glass: [0.95, 0.62], frameHex: '#aeb4b5', glassHex: '#4c6470', lit: 0.5, deep: 0.1 })], [T, gridMaterial({ cell: [2.45, 2.92], glass: [0.5, 0.52], frameHex: '#e6dfcd', glassHex: '#4a5862', bars: [2, 1], brick: true, deep: 0.16 })]) };
+  return { hollow: true, solids: stand, object: done(S, solidMat, [W, gridMaterial({ brick: true })], [G, gridMaterial({ cell: [1.7, F], glass: [0.95, 0.62], frameHex: '#aeb4b5', glassHex: '#4c6470', lit: 0.5, deep: 0.1 })], [T, gridMaterial({ cell: [2.45, 2.92], glass: [0.5, 0.52], frameHex: '#e6dfcd', glassHex: '#4a5862', bars: [2, 1], brick: true, deep: 0.16 })]) };
 }
 
 export function ridge({ building, solidMat }) {

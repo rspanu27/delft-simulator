@@ -115,7 +115,7 @@ export default function aula({ building, solidMat }) {
     put(m, -7.6, 0.6, 7, 1.08, 0.9, '#d8d2c4'); put(m, -7.12, 0.6, 6.6, 0.75, 0.05, '#ffe2ac', 0.7); put(m, -7.6, 1.18, 7.2, 0.07, 1.05, '#5a3a22'); for (const s of [m - 2, m + 1.6]) { put(s, -7.7, 1.42, 0.6, 0.38, 0.04, '#17191b'); put(s, -7.7, 1.22, 0.08, 0.1, 0.08, '#3a3d40'); } put(m, -10.75, 3.0, 4.6, 1.5, 0.06, '#0f2a44', 0); put(m, -10.71, 3.0, 4.3, 1.25, 0.03, '#2b84c8', 0.7); M.push(lit('Welcome', 0.62, e, m, -10.67, y0 + 3.0, { color: '#ffffff', weight: 700, glow: 1 }));
     // stairs up to the mezzanine on one side, the cloakroom on the other
     for (let k = 0; k < 20; k++) put(2.4, -2.2 - k * 0.3, 0.14 + k * 0.165, 2.6, 0.12, 0.34, '#8f8779'); for (const s of [1.05, 3.75]) { const p = (t, y) => { const [x, z] = e.at(s, t); return [x, y0 + y, z]; }; const A1 = p(-2.1, 1.05), B1 = p(-8.1, 4.3); S.push(std(new THREE.BoxGeometry(0.06, 0.06, Math.hypot(6, 3.25)).applyMatrix4(new THREE.Matrix4().lookAt(new THREE.Vector3(...B1), new THREE.Vector3(...A1), new THREE.Vector3(0, 1, 0))).translate((A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2, (A1[2] + B1[2]) / 2), RUST_L)); for (let k = 0; k < 6; k++) put(s, -2.4 - k * 1.1, 0.6 + k * 0.6, 0.05, 1.05, 0.05, RUST_D); }
-    for (let k = 0; k < 4; k++) { const t = -4.2 - k * 1.5; put(L - 2.2, t, 1.75, 2.8, 0.05, 0.05, '#c9cccd'); for (const q of [-1.35, 1.35]) put(L - 2.2 + q, t, 0.9, 0.05, 1.75, 0.05, '#c9cccd'); for (let j = 0; j < 9; j++) if ((j * 7 + k * 3) % 5) put(L - 3.4 + j * 0.3, t, 1.25, 0.09, 0.9, 0.42, ['#22303f', '#7a2e2a', '#3c4a3a', '#8a7a5c', '#1d1f22'][(j + k * 2) % 5]); } M.push(lit('Cloakroom', 0.3, e, L - 2.2, -2.9, y0 + 2.9, { color: '#ffffff', glow: 0.9 })); put(L - 2.2, -2.95, 2.9, 1.9, 0.44, 0.05, '#33373a');
+    for (let k = 0; k < 4; k++) { const t = -4.2 - k * 1.5; put(L - 2.2, t, 1.75, 2.8, 0.05, 0.05, '#c9cccd'); for (const q of [-1.35, 1.35]) put(L - 2.2 + q, t, 0.9, 0.05, 1.75, 0.05, '#c9cccd'); for (let j = 0; j < 9; j++) if ((j * 7 + k * 3) % 5) put(L - 3.4 + j * 0.3, t, 1.25, 0.09, 0.9, 0.42, ['#22303f', '#7a2e2a', '#3c4a3a', '#8a7a5c', '#1d1f22'][(j + k * 2) % 5]); } M.push(lit('Cloakroom', 0.3, e, L - 2.2, -2.9, y0 + 2.9, { color: '#ffffff', glow: 0.9 })); put(L - 2.2, -2.95, 2.9, 1.9, 0.44, 0.05, '#33373a'); for (const q of [-0.8, 0.8]) put(L - 2.2 + q, -2.95, 3.85, 0.03, 1.5, 0.03, '#33373a');
     // red benches, plants, a panel with posters
     for (const s of [7.6, 12, 16.4]) { put(s, -2.7, 0.44, 2.1, 0.14, 0.7, '#a83a2c'); put(s, -2.7, 0.2, 1.8, 0.36, 0.5, '#2c2e31'); } for (const [s, t] of [[5.4, -1.5], [L - 5.6, -1.5]]) { const [x, z] = e.at(s, t); S.push(std(new THREE.CylinderGeometry(0.34, 0.26, 0.6, 14).translate(x, y0 + 0.36, z), '#d8d2c4')); for (let k = 0; k < 7; k++) S.push(std(new THREE.ConeGeometry(0.09, 1.1, 4).rotateZ(0.35).rotateY(k * 0.9).translate(x, y0 + 1.15, z), k % 2 ? '#4f7f3c' : '#6a9a4c')); }
     for (const [s, c] of [[8.4, '#c8452f'], [9.6, '#e3a23a'], [15.6, '#2f6e8f']]) { put(s, -10.8, 1.7, 0.9, 1.3, 0.05, '#f1efe8'); put(s, -10.77, 1.85, 0.74, 0.8, 0.03, c, 0.15); }
@@ -227,12 +227,12 @@ export default function aula({ building, solidMat }) {
   function restaurant(e) {
     const put = placer(S, e, y0), L = e.L, H = 3.32; pane(S, GL, e, 0, L, y0, 0.3, H, { step: 1.625, rails: [2.45], frame: '#34383a' }); room(S, e, 0, L, 8.6, y0, 0.12, H, { floor: '#8a7358', wall: '#d6cfc0', back: '#5c4030', ceil: '#d9d3c6', lamps: 0, rows: 0 });
     for (let s = 1.6, k = 0; s < L - 1; s += 3.05, k++) for (const t of [-1.6, -4.1]) { const q = s + (t < -2 ? 0.9 : 0); if (q > L - 1) continue; table(S, e, q, t, y0 + 0.12, { chair: ['#a83a2c', '#e8dfcf', '#2f6e8f'][(k + (t < -2 ? 1 : 0)) % 3], top: '#c59a63', k: k + t }); pendant(S, e, q, t, y0, H, 2.25, t < -2 ? '#a83a2c' : '#e8dfcf', 0.2); }
-    for (const [s, w, c, name] of [[5.5, 7, '#a83a2c', 'Warm'], [16.2, 9, '#3f7d5a', 'Salads & soup'], [27, 7.4, '#c58a2c', 'Bread']]) { put(s, -6.6, 0.62, w, 1.02, 0.8, c); put(s, -6.6, 1.16, w + 0.2, 0.06, 1.0, '#e9e4d8'); put(s, -6.35, 1.42, w - 0.6, 0.03, 0.5, '#cfe0e4', 0.1); put(s, -8.35, 1.9, w, 1.2, 0.1, '#33312e'); put(s, -7.9, 2.75, w, 0.5, 0.08, '#2a2826'); M.push(lit(name, 0.34, e, s, -7.84, y0 + 2.75, { color: '#ffe2ac', weight: 600, glow: 1 })); for (let k = 0; k < Math.floor(w / 1.1); k++) { const [x, z] = e.at(s - w / 2 + 0.8 + k * 1.1, -6.6); S.push(std(new THREE.CylinderGeometry(0.2, 0.15, 0.1, 12).translate(x, y0 + 1.25, z), ['#d9d3c6', '#c9702c', '#8a9a3a', '#b5392c'][(k + Math.round(s)) % 4])); } for (let q = -w / 2 + 0.7; q < w / 2; q += 1.4) put(s + q, -6.9, 2.98, 0.5, 0.05, 0.14, '#fff0cf', 1); }
+    for (const [s, w, c, name] of [[5.5, 7, '#a83a2c', 'Warm'], [16.2, 9, '#3f7d5a', 'Salads & soup'], [27, 7.4, '#c58a2c', 'Bread']]) { put(s, -6.6, 0.62, w, 1.02, 0.8, c); put(s, -6.6, 1.16, w + 0.2, 0.06, 1.0, '#e9e4d8'); put(s, -6.35, 1.42, w - 0.6, 0.03, 0.5, '#cfe0e4', 0.1); put(s, -8.35, 1.9, w, 1.2, 0.1, '#33312e'); put(s, -7.9, 2.75, w, 0.5, 0.08, '#2a2826'); for (const q of [-w / 2 + 0.3, w / 2 - 0.3]) put(s + q, -8.25, 2.85, 0.05, 0.05, 0.75, '#2a2826'); put(s, -6.9, 3.17, w - 0.6, 0.35, 0.05, '#d9d3c6'); M.push(lit(name, 0.34, e, s, -7.84, y0 + 2.75, { color: '#ffe2ac', weight: 600, glow: 1 })); for (let k = 0; k < Math.floor(w / 1.1); k++) { const [x, z] = e.at(s - w / 2 + 0.8 + k * 1.1, -6.6); S.push(std(new THREE.CylinderGeometry(0.2, 0.15, 0.1, 12).translate(x, y0 + 1.25, z), ['#d9d3c6', '#c9702c', '#8a9a3a', '#b5392c'][(k + Math.round(s)) % 4])); } for (let q = -w / 2 + 0.7; q < w / 2; q += 1.4) put(s + q, -6.9, 2.98, 0.5, 0.05, 0.14, '#fff0cf', 1); }
     M.push(lit('Restaurant', 0.36, e, L / 2, 0.12, y0 + 2.93, { color: '#f3ead8', weight: 700, glow: 0.9 }));
   }
 
   // ================= the wings
-  const core = 26, mid = 28.3, far = 30.3;
+  const core = 26, mid = 28.3, far = 30.3, PIERS = [[70, 70.9, 27.6, 29.2], [75.4, 76.3, 27.6, 29.2]];
   for (const k of [-1, 1]) {
     const o = [0, k, 0];
     // ground floor, set back under the wing: windows between concrete piers, a blank stretch at the east end
@@ -274,6 +274,12 @@ export default function aula({ building, solidMat }) {
       const a = [66, up - 0.75], b = [x0, lo];
       block(C, [[a[0], to - 0.25 * k, a[1]], [b[0], to - 0.25 * k, b[1]], [b[0], to, b[1]], [a[0], to, a[1]]], [[a[0], to - 0.25 * k, up + 0.05], [b[0], to - 0.25 * k, hi], [b[0], to, hi], [a[0], to, up + 0.05]], CONC_L);
       for (const r of [0.35, 0.7]) bar(S, [a[0], to - 0.12 * k, up + r - 0.05], [b[0], to - 0.12 * k, hi + r - 0.1], 0.07, 0.1, RUST_L);
+      // the slab the steps lie on, the cheek and rail on the other side, and the landing where the stairs leave the wing
+      block(C, [[a[0], 28.3 * k, up - 0.95], [b[0] + 0.4, 28.3 * k, lo], [b[0] + 0.4, to - 0.2 * k, lo], [a[0], to - 0.2 * k, up - 0.95]], [[a[0], 28.3 * k, up - 0.5], [b[0] + 0.4, 28.3 * k, lo + 0.3], [b[0] + 0.4, to - 0.2 * k, lo + 0.3], [a[0], to - 0.2 * k, up - 0.5]], CONC_D);
+      block(C, [[a[0], 28.2 * k, a[1] - 0.2], [b[0], 28.2 * k, b[1]], [b[0], 28.4 * k, b[1]], [a[0], 28.4 * k, a[1] - 0.2]], [[a[0], 28.2 * k, up + 0.05], [b[0], 28.2 * k, lo + 0.45], [b[0], 28.4 * k, lo + 0.45], [a[0], 28.4 * k, up + 0.05]], CONC_L); for (const r of [0.45, 0.9]) bar(S, [a[0], 28.3 * k, up + r], [b[0], 28.3 * k, lo + 0.4 + r], 0.07, 0.1, RUST_L);
+      if (lo < 3) { box(C, 62.4, 66.04, core * k, to, up - 0.95, up, CONC_D); box(C, 62.4, 66.04, to - 0.25 * k, to, up - 0.95, up + 0.05, CONC_L); box(C, 62.4, 62.62, mid * k, to, up - 0.95, up + 0.05, CONC_L); railing([[62.5, mid * k], [62.5, to - 0.12 * k], [66, to - 0.12 * k]], up, RUST_L, [0.4, 0.75]); box(S, 64, 64.06, (core + 0.5) * k, (core + 1.6) * k, up, up + 2.1, '#2c2f31'); }
+      // what carries them: two piers from the ground up through both trays (photo)
+      for (const p of PIERS) box(C, p[0], p[1], p[2] * k, p[3] * k, lo < 3 ? 0 : 3.05, lo + 0.02, CONC_D);
       for (let q = 0; q < 8; q++) { const f = q / 8, y = up - 0.15 - (up - 0.15 - lo - 0.3) * f; box(C, a[0] + 3.5 * f, a[0] + 3.5 * (f + 0.14), 28.4 * k, to - 0.25 * k, y - 0.32, y, CONC_D); }
       // the way in from the balcony: a dark glazed front between concrete walls
       glass([69.4, 19.2 * k], [69.4, 26 * k], lo + 0.3, lo + 2.9, 1, 0);
@@ -298,7 +304,7 @@ export default function aula({ building, solidMat }) {
   // students and the ducks can pass underneath.
   const ring = pts => ccw(pts.map(p => at(...p))), rect = (s0, s1, t0, t1) => ring([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]);
   const over = (id, r, lo, hi) => ({ id, rings: [r], base: y0 + lo, minY: y0 + lo, mh: lo, top: y0 + hi, h: hi - lo });
-  const front = at(110.2, 0);
+  const front = at(110.2, 0); delete building.passages; // the mapped paths run in under the hall and on through its glass front: what hangs over them has mh
   return {
     object: group,
     rings: [ring([[IN, -26], [IN, 26], [69, 26], [69, 19], [76, 19], [76, 12], [68.4, 12], [68.4, -12], [76, -12], [76, -19], [69, -19], [69, -26]])],
@@ -307,7 +313,7 @@ export default function aula({ building, solidMat }) {
       over('aula-bowl', ring([...line, [76, 12], [76, -12]]), 3.8, 14), over('aula-halls', rect(0, IN, -26, 26), 3.3, 10.5),
       ...[-1, 1].flatMap(k => [
         over(`aula-wing${k}`, rect(4.3, 69, 26 * k, 30.3 * k), 3.3, 11.1), over(`aula-balcony${k}`, rect(69, 77.5, 19 * k, 30.6 * k), 2.7, 7.1),
-        { id: `aula-leg${k}`, rings: [rect(98.4, 101.4, 7 * k - 1.5, 7 * k + 1.5)], base: y0, top: y0 + 6, h: 6 },
+        { id: `aula-doorframe${k}`, rings: [rect(IN - 1.6, IN, 1.45 * k, 1.95 * k)], base: y0, top: y0 + 4.5, h: 4.5 }, ...PIERS.map((p, i) => ({ id: `aula-pier${k}${i}`, rings: [rect(p[0], p[1], p[2] * k, p[3] * k)], base: y0, top: y0 + 2.75, h: 2.75 })), { id: `aula-leg${k}`, rings: [rect(98.4, 101.4, 7 * k - 1.5, 7 * k + 1.5)], base: y0, top: y0 + 6, h: 6 },
         { id: `aula-end${k}`, rings: [rect(IN - 1.7, IN, 26 * k, 25.4 * k)], base: y0, top: y0 + 9, h: 9 },
       ]),
       ...[-17.6, -9.4, 9.4, 17.6].map(t => ({ id: `aula-prop${t}`, rings: [rect(IN - 2.3, IN - 0.9, t - 0.3, t + 0.3)], base: y0, top: y0 + 6, h: 6 })),

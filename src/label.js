@@ -13,7 +13,8 @@ export function panelMaterial(texture, glow = 0) {
   });
 }
 export function canvasPanel(w, h, draw, { px = 128, glow = 0 } = {}) { // draw(ctx, width, height) in pixels
-  const c = document.createElement('canvas'); c.width = Math.min(2048, Math.ceil(w * px)); c.height = Math.min(1024, Math.ceil(h * px));
+  px = Math.min(px, 2048 / w, 1024 / h); // long lettering: coarser, not cut off
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * px); c.height = Math.ceil(h * px);
   const ctx = c.getContext('2d'); draw(ctx, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), panelMaterial(t, glow)); m.layers.set(1);

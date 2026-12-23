@@ -41,7 +41,7 @@ import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
+import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, EWI_FLOOR, EWI_RACK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 
 const $ = id => document.getElementById(id);
@@ -96,7 +96,8 @@ async function main() {
   for (const p of data.paths) { if (PATH_WIDTH[p.id]) p.w = PATH_WIDTH[p.id]; if (PATH_STYLE[p.id]) p.col = PATH_STYLE[p.id]; }
   // the grounds of X (sports/courts.js draws the courts themselves)
   for (const a of data.areas) if (GROUNDS.has(a.id)) { a.k = 'court'; if (['w149267263', 'w28326876', 'w28326877', 'w149267264'].includes(a.id)) a.tone = '#6fae58'; if (a.id === 'w737860416') a.tone = '#dcc694'; }
-  data.areas.push({ k: 'paving', id: 'ide-square', rings: IDE_SQUARE }, { k: 'paving', id: 'aula-floor', rings: [AULA_FLOOR] }); data.trees.push(-237, -285);
+  data.areas.push({ k: 'paving', id: 'ide-square', rings: IDE_SQUARE }, { k: 'paving', id: 'aula-floor', rings: [AULA_FLOOR] }, { k: 'paving', id: 'ewi-floor', rings: [EWI_FLOOR] }); data.trees.push(-237, -285);
+  for (const p of data.props) if (p[0] === 'rack' && Math.hypot(p[1] - EWI_RACK[0], p[2] - EWI_RACK[1]) < 0.5) [p[1], p[2], p[3]] = [EWI_RACK[2], EWI_RACK[3], 24];
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
   data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) });
@@ -274,7 +275,7 @@ async function main() {
     trialOf('echo', 'Library to Echo', [pt('library', -40), sE]),
     trialOf('tour', 'Grand tour', [freeNear(18, -8, 20), sA, pt('library', -40), sE, pt('x', -60), pt('citg', -45), freeNear(4, -14, 20)]),
   ].filter(Boolean);
-  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, count: MOBILE ? 9 : 26, fine: !MOBILE });
+  const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, count: MOBILE ? 6 : 14, fine: !MOBILE });
   scene.add(people.group);
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
@@ -669,7 +670,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { env, scene, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, net, props, animals, ground, tram, crowd, sports, guide, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });

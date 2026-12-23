@@ -2,9 +2,11 @@
 // extruded building with that id is skipped (buildings.js). A builder returns { object, rings?, solids?, surface? }:
 //   rings    replaces the footprint used for collision (e.g. the Aula: you can walk under the overhang)
 //   solids   extra collision blocks { rings, base, top } (the Library cone, the Aula's raised box)
+//   hollow   the footprint itself stops nobody, only the solids do (on columns, or drawn part by part)
 //   surface  (x, z) => height or null: walkable ground over the footprint (the Library's grass roof)
 import * as THREE from 'three';
 import { solidMaterial } from '../look.js';
+import { hollow } from '../geom.js';
 import eemcs from './eemcs.js';
 import library from './library.js';
 import aula from './aula.js';
@@ -12,7 +14,7 @@ import echo from './echo.js';
 import x, { culture } from './x.js';
 import ide from './ide.js';
 import citg from './citg.js';
-import skybridge from './skybridge.js';
+import skybridge, { aulaBridge, labBridge } from './skybridge.js';
 import threeme from './threeme.js';
 import bkcity from './bkcity.js';
 import pulse from './pulse.js';
@@ -26,6 +28,8 @@ export const LANDMARKS = {
   w551121051: { key: 'eemcs', build: eemcs },
   w60302729: { key: 'library', build: library },
   w44383989: { key: 'aula', build: aula },
+  w910108086: { key: 'appsci', build: aulaBridge, part: true },
+  w404284711: { key: 'nanolab', build: labBridge, part: true },
   w886526035: { key: 'echo', build: echo },
   w779656995: { key: 'x', build: x },
   w44385979: { key: 'x', build: culture, part: true },
@@ -73,7 +77,7 @@ export function buildLandmarks(records, heightAt) {
       res.object.name = `landmark:${L.key}`;
       res.object.traverse(o => { if (o.isMesh) o.geometry.computeBoundingSphere(); });
       group.add(res.object);
-      if (res.rings) rec.rings = res.rings;
+      if (res.rings) rec.rings = res.rings; if (res.hollow) hollow(rec);
       for (const s of res.solids || []) solids.push(s);
       if (res.surface) { rec.walkable = true; surfaces.push(res.surface); }
       if (!L.part) byKey[L.key] = { rec, res };

@@ -10,7 +10,7 @@
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
 import * as THREE from 'three';
 import { U, LIGHT, FOG, GLASS, palette } from './look.js';
-import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, inside as insideRings } from './geom.js';
+import { toPts, hash, area, Grid, clipConvex, corridorQuad, passageInteriors, findPassages, hollow, inside as insideRings } from './geom.js';
 
 const CHUNK = 250;
 let lite = false; // the city beyond the map: plain roofs, no chimneys, dormers or plant rooms
@@ -306,6 +306,10 @@ export function buildBuildings(data, heightAt, skip = new Set(), opts = {}) {
     (host.parts ||= []).push({ ...pt, rings, area: Math.abs(area(r0)) });
   }
 
+  // a building that is raised in all its parts (a footbridge between two others) stands nowhere on the ground: it does not
+  // stop anybody there, and has no passage through it
+  for (const r of records) if (!r.mh && r.parts?.length && r.parts.every(p => p.mh) && r.parts.reduce((s, p) => s + p.area, 0) > 0.85 * Math.abs(area(r.rings[0]))) { r.mh = Math.min(...r.parts.map(p => p.mh)); r.minY = r.base + r.mh; delete r.passages; }
+
   // pass 2: geometry
   for (const rec of records) {
     const b = rec.src, base = rec.base, P = rec.passages;
@@ -338,6 +342,10 @@ export function buildBuildings(data, heightAt, skip = new Set(), opts = {}) {
       const foot = rec.mh ? base + rec.mh : rec.foot;
       extrude(B, rec.rings, base, foot, rec.top, rec.h, wall, styleFor(b.h - (rec.mh || 0), b.lv, b.id), b.roof, small, P, j, b.id, rec);
       if (rec.mh) cap(B, rec.rings, foot, wall.map(c => c * 0.7), -1);
+    }
+    if (replace && !rec.mh) { // the parts are what stands there
+      for (const pt of parts) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of pt.rings[0]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } const h = pt.h ?? b.h; grid.add({ id: pt.id, rings: pt.rings, base, top: base + h, h, passages: P, ...(pt.mh ? { mh: pt.mh, minY: base + pt.mh } : {}) }, x0, z0, x1, z1); }
+      hollow(rec);
     }
     for (const pt of parts) {
       const h = pt.h ?? b.h;

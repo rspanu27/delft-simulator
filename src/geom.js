@@ -109,6 +109,11 @@ export function corridorQuad(p, ext = 0.4) {
   return [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
 }
 
+// A building whose outline is not what stands on the ground (it rests on columns, or is drawn part by part): the record
+// keeps its outline for maps and signs but stops nobody; what does stand there goes in as solids of its own.
+export function hollow(rec) { rec.mh = 99; rec.minY = 1e6; }
+export const post = (id, x, z, r, y, h) => ({ id, rings: [[[x - r, z - r], [x - r, z + r], [x + r, z + r], [x + r, z - r]]], base: y, top: y + h, h }); // a column
+
 // Is (x, z) inside one of a building's passages? Returns the headroom there, or 0.
 export function passageAt(rec, x, z) {
   if (!rec.passages) return 0;

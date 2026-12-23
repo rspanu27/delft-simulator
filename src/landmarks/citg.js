@@ -6,7 +6,7 @@
 // Footprint: OSM w253721837; heights from its building parts (wings 10 m, north block 24 m, slab 26.7 m).
 import * as THREE from 'three';
 import { walls, cap, band, merge, ccw, offset, frame, tris, NOGRID, gridMaterial, std, passageParts, stick } from './kit.js';
-import { inside } from '../geom.js';
+import { inside, post } from '../geom.js';
 import { edgeOf, placer, flag, totem, lit, planter } from './detail.js';
 
 const SPANDREL = '#7c6f63';
@@ -82,11 +82,12 @@ export default function citg({ building, solidMat }) {
   }
   for (const r of [ring, slab]) S.push(...passageParts([r], ways, y0 - 0.3, y0, '#8a8178'));
   // the open ground floor where Stevinweg runs under the slab: a row of columns either side
+  const columns = [];
   for (const p of building.passages || []) {
     const L = Math.hypot(p.bx - p.ax, p.bz - p.az), ux = (p.bx - p.ax) / L, uz = (p.bz - p.az) / L;
     for (let t = 3; t < L - 1; t += 6) for (const sd of [-1, 1]) {
       const x = p.ax + ux * t - uz * (p.hw - 0.4) * sd, z = p.az + uz * t + ux * (p.hw - 0.4) * sd;
-      if (inside([ring], x, z)) S.push(std(new THREE.BoxGeometry(0.7, p.clear, 0.7).translate(x, y0 + p.clear / 2, z), '#8f877c'));
+      if (inside([ring], x, z)) { S.push(std(new THREE.BoxGeometry(0.7, p.clear, 0.7).translate(x, y0 + p.clear / 2, z), '#8f877c')); columns.push(post('ceg-column', x, z, 0.35, y0, p.clear)); }
     }
   }
   // the "23" by the entrance, on the slab's west face near the north end
@@ -96,6 +97,9 @@ export default function citg({ building, solidMat }) {
   // the way in, between the two lecture-hall blocks (photos): the faculty's name on the slab, a wall of coloured glass, the
   // column with the building's number, flags, two-storey bike racks under the overhang, lamps everywhere
   const M = [], more = [], lot = (id, x, z, r, h) => more.push({ id, rings: [ccw([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]])], base: y0, top: y0 + h, h });
+  // what is drawn reaches past the mapped footprint: the slab, the cube and the lecture halls stop people at their own walls
+  more.push({ id: 'ceg-slab', rings: [slab], base: y0, top: y0 + 22.9, h: 22.9, passages: ways }, { id: 'ceg-cube', rings: [north], base: y0, top: y0 + 24, h: 24, passages: ways });
+  for (const pt of building.parts || []) if (pt.id === 'w775001004' || pt.id === 'w775001005') more.push({ id: 'ceg-hall', rings: [offset(ccw(pt.rings[0].map(q => [...q])), 0.3)], base: y0, top: y0 + 10.1, h: 10.1, passages: ways });
   {
     const w = edgeOf(at(82, 72.2), at(44, 72.2)), flip = w.n[0] > 0 ? edgeOf(at(44, 72.2), at(82, 72.2)) : w, put = placer(S, flip, y0), L = flip.L;
     M.push(lit('Civil Engineering', 1.05, flip, L / 2, 1.14, y0 + 11.15, { color: '#f2f0ea', weight: 700, glow: 0.9 }), lit('and Geosciences', 1.05, flip, L / 2, 1.14, y0 + 7.55, { color: '#f2f0ea', weight: 700, glow: 0.9 }));
@@ -126,5 +130,5 @@ export default function citg({ building, solidMat }) {
   const group = new THREE.Group();
   group.add(new THREE.Mesh(merge(CUBE), cubeMat));
   group.add(new THREE.Mesh(merge(S), solidMat), new THREE.Mesh(merge(G), glassMat), ...M);
-  return { object: group, solids: more };
+  return { object: group, solids: [...more, ...columns] };
 }

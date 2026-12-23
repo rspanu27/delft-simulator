@@ -13,6 +13,8 @@ import { edgeOf, placer, front, railing, lit, totem, box, pole } from './detail.
 const base = makeParted({
   wall: '#a9a69e', roof: '#7f7e7a', trim: '#b4b1a9', plinth: [1.1, '#4a4543'], attic: [3.0, '#43474b'],
   cell: [1.95, 3.5], glass: [0.7, 0.82], frameHex: '#4e5356', glassHex: '#4a555d', lit: 0.5, variety: 0.2, varietyHex: '#cfcfc9',
+  // the front toward the park: four blocks standing 3 m out from recesses with the stairs (in the outline, not among the parts)
+  more: [{ id: 'tnw-front', h: 18.6, ring: [[33.2, -118.7], [28.6, -116.8], [14.6, -149.4], [17.4, -151.3], [15.4, -156.1], [12.0, -155.5], [-1.3, -186.3], [1.7, -188.2], [-0.5, -193.1], [-3.9, -192.3], [-16.5, -221.7], [-13.7, -223.7], [-15.7, -228.5], [-19.2, -227.8], [-33.5, -261.1], [-29.5, -262.8], [-23.1, -265.6], [35.0, -119.6]] }],
   margin: 1.6, blank: 14.5, infill: 0.3, infillHex: '#84827c', bars: [1, 2], deep: 0.24, // gable ends are blank concrete
 });
 // the recesses in the west front, from their right end to their left end seen from the park; the first is the main way in
@@ -37,6 +39,6 @@ export default function appsci(ctx) {
   }
   for (const p of res.parts) if (p.h > 10 && !p.mh) { const F = frame(p.ring); if (F.L < 16) continue; for (let k = 0, s = -F.L / 2 + 7; s < F.L / 2 - 6; s += 9.5, k++) { const [x, z] = F.world(s, (k % 3 - 1) * F.W * 0.14), t = y0 + p.h + 3; if (k % 3 === 2) { pole(S, x, t, t + 1.5, z, 0.28, '#b9bdbf', 12); pole(S, x, t + 1.5, t + 1.7, z, 0.36, '#8f9598', 12); } else { box(S, x, t + 0.65, z, 1.7, 1.3, 2.6, F.yaw, k % 2 ? '#a9adaf' : '#979c9f'); box(S, x, t + 1.34, z, 1.3, 0.08, 2.0, F.yaw, '#5d6265'); } } } // ventilation: a laboratory breathes a lot
   res.group.add(new THREE.Mesh(merge(S), ctx.solidMat), clearGlass(null, 0, 0, { list: G }), ...M);
-  return { object: res.object, solids };
+  return { object: res.object, solids: [...res.solids, ...solids], hollow: true };
 }
 const STATUE = [-33, -221];
