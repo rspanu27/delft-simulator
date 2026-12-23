@@ -90,7 +90,7 @@ export function createPlayer({ camera, dom, world, look }) {
     }
   }
   const camSolid = (x, y, z) => y < world.heightAt(x, z) + 0.25 || [...world.grid.at(x, z)].some(b => y < (b.walkable ? -1e9 : b.top + 0.6) && y > (b.minY ?? b.base) - (b.minY ? 0.3 : 1) && !(passageAt(b, x, z) > y - b.base + 0.4) && inside(b.rings, x, z))
-    || world.surfaces.some(f => { const h = f(x, z, y); return h !== null && y < h + 0.3; })
+    || world.surfaces.some(f => { const h = f(x, z, y); return (h !== null && y < h + 0.3) || !!f.solidAt?.(x, z, y); })
     || (y < 3.4 && st.mode !== 'ride' && !!world.crowd?.inBox(x, z, 0.2));   // not inside a tram
 
   // ---- actions (main.js decides when they apply)

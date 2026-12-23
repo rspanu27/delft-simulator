@@ -306,11 +306,12 @@ export default function library({ building, solidMat }) {
   }
   S.push(std(new THREE.TorusGeometry(R1 * 0.52, 0.05, 4, 32).rotateX(Math.PI / 2).translate(coneX, topY + (apex - topY) * 0.48, coneZ), '#a9b0b4')); // one ring ties the bars
   // the ring of glass between the cone and the lawn, a low kerb round it and a railing; the cone itself stops you from the roof up
-  { const P = [], N = [], UV = [], nR = 48, at = (r, g, up) => { const x = coneX + Math.cos(g) * r, z = coneZ + Math.sin(g) * r; return [x, h(x, z) + up, z]; };
+  { const skin = g => { let r = 11; for (let q = 0; q < 4; q++) r = CONE.r(h(coneX + Math.cos(g) * r, coneZ + Math.sin(g) * r) - y0) - 0.03; return r; }; // where the glass meets the cone: nothing may come through to the inside
+    const P = [], N = [], UV = [], nR = 48, at = (r, g, up) => { const x = coneX + Math.cos(g) * r, z = coneZ + Math.sin(g) * r; return [x, h(x, z) + up, z]; };
     for (let k = 0; k < nR; k++) {
-      const g0 = k / nR * Math.PI * 2, g1 = (k + 1) / nR * Math.PI * 2, gm = (g0 + g1) / 2, side = [Math.cos(gm), 0, Math.sin(gm)], q = [at(10.4, g0, 0.03), at(CONE.ring, g0, 0.03), at(CONE.ring, g1, 0.03), at(10.4, g1, 0.03)];
+      const g0 = k / nR * Math.PI * 2, g1 = (k + 1) / nR * Math.PI * 2, gm = (g0 + g1) / 2, side = [Math.cos(gm), 0, Math.sin(gm)], q = [at(skin(g0), g0, 0.03), at(CONE.ring, g0, 0.03), at(CONE.ring, g1, 0.03), at(skin(g1), g1, 0.03)];
       for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...q[j]); N.push(0, 1, 0); UV.push(NOGRID, NOGRID); }
-      S.push(stick(at(CONE.ring + 0.1, g0, 0.1), at(CONE.ring + 0.1, g1, 0.1), 0.24, 0.36, '#e4e3dd', side), stick(at(10.6, g0, 0.05), at(CONE.ring, g0, 0.05), 0.05, 0.06, '#dfe3e4', [0, 1, 0]));
+      S.push(stick(at(CONE.ring + 0.1, g0, 0.1), at(CONE.ring + 0.1, g1, 0.1), 0.24, 0.36, '#e4e3dd', side), stick(at(skin(g0), g0, 0.05), at(CONE.ring, g0, 0.05), 0.05, 0.06, '#dfe3e4', [0, 1, 0]));
       S.push(stick(at(CONE.ring + 0.1, g0, 1.05), at(CONE.ring + 0.1, g1, 1.05), 0.05, 0.05, '#8e9497', side), stick(at(CONE.ring + 0.1, g0, 0.62), at(CONE.ring + 0.1, g1, 0.62), 0.025, 0.025, '#8e9497', side), stick(at(CONE.ring + 0.1, g0, 0), at(CONE.ring + 0.1, g0, 1.05), 0.04, 0.04, '#8e9497', side));
       const block = (r0, r1, low, high, id) => { const c = [at(r0, g0, 0), at(r1, g0, 0), at(r1, g1, 0), at(r0, g1, 0)], hs = c.map(v => v[1]); coneSolids.push({ id: `library-${id}-${k}`, rings: [ccw(c.map(v => [v[0], v[2]]))], base: Math.min(...hs) - low, minY: Math.min(...hs) - low, mh: 99, top: high ?? Math.max(...hs) + 1.05, h: (high ?? Math.max(...hs) + 1.05) - Math.min(...hs) + low }); };
       const rk = CONE.r(h(coneX + Math.cos(gm) * 11, coneZ + Math.sin(gm) * 11) - y0); block(rk - 0.3, rk + 0.03, 0.25, topY, 'cone'); block(CONE.ring, CONE.ring + 0.2, 0.25, null, 'ring');
@@ -352,6 +353,7 @@ export default function library({ building, solidMat }) {
       if (sv >= s1 - 0.1 && sv <= s1 + 2.4 && tv >= Math.min(ta, tb) && tv <= Math.max(ta, tb)) return h(...a);
       return null;
   };
+  surface.solidAt = (x, z, y) => inside([ring], x, z) && hall.solidAt(x, z, y);
   surface.low = (x, z, y) => inside([ring], x, z) && stepH(x, z) === null && hall.low(x, z, y);
   return {
     object: group, surface, update, floor: y0 + F, seats: hall.seats, people: hall.people, onLawn: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && y > h(x, z) - 0.5, indoors: (x, y, z) => inside([ring], x, z) && stepH(x, z) === null && hall.place(x, z, y) !== null,

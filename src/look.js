@@ -130,8 +130,8 @@ vec3 libLight(vec3 albedo, vec3 n, vec3 wp, float u, float v, float r) {
   float day = 1.0 - uNight, y = wp.y - uLibY, below = ${n3(HMAX - TILE)} - ${n3(HMAX / U0)} * u - y;
   vec3 l = mix(vec3(0.45, 0.435, 0.42), vec3(0.78, 0.76, 0.735), clamp(0.5 + 0.5 * n.y, 0.0, 1.0)) + vec3(0.16, 0.08, 0.02) * max(-n.y, 0.0) * smoothstep(11.0, 1.0, y - 1.3);
   l *= mix(0.93, 1.0, abs(dot(n.xz, uLib.zw))) * mix(vec3(0.92, 0.84, 0.72), vec3(1.0), day);
-  float ring = abs(r - 12.2), glass = max(90.2 - 0.5005 * u - v, 0.0);
-  l += day * vec3(0.86, 0.95, 1.05) * (0.8 * exp(-ring * 0.3) * exp(-max(below, 0.0) * 0.3) * (0.6 + 0.4 * abs(n.y)) + 0.22 * exp(-glass * 0.12) + (y > ${n3(RINGS[0] - SLAB)} ? (0.05 + 0.018 * y) * smoothstep(12.0, 6.0, r) : 0.0));
+  float ring = abs(r - 12.2), glass = max(90.2 - 0.5005 * u - v, 0.0), inCone = step(${n3(RINGS[0] - SLAB)}, y) * step(r, ${n3(CONE.r0 - 0.14)} - ${n3(CONE.k)} * (y - ${n3(CONE.y0)})); // in the cone: lamps, no daylight from the ring round it
+  l += day * vec3(0.86, 0.95, 1.05) * (0.8 * exp(-ring * 0.3) * exp(-max(below, 0.0) * 0.3) * (0.6 + 0.4 * abs(n.y)) * (1.0 - inCone) + 0.22 * exp(-glass * 0.12) + (y > ${n3(RINGS[0] - SLAB)} ? (0.05 + 0.018 * y) * smoothstep(12.0, 6.0, r) : 0.0)) + inCone * vec3(0.17, 0.155, 0.13);
   float skin = step(10.0, r) * step(r, 12.9) * step(abs(n.y), 0.5);
   if (skin > 0.5) l *= mix(0.74, 1.0, smoothstep(${n3(RINGS[0] - SLAB)}, 10.6, y) + step(y, ${n3(RINGS[0] - SLAB - 0.1)})); // the skin of the cone: darker toward its lower edge
   return albedo * (l * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.45, y - ${n3(F)})) * (1.0 - max(n.y, 0.0))) + uSunTint * 0.35 * day * (1.0 - skin) * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
