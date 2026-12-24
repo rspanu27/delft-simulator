@@ -419,16 +419,18 @@
     #panel-custom { place-items: end center; background: none; }           /* bottom half: the student shows above */
     #panel-custom > .box { max-height: 54vh; width: 100vw; border-radius: 16px 16px 0 0; padding-bottom: calc(20px + var(--safe-b)); }
     #mini, #compass { width: 120px; height: 120px; top: calc(14px + var(--safe-t)); bottom: auto; }
-    #clock { top: calc(142px + var(--safe-t)); }
+    #place { left: calc(50% - 38px); max-width: calc(100vw - 212px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; } /* between the menu button and the map */
+    #clock { top: calc(142px + var(--safe-t)); } .online #clock { flex-wrap: wrap; justify-content: center; gap: 1px 8px; max-width: 132px; box-sizing: border-box; } #online { flex-basis: 100%; } /* the number of players on a line of its own */
     #tbtns { right: calc(18px + var(--safe-r)); }
     #keys { display: none; }
     #prompt { bottom: calc(180px + var(--safe-b)); }
-    #toasts { top: calc(190px + var(--safe-t)); left: 12px; right: 12px; align-items: stretch; }
+    #toasts { top: calc(200px + var(--safe-t)); left: 12px; right: 12px; align-items: stretch; }
     .toast { max-width: none; }
     #guide { top: calc(66px + var(--safe-t)); left: 12px; width: calc(100vw - 164px); padding: 10px 12px; font-size: 13px; } #guide h4 { font-size: 15px; } #guide p { margin-bottom: 8px; line-height: 1.4; } #guide .gb { padding: 6px 9px; font-size: 12px; }
-    #polaroid { width: 128px; padding: 7px 7px 24px; right: 14px; top: calc(196px + var(--safe-t)); }
-    .guiding #toasts { top: auto; bottom: calc(230px + var(--safe-b)); } .guiding.playing #guide { top: calc(120px + var(--safe-t)); }
+    #polaroid { width: 128px; padding: 7px 7px 24px; right: 14px; top: calc(202px + var(--safe-t)); }
+    .guiding #toasts { top: auto; bottom: calc(230px + var(--safe-b)); } .guiding.playing #guide, .online.touch #guide { top: calc(120px + var(--safe-t)); } /* below the chat button */
   }
+  @media (min-width: 761px) { .touch #guide { left: calc(72px + var(--safe-l)); } .touch.guiding #place, .touch #keys { display: none; } .touch #prompt { bottom: calc(158px + var(--safe-b)); } } /* tablets, phones on their side: beside the round buttons */
 </style>
 </head>
 <body>
