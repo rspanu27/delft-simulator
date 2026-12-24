@@ -1,16 +1,21 @@
 // edgeline.js: where the walkable campus ends. Delft gives it a real edge almost all the way round: the Schie in the
-// west, the Rijn-Schiekanaal round the old town in the north-west, the Vaart in the north-east, the ditch along the
-// A13 and the canals of the Technopolis in the east and south. The line runs down the middle of that water; only a few
-// short stretches cross land (edge.js decides what stands there). Local metres, clockwise from the Kolk.
+// west, the Rijn-Schiekanaal round the old town in the north-west, the canals of the Technopolis in the south. In the east
+// it ends just past Julianalaan and Schoemakerstraat: along the ponds and the canal beside the road where there is water,
+// and in the front row of houses where there is none. The line runs down the middle of the water; the short stretches
+// across land are closed by edge.js. Local metres, clockwise from the Kolk.
 export const EDGE = [
   // the Rijn-Schiekanaal, round the old town to the Oostpoort
   [-893, -690], [-876, -717], [-787, -779], [-707, -837], [-626, -898], [-560, -936], [-510, -977], [-427, -1037], [-366, -1089], [-333, -1156], [-336, -1250], [-323, -1278],
-  // the Vaart
-  [-264, -1277], [-239, -1271], [-169, -1313], [-81, -1369], [-52, -1340], [-53, -1317], [-34, -1203], [133, -1145], [206, -1112], [274, -1074], [378, -1010], [423, -976], [459, -934], [558, -793], [574, -791],
-  // the ditch along the motorway
-  [631, -771], [645, -745], [660, -731], [690, -697], [713, -650], [748, -552], [785, -432], [829, -265], [854, -150], [872, -44],
-  // round the Delftechpark
-  [846, 15], [866, 128], [809, 174], [807, 223], [838, 296], [568, 405], [556, 405],
+  // the Vaart, and over Oostpoortweg to the old moat
+  [-264, -1277], [-239, -1271], [-206, -1257],
+  // the front row of houses along Julianalaan
+  [-196, -1229], [-220, -1214], [-165, -1147], [-140, -1130], [-104, -1074], [-122, -1060], [-144, -1053], [-134, -954], [-110, -942], [-125, -925],
+  // the ponds behind Charlotte de Bourbonstraat
+  [-104, -888], [-92, -878], [-75, -863], [-60, -857], [-15, -852], [20, -855], [38, -840], [38, -794], [32, -764], [24, -722],
+  // the front row of houses along Schoemakerstraat
+  [58, -704], [56, -690], [60, -683], [67, -680], [74, -652], [107, -620], [118, -595], [133, -571], [140, -551], [156, -507], [161, -497], [200, -407], [221, -381], [235, -354], [249, -317], [262, -286],
+  // the canal beside Schoemakerstraat, past the Ridge and the Delftechpark
+  [275, -265], [273, -253], [292, -211], [302, -185], [320, -143], [339, -101], [401, 22], [433, 112], [438, 125], [442, 135], [445, 143], [449, 151], [465, 181], [491, 243], [503, 275], [517, 305], [556, 405],
   // the east side of Schoemakerstraat, over the Kruithuisweg
   [572, 440], [668, 690], [690, 742], [628, 744],
   // the water round the reactor institute and the proton clinic, and the ring canals of the Technopolis

@@ -327,7 +327,7 @@ async function main() {
   let bannerT = 0;
   function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
   const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info', 'panel-credits', 'panel-online'];
-  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); if (id === 'panel-online') social.list(); };
+  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') openMap(); if (id === 'panel-settings') fillSettings(); if (id === 'panel-online') social.list(); };
   const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); $('title').classList.remove('dim'); };
   const anyPanel = () => panels.some(p => !$(p).classList.contains('hidden'));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
@@ -428,11 +428,8 @@ async function main() {
     }
     return [p.cx, p.cz];
   }
-  if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap the map to travel there');
-  $('bigmap').addEventListener('click', e => {
-    const r = $('bigmap').getBoundingClientRect(), w = map.bigToWorld(e.clientX - r.left, e.clientY - r.top);
-    if (w) { guide.note('travel'); travelTo(...w); }
-  });
+  if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap to travel there. Pinch to zoom, drag to move.');
+  const openMap = map.bigControls({ redraw: drawBig, zoomIn: $('z-in'), zoomLess: $('z-out'), whole: $('z-all'), pick: (x, z) => { guide.note('travel'); travelTo(x, z); } });
 
   const guide = createGuide({ mobile: MOBILE, player, env, settings, sports, challenges, places: guidePlaces(), travel: travelTo, openPanel, isOpen: id => !$(id).classList.contains('hidden'), groundAt: (x, z) => Math.max(heightAt(x, z), ...landmarks.surfaces.map(f => f(x, z) ?? 0)), scene, audio });
   // ---- interactions
@@ -527,7 +524,7 @@ async function main() {
   $('m-lang').addEventListener('click', e => { const l = e.target.dataset?.l; if (l) { settings.lang = l; save(); applyLang(); } });
   function applyLang() { // every text that is on the screen right now
     setLang(settings.lang); $('keys').innerHTML = KEYS.replace(/<\/span>([a-z]+)/g, (m, w) => `</span>${_t(w)}`); playLabel(); guide.redraw();
-    if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap the map to travel there');
+    if (MOBILE) document.querySelector('#panel-map .legend b').textContent = _t('Tap to travel there. Pinch to zoom, drag to move.');
     placeAt = streetAt = 0;
   }
   function play() {
@@ -715,7 +712,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { clock, audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { clock, map, audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { // an error in one frame may not stop all the next ones

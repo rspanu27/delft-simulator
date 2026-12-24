@@ -1,5 +1,7 @@
 // map.js: the minimap and the full map. The whole campus is painted once into an offscreen canvas from the same
 // data and palette as the ground; each frame the minimap only blits a rotated crop of it, plus markers.
+// The full map shows the whole walkable campus. Players zoom in on it (wheel, pinch, buttons) and drag it around; that
+// changes nothing but this map. Zoomed in, what is in view is painted once more, in the detail the screen can show.
 import { palette } from './look.js';
 import { toPts } from './geom.js';
 
@@ -7,30 +9,34 @@ export function createMap({ data, field, mini, big, edge = null }) {
   const ppm = matchMedia('(pointer: coarse)').matches ? 0.6 : 1.0; // pixels per metre in the base map
   const W = Math.ceil(field.W * ppm), D = Math.ceil(field.D * ppm);
   const base = document.createElement('canvas'); base.width = W; base.height = D;
-  const c = base.getContext('2d');
   const X = x => (x - field.x0) * ppm, Z = z => (z - field.z0) * ppm;
-  const ring = r => { c.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) c.lineTo(X(p[0]), Z(p[1])); c.closePath(); };
-  const line = pts => { c.moveTo(X(pts[0][0]), Z(pts[0][1])); for (const q of pts) c.lineTo(X(q[0]), Z(q[1])); };
-  c.fillStyle = '#a9c08a'; c.fillRect(0, 0, W, D);
   const col = { grass: '#93bd6c', park: '#8fbb68', wood: '#6f9d55', pitch: '#86bf61', court: '#c98a63', paving: '#d7d1c4', water: '#6aa3b3' };
-  for (const k of ['grass', 'park', 'wood', 'pitch', 'court', 'paving', 'water']) {
-    for (const a of data.areas) if (a.k === k) { c.fillStyle = a.tone || col[k]; c.beginPath(); a.rings.map(toPts).forEach(ring); c.fill('evenodd'); }
+  // paint the campus at s pixels to the metre. X, Z: metres to pixels; all: a box around the whole picture, in pixels;
+  // see(points): is this in the picture? thin: how wide the finest lines are
+  function paint(c, s, X, Z, all, see = () => true, thin = 1) {
+    const ring = r => { c.moveTo(X(r[0][0]), Z(r[0][1])); for (const p of r) c.lineTo(X(p[0]), Z(p[1])); c.closePath(); };
+    const line = pts => { c.moveTo(X(pts[0][0]), Z(pts[0][1])); for (const q of pts) c.lineTo(X(q[0]), Z(q[1])); };
+    c.fillStyle = '#a9c08a'; c.fillRect(...all);
+    for (const k of ['grass', 'park', 'wood', 'pitch', 'court', 'paving', 'water']) {
+      for (const a of data.areas) if (a.k === k && see(a.rings[0])) { c.fillStyle = a.tone || col[k]; c.beginPath(); a.rings.map(toPts).forEach(ring); c.fill('evenodd'); }
+    }
+    c.lineCap = c.lineJoin = 'round';
+    c.strokeStyle = col.water;
+    for (const w of data.waterways || []) if (see(w.p)) { c.lineWidth = w.w * s; c.beginPath(); line(toPts(w.p)); c.stroke(); }
+    for (const k of ['walk', 'road', 'cycle', 'path', 'steps']) {
+      c.strokeStyle = { walk: '#dcd6ca', road: '#f4f1ea', cycle: '#d98b7d', path: '#e9e4d8', steps: '#e9e4d8' }[k];
+      for (const p of data.paths) if (p.k === k && see(p.p)) { c.lineWidth = Math.max(thin, p.w * s * (k === 'road' ? 1.1 : 1)); c.beginPath(); line(toPts(p.p)); c.stroke(); }
+    }
+    c.strokeStyle = '#6d6f73'; c.lineWidth = Math.max(1.5 * thin, 2.5 * s);
+    for (const t of data.tram || []) if (see(t.p)) { c.beginPath(); line(toPts(t.p)); c.stroke(); }
+    c.fillStyle = '#b9b2a6'; c.strokeStyle = '#8f887c'; c.lineWidth = thin;
+    for (const b of data.buildings) if (see(b.rings[0])) { c.beginPath(); b.rings.map(toPts).forEach(ring); c.fill('evenodd'); c.stroke(); }
+    if (edge) { // beyond the edge of campus the map is faded
+      c.fillStyle = 'rgba(236,238,228,.55)'; c.beginPath(); c.rect(...all); ring(edge); c.fill('evenodd');
+      c.strokeStyle = 'rgba(12,35,64,.55)'; c.lineWidth = 2.5 * s; c.setLineDash([9 * s, 6 * s]); c.beginPath(); ring(edge); c.stroke(); c.setLineDash([]);
+    }
   }
-  c.lineCap = c.lineJoin = 'round';
-  c.strokeStyle = col.water;
-  for (const w of data.waterways || []) { c.lineWidth = w.w * ppm; c.beginPath(); line(toPts(w.p)); c.stroke(); }
-  for (const k of ['walk', 'road', 'cycle', 'path', 'steps']) {
-    c.strokeStyle = { walk: '#dcd6ca', road: '#f4f1ea', cycle: '#d98b7d', path: '#e9e4d8', steps: '#e9e4d8' }[k];
-    for (const p of data.paths) if (p.k === k) { c.lineWidth = Math.max(1, p.w * ppm * (k === 'road' ? 1.1 : 1)); c.beginPath(); line(toPts(p.p)); c.stroke(); }
-  }
-  c.strokeStyle = '#6d6f73'; c.lineWidth = Math.max(1.5, 2.5 * ppm);
-  for (const t of data.tram || []) { c.beginPath(); line(toPts(t.p)); c.stroke(); }
-  c.fillStyle = '#b9b2a6'; c.strokeStyle = '#8f887c'; c.lineWidth = 1;
-  for (const b of data.buildings) { c.beginPath(); b.rings.map(toPts).forEach(ring); c.fill('evenodd'); c.stroke(); }
-  if (edge) { // beyond the edge of campus the map is faded
-    c.fillStyle = 'rgba(236,238,228,.55)'; c.beginPath(); c.rect(0, 0, W, D); ring(edge); c.fill('evenodd');
-    c.strokeStyle = 'rgba(12,35,64,.55)'; c.lineWidth = 2.5 * ppm; c.setLineDash([9 * ppm, 6 * ppm]); c.beginPath(); ring(edge); c.stroke(); c.setLineDash([]);
-  }
+  paint(base.getContext('2d'), ppm, X, Z, [0, 0, W, D]);
   void palette;
 
   const mc = mini.getContext('2d'), S = mini.width;
@@ -74,22 +80,27 @@ export function createMap({ data, field, mini, big, edge = null }) {
     }
   }
 
-  // street names for the big map: one label per named road, at the middle of its longest stretch
+  // street names for the big map: places along each named road where its name can stand, the middle of its longest
+  // stretch first
   const named = new Map();
   for (const p of data.paths) {
     if (!p.name || p.k !== 'road') continue;
     const pts = toPts(p.p); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    if (L > 60 && (!named.has(p.name) || named.get(p.name).L < L)) named.set(p.name, { L, pts });
+    if (!named.has(p.name)) named.set(p.name, []); named.get(p.name).push({ L, pts });
   }
-  const labels = [...named].map(([name, { L, pts }]) => { // the point halfway along, and the direction there
-    let d = L / 2;
+  const along = (pts, d) => { // the point d metres along, and the direction there
     for (let i = 1; i < pts.length; i++) {
       const s = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      if (d <= s) { const f = d / s; return { name, x: pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, z: pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, a: Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) }; }
+      if (d <= s && s) { const f = d / s; return { x: pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, z: pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, a: Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) }; }
       d -= s;
     }
     return null;
-  }).filter(Boolean);
+  };
+  const labels = [...named].map(([name, ways]) => {
+    ways.sort((a, b) => b.L - a.L); const spots = ways[0].L > 60 ? [along(ways[0].pts, ways[0].L / 2)] : [];
+    if (spots.length) for (const { L, pts } of ways) for (let d = 30; d < L - 20; d += 60) spots.push(along(pts, d));
+    return { name, spots: spots.filter(Boolean) };
+  }).filter(l => l.spots.length);
   // the nearest named street to a point (for the minimap)
   const streetNear = (x, z, max = 25) => {
     let best = null, bd = max;
@@ -105,53 +116,82 @@ export function createMap({ data, field, mini, big, edge = null }) {
     return best;
   };
 
-  const bc = big.getContext('2d');
-  let view = null; // the big map's last transform, for clicks
+  // ---- the big map. Its picture is turned so that the Mekelpark runs along the long side of the screen; u and v are
+  // metres along that turned picture, to the right and down
+  const bc = big.getContext('2d'), room = big.parentElement, CLOSEST = 5, MARGIN = 35; // CLOSEST: css pixels to the metre, zoomed in all the way
+  const turned = [0.41, -Math.PI / 2 + 0.41].map(rot => { // upright and lying: how far the campus reaches
+    const cos = Math.cos(rot), sin = Math.sin(rot), us = (edge || [[field.x0, field.z0], [field.x0 + field.W, field.z0 + field.D]]).map(([x, z]) => x * cos - z * sin), vs = (edge || [[field.x0, field.z0], [field.x0 + field.W, field.z0 + field.D]]).map(([x, z]) => x * sin + z * cos);
+    return { rot, cos, sin, u0: Math.min(...us) - MARGIN, u1: Math.max(...us) + MARGIN, v0: Math.min(...vs) - MARGIN, v1: Math.max(...vs) + MARGIN };
+  });
+  let zoom = 1, view = null, sharp = null, settle = 0; // view: how the map lies on the screen now; sharp: the last detailed picture, and the view it was made for
+  const span = (lo, hi, reach, half, c) => { const m = (lo + hi) / 2, most = Math.max(0, reach - half); return Math.max(m - most, Math.min(m + most, c)); }; // the middle of the view: never past what the whole map shows
+  function aim(u = view?.u, v = view?.v) { // work out the view: as large as the panel leaves room for (the legend sits below)
+    const rw = Math.max(200, room.clientWidth), rh = Math.max(200, innerHeight * 0.86 - 140);
+    const [up, lie] = turned, fit = () => { const a = { t: up, h: rh, w: Math.min(rw, rh / 1.25) }, b = { t: lie, w: rw, h: Math.min(rh, rw / 1.9) }; for (const q of [a, b]) { q.w = Math.floor(q.w); q.h = Math.floor(q.h); q.k = Math.min(q.w / (q.t.u1 - q.t.u0), q.h / (q.t.v1 - q.t.v0)); } return a.k > b.k ? a : b; };
+    const { t, w, h, k: k0 } = fit(), most = Math.max(1, CLOSEST / k0); if (view && view.t !== t) { zoom = 1; sharp = null; }
+    zoom = Math.max(1, Math.min(most, zoom)); const k = k0 * zoom;
+    view = { t, w, h, k, dpr: Math.min(2, devicePixelRatio || 1), most, u: span(t.u0, t.u1, w / k0 / 2, w / k / 2, u ?? 0), v: span(t.v0, t.v1, h / k0 / 2, h / k / 2, v ?? 0) };
+  }
+  const toWorld = (px, py) => { const { t, w, h, k, u, v } = view, a = u + (px - w / 2) / k, b = v + (py - h / 2) / k; return [a * t.cos + b * t.sin, b * t.cos - a * t.sin]; };
+  const toView = (x, z) => { const { t, w, h, k, u, v } = view; return [(x * t.cos - z * t.sin - u) * k + w / 2, (x * t.sin + z * t.cos - v) * k + h / 2]; };
+  function sharpen() { // paint what is in view in full detail; true when there was something to gain
+    const { t, w, h, k, dpr, u, v } = view, s = k * dpr; if (s < ppm * 1.15) return false;
+    const [x, z] = toWorld(w / 2, h / 2), r = Math.hypot(w, h) / 2 / k, c = sharp?.c || document.createElement('canvas'), R = r * s;
+    const see = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < z0) z0 = p[i + 1]; if (p[i + 1] > z1) z1 = p[i + 1]; } return x1 > x - r - 12 && x0 < x + r + 12 && z1 > z - r - 12 && z0 < z + r + 12; };
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(t.rot);
+    paint(g, s, q => (q - x) * s, q => (q - z) * s, [-R, -R, R * 2, R * 2], see, dpr); sharp = { c, k, u, v }; return true;
+  }
+  let last = null; // what was drawn last: the player and the markers
   function drawBig(p, markers) {
-    // portrait screens get a portrait map (Mekelpark running up the screen), landscape ones a landscape map
-    const portrait = big.clientHeight > big.clientWidth * 1.05 || innerWidth < innerHeight * 0.9;
-    const bw = big.width = portrait ? 1000 : 1600, bh = big.height = portrait ? 1500 : 1000;
-    // never taller than the panel leaves room for (the legend sits below): keeps clicks mapped 1:1, no letterboxing
-    big.style.width = `min(100%, ${Math.floor(Math.max(200, innerHeight * 0.86 - 140) * bw / bh)}px)`;
-    // fit the campus to the canvas: from Architecture in the north to the reactor and the labs in the south, along
-    // the line of the Mekelpark (centre in metres, length along that line, width across it)
-    const core = { x: 92, z: 178, along: 2150, across: 960 };
-    const rot = portrait ? 0.41 : -Math.PI / 2 + 0.41;   // turn so Mekelpark runs along the long side of the screen
-    const k = Math.min(bw / ((portrait ? core.across : core.along) * ppm), bh / ((portrait ? core.along : core.across) * ppm));
-    bc.fillStyle = '#a9c08a'; bc.fillRect(0, 0, bw, bh);
-    bc.save();
-    bc.translate(bw / 2, bh / 2); bc.rotate(rot);
-    bc.scale(k, k);
-    bc.translate(-X(core.x), -Z(core.z));
-    view = bc.getTransform();
-    bc.drawImage(base, 0, 0);
+    last = [p, markers]; aim(); const { t, w, h, k, dpr, u, v } = view, tight = k / zoom < 0.3, size = tight ? Math.min(1, 0.7 + zoom * 0.06) : 1.07; // size: of the marks, a little smaller on a phone
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr); if (big.width !== bw || big.height !== bh) { big.width = bw; big.height = bh; big.style.width = `${w}px`; big.style.height = `${h}px`; }
+    bc.setTransform(1, 0, 0, 1, 0, 0); bc.fillStyle = '#cdd6bd'; bc.fillRect(0, 0, bw, bh);
+    const q = k * dpr / ppm, [ox, oy] = toView(field.x0, field.z0); bc.setTransform(q * t.cos, q * t.sin, -q * t.sin, q * t.cos, ox * dpr, oy * dpr); bc.drawImage(base, 0, 0);
+    bc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sharp && k * dpr > ppm * 1.15) { const f = k / sharp.k, sw = sharp.c.width / dpr * f, sh = sharp.c.height / dpr * f; bc.drawImage(sharp.c, (sharp.u - u) * k + (w - sw) / 2, (sharp.v - v) * k + (h - sh) / 2, sw, sh); }
+    clearTimeout(settle); if (!sharp || sharp.k !== k || sharp.u !== u || sharp.v !== v) settle = setTimeout(() => { if (room.clientWidth && sharpen()) drawBig(...last); }, 120); // once the hand rests
     // street names, upright, skipping any that would collide with one already drawn
-    const placed = [];
+    const placed = [], gap = tight ? 54 : 74; bc.textAlign = 'center'; bc.textBaseline = 'middle'; bc.font = `600 ${tight ? 9.5 : 11.5}px Segoe UI, Roboto, sans-serif`; bc.lineWidth = 2.7; bc.lineJoin = 'round';
     for (const l of labels) {
-      const q = view.transformPoint(new DOMPoint(X(l.x), Z(l.z)));
-      if (q.x < 40 || q.y < 30 || q.x > bw - 40 || q.y > bh - 30 || placed.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 110)) continue;
-      placed.push(q);
-      let ang = l.a + rot; while (ang > Math.PI / 2) ang -= Math.PI; while (ang < -Math.PI / 2) ang += Math.PI;
-      bc.save(); bc.setTransform(1, 0, 0, 1, q.x, q.y); bc.rotate(ang);
-      bc.font = '600 17px Segoe UI, Roboto, sans-serif'; bc.textAlign = 'center'; bc.textBaseline = 'middle';
-      bc.lineWidth = 4; bc.strokeStyle = 'rgba(255,255,255,.9)'; bc.strokeText(l.name, 0, 0); bc.fillStyle = '#44494f'; bc.fillText(l.name, 0, 0);
-      bc.restore();
+      const spot = (zoom > 1.5 ? l.spots : l.spots.slice(0, 1)).map(o => [...toView(o.x, o.z), o.a]).find(([x, y]) => x > 27 && y > 20 && x < w - 27 && y < h - 20 && !placed.some(o => Math.hypot(o[0] - x, o[1] - y) < gap)); if (!spot) continue;
+      placed.push(spot); let ang = spot[2] + t.rot; while (ang > Math.PI / 2) ang -= Math.PI; while (ang < -Math.PI / 2) ang += Math.PI;
+      bc.save(); bc.translate(spot[0], spot[1]); bc.rotate(ang); bc.strokeStyle = 'rgba(255,255,255,.9)'; bc.strokeText(l.name, 0, 0); bc.fillStyle = '#44494f'; bc.fillText(l.name, 0, 0); bc.restore();
     }
-    for (const m of markers) { bc.save(); bc.translate(X(m.x), Z(m.z)); bc.rotate(-rot); drawMarker(bc, m, 1.6 / k, (bw - 8 - view.transformPoint(new DOMPoint(X(m.x), Z(m.z))).x) / k); bc.restore(); }
-    bc.save(); bc.translate(X(p.x), Z(p.z)); bc.rotate(-p.yawPlayer); bc.scale(2 / k, 2 / k);
-    bc.fillStyle = '#fff'; bc.strokeStyle = '#0C2340'; bc.lineWidth = 3;
-    bc.beginPath(); bc.moveTo(0, -12); bc.lineTo(8, 9); bc.lineTo(0, 4); bc.lineTo(-8, 9); bc.closePath(); bc.stroke(); bc.fill();
-    bc.restore();
-    bc.restore();
-    bc.fillStyle = 'rgba(12,35,64,.75)'; bc.font = '600 15px Segoe UI, Roboto, sans-serif';
-    bc.fillText('N', 18, 30); bc.save(); bc.translate(24, 50); bc.rotate(rot); bc.fillRect(-1.5, -14, 3, 18); bc.restore();
+    bc.textAlign = 'left'; bc.textBaseline = 'alphabetic';
+    const written = markers.filter(m => m.kind === 'landmark').map(m => toView(m.x, m.z)).map(([x, y]) => [x - 7 * size, y - 7 * size, x + 7 * size, y + 7 * size]); // a name that would run over another one or under a dot waits until you zoom in
+    for (const m of markers) {
+      const [x, y] = toView(m.x, m.z); if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue; let label = m.label;
+      if (label) { bc.font = `600 ${13 * size}px Segoe UI, Roboto, sans-serif`; const n = bc.measureText(label).width + 12 * size, left = x + n > w - 5, a = [left ? x - n : x + 9 * size, y - 8 * size, left ? x - 9 * size : x + n, y + 8 * size]; if (written.some(o => a[0] < o[2] && a[2] > o[0] && a[1] < o[3] && a[3] > o[1])) label = ''; else written.push(a); }
+      bc.save(); bc.translate(x, y); drawMarker(bc, { ...m, label }, size, w - 5 - x); bc.restore();
+    }
+    const [x, y] = toView(p.x, p.z); bc.save(); bc.translate(x, y); bc.rotate(t.rot - p.yawPlayer); bc.scale(size * 1.25, size * 1.25);
+    bc.fillStyle = '#fff'; bc.strokeStyle = '#0C2340'; bc.lineWidth = 3; bc.lineJoin = 'miter';
+    bc.beginPath(); bc.moveTo(0, -12); bc.lineTo(8, 9); bc.lineTo(0, 4); bc.lineTo(-8, 9); bc.closePath(); bc.stroke(); bc.fill(); bc.restore();
+    bc.fillStyle = 'rgba(12,35,64,.75)'; bc.font = '600 12px Segoe UI, Roboto, sans-serif';
+    bc.fillText('N', 12, 20); bc.save(); bc.translate(16, 34); bc.rotate(t.rot); bc.fillRect(-1, -10, 2, 13); bc.restore();
   }
-  // a click on the big map (CSS pixels within the canvas) to map metres, or null before it was drawn
-  function bigToWorld(cssX, cssY) {
-    if (!view) return null;
-    const sx = big.width / big.clientWidth, sy = big.height / big.clientHeight;
-    const q = view.inverse().transformPoint(new DOMPoint(cssX * sx, cssY * sy));
-    return [q.x / ppm + field.x0, q.y / ppm + field.z0];
+  // a place on the big map (CSS pixels within the canvas) to map metres, or null before it was drawn
+  const bigToWorld = (px, py) => view && toWorld(px, py);
+  const zoomBy = (f, px = view.w / 2, py = view.h / 2) => { // what lies under the pointer stays there
+    const { t, w, h } = view, [x, z] = toWorld(px, py); zoom *= f; aim(); const k = view.k; aim(x * t.cos - z * t.sin - (px - w / 2) / k, x * t.sin + z * t.cos - (py - h / 2) / k);
+  };
+  const zoomOut = () => { zoom = 1; sharp = null; }; // back to the whole campus
+  // the hand on the big map. pick(x, z): a click or a tap, but never the end of a drag or a pinch; redraw(): draw it again
+  function bigControls({ pick, redraw, zoomIn, zoomLess, whole }) {
+    const down = new Map(); let from = null, moved = false, due = 0;
+    const show = () => { const { most } = view; zoomIn.disabled = zoom >= most - 1e-6; zoomLess.disabled = whole.disabled = zoom <= 1 + 1e-6; if (!due) due = requestAnimationFrame(() => { due = 0; redraw(); }); };
+    const spot = e => { const r = big.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, hands = () => { const q = [...down.values()], a = q[0], b = q[1] || a; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+    big.addEventListener('wheel', e => { e.preventDefault(); if (!view) return; const d = Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1))); zoomBy(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0022)), ...spot(e)); show(); }, { passive: false });
+    big.addEventListener('pointerdown', e => { if (e.button || !view || down.size > 1) return; if (!down.size) { moved = false; from = spot(e); } else moved = true; down.set(e.pointerId, spot(e)); try { big.setPointerCapture(e.pointerId); } catch { /* the finger has gone already */ } });
+    big.addEventListener('pointermove', e => {
+      if (!down.has(e.pointerId)) return; const s = spot(e); if (!moved && Math.hypot(s[0] - from[0], s[1] - from[1]) < (e.pointerType === 'mouse' ? 4 : 10)) return; // a hand is never quite still
+      const a = hands(); down.set(e.pointerId, s); const b = hands(); moved = true; if (down.size > 1 && a.d > 10 && b.d > 10) zoomBy(b.d / a.d, a.x, a.y); aim(view.u - (b.x - a.x) / view.k, view.v - (b.y - a.y) / view.k); show();
+    });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) big.addEventListener(n, e => down.delete(e.pointerId));
+    big.addEventListener('click', e => { if (moved || !view) { moved = false; return; } pick(...toWorld(...spot(e))); });
+    zoomIn.addEventListener('click', () => { zoomBy(1.8); show(); }); zoomLess.addEventListener('click', () => { zoomBy(1 / 1.8); show(); }); whole.addEventListener('click', () => { zoomOut(); aim(); show(); });
+    addEventListener('resize', () => { if (room.clientWidth && view) { aim(); show(); } }); // turned the phone with the map open
+    return () => { down.clear(); moved = false; zoomOut(); redraw(); show(); }; // the map opens: everything in view
   }
-  return { drawMini, drawBig, bigToWorld, streetNear, base };
+  return { drawMini, drawBig, bigToWorld, bigControls, streetNear, base };
 }

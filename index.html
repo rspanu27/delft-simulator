@@ -42,7 +42,7 @@
   "./src/crowd.js": "./src/crowd.js?v=f9fc947db0",
   "./src/debug.js": "./src/debug.js?v=46050c2ac5",
   "./src/edge.js": "./src/edge.js?v=924034a66b",
-  "./src/edgeline.js": "./src/edgeline.js?v=1638e198c3",
+  "./src/edgeline.js": "./src/edgeline.js?v=927b751efb",
   "./src/env.js": "./src/env.js?v=0c1c9ad68f",
   "./src/foliage.js": "./src/foliage.js?v=ed03a99c73",
   "./src/geom.js": "./src/geom.js?v=9cbaf70303",
@@ -78,11 +78,11 @@
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=581c582457",
-  "./src/main.js": "./src/main.js?v=0d68e29f69",
-  "./src/map.js": "./src/map.js?v=77922d6868",
+  "./src/main.js": "./src/main.js?v=b7d19af139",
+  "./src/map.js": "./src/map.js?v=07757e0d73",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=60e2ccbdc2",
-  "./src/nl.js": "./src/nl.js?v=e853b3f124",
+  "./src/nl.js": "./src/nl.js?v=185049bd37",
   "./src/outer.js": "./src/outer.js?v=3e09d8f6ce",
   "./src/overrides.js": "./src/overrides.js?v=cc11fd567e",
   "./src/people.js": "./src/people.js?v=6ab04555eb",
@@ -129,7 +129,7 @@
 <link rel="modulepreload" href="./src/crowd.js?v=f9fc947db0">
 <link rel="modulepreload" href="./src/debug.js?v=46050c2ac5">
 <link rel="modulepreload" href="./src/edge.js?v=924034a66b">
-<link rel="modulepreload" href="./src/edgeline.js?v=1638e198c3">
+<link rel="modulepreload" href="./src/edgeline.js?v=927b751efb">
 <link rel="modulepreload" href="./src/env.js?v=0c1c9ad68f">
 <link rel="modulepreload" href="./src/foliage.js?v=ed03a99c73">
 <link rel="modulepreload" href="./src/geom.js?v=9cbaf70303">
@@ -165,11 +165,11 @@
 <link rel="modulepreload" href="./src/lang.js?v=5503f9ebb2">
 <link rel="modulepreload" href="./src/lights.js?v=a01ff54a45">
 <link rel="modulepreload" href="./src/look.js?v=581c582457">
-<link rel="modulepreload" href="./src/main.js?v=0d68e29f69">
-<link rel="modulepreload" href="./src/map.js?v=77922d6868">
+<link rel="modulepreload" href="./src/main.js?v=b7d19af139">
+<link rel="modulepreload" href="./src/map.js?v=07757e0d73">
 <link rel="modulepreload" href="./src/mesh.js?v=f2c89b61a6">
 <link rel="modulepreload" href="./src/net.js?v=60e2ccbdc2">
-<link rel="modulepreload" href="./src/nl.js?v=e853b3f124">
+<link rel="modulepreload" href="./src/nl.js?v=185049bd37">
 <link rel="modulepreload" href="./src/outer.js?v=3e09d8f6ce">
 <link rel="modulepreload" href="./src/overrides.js?v=cc11fd567e">
 <link rel="modulepreload" href="./src/people.js?v=6ab04555eb">
@@ -387,9 +387,15 @@
   .item small { opacity: .7; display: block; }
   #panel-custom { place-items: center end; background: none; }
   #panel-custom > .box { margin-right: 4vw; width: min(400px, 92vw); }
-  #panel-map > .box { width: min(94vw, 1100px); padding: 14px; }
-  #bigmap { width: 100%; height: auto; display: block; border-radius: 10px; }
-  #bigmap { cursor: crosshair; margin: 0 auto; }
+  #panel-map > .box { width: min(94vw, 1500px); padding: 14px; }
+  #mapview { position: relative; clear: both; }
+  #bigmap { display: block; max-width: 100%; margin: 0 auto; border-radius: 10px; cursor: crosshair; touch-action: none; }
+  #zoom { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 6px; }
+  #zoom button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); touch-action: manipulation; }
+  .touch #zoom button { width: 44px; height: 44px; }
+  #zoom button:disabled { opacity: .45; cursor: default; } #zoom button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  @media (hover: hover) { #zoom button:hover:enabled { background: #1c4a7c; } }
+  #zoom svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #panel-map .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 10px; font-size: 13px; opacity: .9; }
   #panel-map .legend b { margin-left: auto; font-weight: 600; color: var(--cyan); }
   #panel-map .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
@@ -521,7 +527,7 @@
     <span>In a game</span><span><b>Jump</b> becomes <b>Hit</b> or <b>Kick</b>, hold it to play it harder, the stick aims, <b>Use</b> stops</span>
     <span>Others</span><span>The speech bubble, top left: say something to the players near you. Tap the number of players for their names</span>
     <span><b>Wave</b></span><span>Wave; on the TU Delft letters it becomes <b>Photo</b></span>
-    <span><b>Map</b></span><span>The map: tap anywhere on it to travel there</span>
+    <span><b>Map</b></span><span>The map: tap anywhere on it to travel there, pinch to zoom in</span>
     <span><b>&#9776;</b></span><span>Menu: guided tour, journal, your student, settings, help</span>
   </div>
   <h3 class="kbd-only">Keyboard and mouse</h3>
@@ -537,7 +543,7 @@
     <span>In a game</span><span><span class="key">Space</span> or click plays the ball, hold it to play it harder, WASD aims, <span class="key">E</span> stops</span>
     <span><span class="key">Enter</span></span><span>Say something to the players near you: it appears above your head</span>
     <span><span class="key">O</span></span><span>Who is online, and hiding somebody</span>
-    <span><span class="key">M</span> <span class="key">J</span></span><span>Map, journal</span>
+    <span><span class="key">M</span> <span class="key">J</span></span><span>Map (click it to travel, scroll to zoom in), journal</span>
     <span><span class="key">Esc</span></span><span>Menu</span>
     <span>Mouse</span><span>Click to look around, wheel to zoom</span>
   </div>
@@ -571,8 +577,14 @@
 
 <div id="panel-map" class="panel hidden"><div class="box">
   <button class="close" data-close>&times;</button>
-  <canvas id="bigmap" width="1600" height="1000" title="Click to travel there"></canvas>
-  <div class="legend"><span><i class="lg-you"></i>You</span><span><i class="lg-place"></i>Place</span><span><i class="lg-seen"></i>Discovered</span><span><i class="lg-sign"></i>TU Delft letters</span><span><i class="lg-trial"></i>Time trial</span><span><i class="lg-duck"></i>Duck found</span><b>Click the map to travel there</b></div>
+  <div id="mapview"><canvas id="bigmap" width="300" height="100"></canvas>
+    <div id="zoom">
+      <button id="z-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="z-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="z-all" aria-label="Show the whole campus" title="Show the whole campus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <div class="legend"><span><i class="lg-you"></i>You</span><span><i class="lg-place"></i>Place</span><span><i class="lg-seen"></i>Discovered</span><span><i class="lg-sign"></i>TU Delft letters</span><span><i class="lg-trial"></i>Time trial</span><span><i class="lg-duck"></i>Duck found</span><b>Click to travel there. Scroll to zoom, drag to move.</b></div>
 </div></div>
 
 <div id="touch" class="hidden">
@@ -623,6 +635,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=0d68e29f69"></script>
+<script type="module" src="src/main.js?v=b7d19af139"></script>
 </body>
 </html>

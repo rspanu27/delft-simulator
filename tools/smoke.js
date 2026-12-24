@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes'];
+// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -84,7 +84,7 @@ export async function smoke(part) {
     P.go(...X.at(-12, 50.7)); P.mount(); P.travel(...X.at(20, 50.7)); T.step(3); check(P.mode === 'walk', 'travelled into X on a bike');
   }
   if (part === 'crossings') { // over every bridge and ditch on foot and by bike, and never onto the water (tools/crossings.js)
-    const r = (await import('./crossings.js')).run(); info.crossings = r.crossings; check(r.crossings > 80, `only ${r.crossings} crossings`); for (const b of r.bad) check(false, `crossing ${b.join(' ')}`);
+    const r = (await import('./crossings.js')).run(); info.crossings = r.crossings; check(r.crossings > 60, `only ${r.crossings} crossings`); for (const b of r.bad) check(false, `crossing ${b.join(' ')}`);
   }
   if (part === 'roof') {
     for (const yaw of [-Math.PI / 2, 0, Math.PI]) { place(127, -402, 14); const w = hold(yaw, 45); check(Math.min(...w) > 8, `library roof fall (yaw ${yaw.toFixed(2)})`); }
@@ -105,6 +105,31 @@ export async function smoke(part) {
       }
       info.edge = { tried, out }; check(tried > 8, 'too few places tried'); check(!out, `left the map in ${out} places`); void told;
     }
+  }
+  // the big map: the whole campus is on it, it zooms and moves under the hand, a click lands where you point, and nothing else in the game zooms along
+  if (part === 'map') {
+    const M = T.map, B = document.getElementById('bigmap'), panel = document.getElementById('panel-map'), opened = () => !panel.classList.contains('hidden'), tick = ms => new Promise(r => setTimeout(r, ms));
+    const key = code => dispatchEvent(new KeyboardEvent('keydown', { code })), open = () => { T.setState('play'); if (opened()) key('KeyM'); key('KeyM'); }, rect = () => B.getBoundingClientRect(), W = (x, y) => M.bigToWorld(x, y);
+    const V = (x, z) => { const r = rect(), o = W(0, 0), u = W(r.width, 0), v = W(0, r.height), f = (p, n) => ((x - o[0]) * (p[0] - o[0]) + (z - o[1]) * (p[1] - o[1])) / ((p[0] - o[0]) ** 2 + (p[1] - o[1]) ** 2) * n; return [f(u, r.width), f(v, r.height)]; }; // metres to the map
+    const scale = () => { const a = W(0, 0), b = W(100, 0); return 100 / Math.hypot(a[0] - b[0], a[1] - b[1]); }, off = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const send = (type, x, y, more = {}) => { const r = rect(); B.dispatchEvent(new (type === 'wheel' ? WheelEvent : type === 'click' ? MouseEvent : PointerEvent)(type, { bubbles: true, cancelable: true, clientX: r.left + x, clientY: r.top + y, pointerId: 1, pointerType: 'mouse', ...more })); };
+    const others = () => JSON.stringify([st.zoom, T.camera.fov, T.renderer.getPixelRatio(), visualViewport.scale, document.querySelector('#mini canvas').width]); place(0, 0); for (let i = 0, f = 0; i < 80 && Math.abs(f - T.camera.fov) > 1e-6; i++) { f = T.camera.fov; T.step(4); } const before = others();
+    open(); check(opened(), 'the map does not open'); const w = rect().width, h = rect().height, whole = scale();
+    const lost = T.edge.poly.filter(p => { const [x, y] = V(...p); return x < 0 || y < 0 || x > w || y > h; }).length; check(!lost, `${lost} corners of the campus are not on the map`);
+    const r0 = rect(), px = Math.round(r0.left + w * 0.3) - r0.left, py = Math.round(r0.top + h * 0.4) - r0.top, at = W(px, py); let worst = 0; for (let i = 0; i < 40; i++) { send('wheel', px, py, { deltaY: -100 }); worst = Math.max(worst, off(at, W(px, py))); } // a wheel knows whole pixels only
+    check(worst < 0.05, `zooming moves the spot under the pointer by ${worst.toFixed(2)} m`); check(scale() > 4.5 && scale() < 5.5, `closest: ${scale().toFixed(2)} pixels to the metre`);
+    const a = W(200, 200), pos = [P.pos.x, P.pos.z]; send('pointerdown', 200, 200); for (let i = 1; i < 9; i++) send('pointermove', 200 + i * 10, 200 + i * 5); send('pointerup', 280, 240); send('click', 280, 240);
+    check(off(a, W(280, 240)) < 0.05, 'the map does not follow the hand'); check(opened() && off(pos, [P.pos.x, P.pos.z]) < 0.01, 'a drag travelled');
+    for (let i = 0; i < 40; i++) { send('pointerdown', 300, 200); send('pointermove', 100, 100); send('pointerup', 100, 100); } const [ex, ez] = W(w / 2, h / 2), [vx, vy] = (open(), V(ex, ez)); check(vx > 0 && vy > 0 && vx < w && vy < h, 'the map can be dragged off the campus');
+    check(Math.abs(scale() - whole) < 1e-6, 'opening the map again does not show everything'); for (let i = 0; i < 9; i++) send('wheel', 100, 100, { deltaY: 100 }); check(Math.abs(scale() - whole) < 1e-6, 'the map zooms out past the campus');
+    const T1 = { pointerType: 'touch' }, T2 = { pointerType: 'touch', pointerId: 2 }, mid = W(200, 150); send('pointerdown', 180, 150, T1); send('pointerdown', 220, 150, T2); for (let i = 1; i <= 10; i++) { send('pointermove', 180 - i * 8, 150, T1); send('pointermove', 220 + i * 8, 150, T2); } send('pointerup', 100, 150, T1); send('pointerup', 300, 150, T2);
+    check(Math.abs(scale() / whole - 5) < 0.1, `a pinch zooms ${(scale() / whole).toFixed(2)} times, not 5`); check(off(mid, W(200, 150)) < 1, 'a pinch moves the map'); check(opened(), 'a pinch travelled');
+    const spots = [[-100, -100], [250, 40], [-300, -760], [420, 900], [-60, 420], [150, 700], [-560, -300], [330, 330]], far = []; let tried = 0;
+    for (const [x0, z0] of spots) { let q = null; for (let k = 0; k < 400 && !q; k++) { const r = Math.sqrt(k) * 3, x = x0 + Math.cos(k * 2.4) * r, z = z0 + Math.sin(k * 2.4) * r; if (T.edge.inside(x, z) && off(T.edge.nearest(x, z, 8), [x, z]) < 0.01 && T.isFree(x, z) && !T.cover.wet(x, z) && !T.crowd.hit(x, z, 0.45)) q = [x, z]; } if (!q) continue;
+      open(); for (let i = 0; i < 25; i++) send('wheel', ...V(...q), { deltaY: -100 }); const s = V(...q); send('pointerdown', ...s); send('pointerup', ...s); send('click', ...s); tried++; const d = off(q, [P.pos.x, P.pos.z]); if (d > 0.5 || opened()) far.push(`${q.map(Math.round)}: ${d.toFixed(1)} m off`); T.step(4); await tick(20); }
+    check(tried > 5, 'too few places to travel to'); check(!far.length, `travelled wrong: ${far.join('; ')}`); if (opened()) key('KeyM'); T.setState('play'); T.step(4);
+    check(others() === before, `something else zoomed along: ${before} ${others()}`); const z0 = st.zoom; document.getElementById('view').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); check(st.zoom > z0, 'the wheel no longer moves the camera'); st.zoom = z0;
+    check(!window.__errors?.length, `errors: ${window.__errors}`); info.map = { whole: +whole.toFixed(3), tried };
   }
   // nothing may stand in a road, on a cycle path or on a footpath: walk all of them, across their full width
   if (part === 'clear') {

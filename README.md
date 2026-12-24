@@ -36,8 +36,11 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **University south of the Kruithuisweg** (`src/landmarks/south.js`): The Fellowship, the aircraft hall, SIMONA,
   Applied Sciences South, the Reactor Institute and HollandPTC.
 - **The edge of campus** (`src/edgeline.js`, `src/edge.js`): the walkable area ends where the real one does, at the
-  Schie, the Rijn-Schiekanaal, the Vaart and the ditches of the Technopolis. Where that line crosses land it is closed
-  with bridge barriers, road barriers, gates, hedges or a fence; trams run on through.
+  Schie, the Rijn-Schiekanaal and the ditches of the Technopolis, and in the east just past Julianalaan and
+  Schoemakerstraat: along the water beside the road, and in the front row of houses. Where that line crosses land it is
+  closed with bridge barriers, road barriers, gates, hedges or a fence; trams run on through.
+- **The big map** (`src/map.js`): all of the walkable campus; zoom in with the wheel, a pinch or the buttons, drag it,
+  and click to travel to that very spot. `smoke('map')` checks it.
 - **The city beyond** (`src/outer.js`, `data/outer.json`): about 700 m more of Delft and Delfgauw all round, to look at.
 - **Clear roads:** lamps, benches, bikes, trees and shelters keep off every road, cycle path, footpath and tram track;
   `smoke('clear')` in `tools/smoke.js` walks all of them to check.
