@@ -166,7 +166,7 @@ async function main() {
   }
   function signAt(x, z, nx, nz) {
     [x, z] = freeNear(x, z, 12);
-    const s = buildSign({ x, z, yaw: Math.atan2(-nx, -nz), base: heightAt(x, z) });
+    const s = buildSign({ x, z, yaw: Math.atan2(-nx, -nz), base: heightAt(x, z), trackDist });
     const mesh = new THREE.Mesh(s.geo, signMat); scene.add(mesh);
     s.solids.forEach(addSolid);
     s.photo.cx = x; s.photo.cz = z;

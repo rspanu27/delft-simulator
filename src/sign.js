@@ -37,7 +37,7 @@ export function wordmark({ ink = INK, depth = DEPTH, y0 = BASE } = {}) {
   return { parts, placed, total: cx - GAP };
 }
 
-export function buildSign({ x, z, yaw, base = 0 }) {
+export function buildSign({ x, z, yaw, base = 0, trackDist = () => 99 }) {
   const seats = [], solids = [];
   const { parts, placed, total } = wordmark();
   // plinth: two long slabs, slightly proud, sunk into the paving
@@ -63,6 +63,8 @@ export function buildSign({ x, z, yaw, base = 0 }) {
     const [wx, wz] = toWorld(p.seat - total / 2, 0.05);
     seats.push({ x: wx, z: wz, y: base + BASE + H, yaw, letter: p.k });
   }
-  const [fx, fz] = toWorld(0, 14); // where the photographer stands
-  return { geo, seats, solids, photo: { x: fx, z: fz, y: base + 1.6 }, center: [x, z], yaw, width: pw };
+  // where the photographer stands: 14 m back, or closer (with a wider lens) when that is on the tram track
+  let back = 14; while (back > 9 && trackDist(...toWorld(0, back)) < 2.9) back -= 0.5;
+  const [fx, fz] = toWorld(0, back);
+  return { geo, seats, solids, photo: { x: fx, z: fz, y: base + 1.6, near: 14 / back }, center: [x, z], yaw, width: pw };
 }

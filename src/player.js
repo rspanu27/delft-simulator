@@ -260,7 +260,7 @@ export function createPlayer({ camera, dom, world, look }) {
       camera.position.lerp(dir.set(p.x, p.y, p.z), Math.min(1, dt * 2.2));
       pivot.set(tx, pos.y * 0.55 + 0.9, tz);
       camera.lookAt(pivot);
-      setFov(camera.aspect < 1 ? 70 : 46, dt);
+      setFov(Math.min(80, Math.atan(Math.tan((camera.aspect < 1 ? 35 : 23) * Math.PI / 180) * p.near) * 360 / Math.PI), dt);
       return;
     }
     if (st.mode === 'ride' && !st.rideOut) { // from your seat, looking out of the window
