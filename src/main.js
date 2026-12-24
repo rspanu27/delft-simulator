@@ -333,7 +333,7 @@ async function main() {
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
   document.querySelectorAll('.panel').forEach(p => p.addEventListener('pointerdown', e => { if (e.target === p) closePanels(); }));
   $('mini').addEventListener('click', () => openPanel('panel-map'));
-  const social = createSocial({ net, toast, mobile: MOBILE, open: openPanel, close: closePanels, playing: () => state === 'play' && !anyPanel() });
+  const social = createSocial({ net, toast, mobile: MOBILE, open: openPanel, playing: () => state === 'play' && !anyPanel() });
 
   // customise
   const rows = [['Build', 'build', BUILDS], ['Height', 'height', HEIGHTS], ['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Hairstyle', 'hairStyle', HAIR_STYLES], ['Beard', 'beard', BEARDS], ['Top', 'top', CLOTHES], ['Top style', 'topStyle', TOP_STYLES],
@@ -344,7 +344,7 @@ async function main() {
     $('c-rows').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; applyLook(); fillCustom(); }));
   }
   const worn = () => { const { name, ...l } = kit ? { ...look, ...kit, topStyle: 5, bottomStyle: 2, extra: look.extra === 1 ? 1 : 0 } : look; return l; };
-  function applyLook() { player.character.setLook(worn()); keep(LOOK_KEY, look); clearTimeout(ui.tell); ui.tell = setTimeout(() => net.rename(look.name, worn()), 700); } // not at every click
+  function applyLook() { player.character.setLook(worn()); keep(LOOK_KEY, look); clearTimeout(ui.tell); ui.tell = setTimeout(() => net.rename(look.name, worn()), 1000); } // not at every click
   $('c-name').addEventListener('input', e => { look.name = e.target.value.slice(0, 18); keep(LOOK_KEY, look); });
   $('c-name').addEventListener('change', () => applyLook());
   $('c-random').addEventListener('click', () => { Object.assign(look, randomLook(), { name: look.name }); applyLook(); fillCustom(); });
@@ -463,8 +463,9 @@ async function main() {
   // line 19: on at a stop, a seat by the window, off at another stop
   let aboard = null, saidNext = null, saidHere = null;
   function getOn(d) {
+    const seat = tram.board(d); if (!seat) return toast(_t('This carriage is full. Try another door.'));
     if (challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled: no trams in a time trial.')); }
-    aboard = tram.board(d); aboard.from = d.T.halt; saidNext = saidHere = d.T.halt; player.ride({ at: aboard.at, leave: () => { tram.leave(d.T); aboard = null; } }); audio.call('checkin');
+    aboard = seat; aboard.from = d.T.halt; saidNext = saidHere = d.T.halt; player.ride({ at: aboard.at, leave: () => { tram.leave(d.T); aboard = null; } }); audio.call('checkin');
     toast(_t('<b>On board line 19.</b> Look out of the window. {C} shows the tram from outside.'));
   }
   function getOff() {
@@ -473,7 +474,7 @@ async function main() {
   }
   tram.onSoon = (T, h, s) => toast(_t(s < 90 ? '<b>Line 19 to {name}</b> arrives in about {s} seconds.' : '<b>Line 19 to {name}</b> arrives in about {m} minutes.', { name: T.to, s, m: Math.round(s / 60) }));
   function rideAlong() { // the announcements; the last stop on campus is as far as you go
-    if (!aboard) return; if (net.clash()) { const o = aboard, T = o.T, i = o.i; tram.leave(T); aboard = Object.assign(tram.board({ T, i }), { from: o.from }); player.state.ride.at = aboard.at; }
+    if (!aboard) return; if (net.clash()) { const n = tram.board(aboard); if (n) { n.from = aboard.from; aboard = n; player.state.ride.at = n.at; } } // no other seat: stay where you are
     const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
     if (h && h !== saidHere) { saidHere = h; audio.call('stopping'); toast(_t(h.last ? '<b>{name}.</b> The last stop on campus: everybody off here.' : '<b>{name}.</b> {E} to get off.', { name: h.name })); }
     if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('stopping'); toast(_t('Next stop: <b>{name}</b>.', { name: n.name })); }
@@ -716,7 +717,8 @@ async function main() {
   Object.assign(window.toolkit, { clock, audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
-  renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
+  renderer.setAnimationLoop(now => { // an error in one frame may not stop all the next ones
+    try { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); } catch (e) { const m = String(e); if (!window.__errors?.includes(m)) { window.__errors?.push(m); console.error(e); } } last = now; });
   clearTimeout(slow);
   bar(1, '');
   $('title').classList.remove('loading');

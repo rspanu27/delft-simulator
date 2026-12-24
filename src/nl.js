@@ -504,4 +504,5 @@ export default {
   "players": "spelers",
   "Same for everyone": "Voor iedereen gelijk",
   "My own": "Mijn eigen",
+  "This carriage is full. Try another door.": "Dit rijtuig is vol. Probeer een andere deur.",
 };

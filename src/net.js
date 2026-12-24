@@ -65,8 +65,8 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   const queue = []; let last = null, sampleAt = 0, sentAt = 0, sent = [0, 0]; // sent: where the server thinks you are
   function sample(fast) {
     const s = me(), ride = s.seat, mode = MODES.indexOf(s.mode === 'walk' && !s.ground ? 'air' : s.mode), q = { t: now(), x: s.pos.x, z: s.pos.z, y: ride ? ride.k * 100 + ride.i : clamp(Math.round(s.pos.y * 100), -3e4, 3e4), yaw: ride ? ride.n : Math.round(turn(0, s.yaw) / Math.PI * 32767) & 65535, f: mode | (s.wave ? WAVE : 0), b: s.mode === 'bike' ? pack(s.bikeColor) : 0 };
-    const same = last && Math.abs(q.x - last.x) + Math.abs(q.z - last.z) < 0.02 && Math.abs(q.y - last.y) < 2 && Math.abs(((q.yaw - last.yaw + 32768) & 65535) - 32768) < 260 && q.f === (last.f & ~STILL) && q.b === last.b;
-    if ((same || ride) && last && last.f & STILL && q.f === (last.f & ~STILL) && q.y === last.y) return; if (same || ride) q.f |= STILL; // the last one before you stand still says so
+    const same = last && (ride ? q.y === last.y && q.yaw === last.yaw : Math.abs(q.x - last.x) + Math.abs(q.z - last.z) < 0.02 && Math.abs(q.y - last.y) < 2 && Math.abs(((q.yaw - last.yaw + 32768) & 65535) - 32768) < 260) && q.f === (last.f & ~STILL) && q.b === last.b;
+    if (same && last.f & STILL) return; if (same || ride) q.f |= STILL; // the last one before you stand still says so
     queue.push(q); last = q; if (!fast && queue.length > 24) queue.shift();
   }
   function flush() {
@@ -132,7 +132,7 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   const self = { label: null };
   function bubble(p, text) {
     if (p === self && !self.label) { self.label = document.createElement('div'); self.label.className = 'name-tag mine'; labels.appendChild(self.label); }
-    p.say?.el.remove(); const el = document.createElement('p'); el.className = 'say'; el.textContent = text; p.label.append(el); p.say = { el, left: Math.min(11, 4.5 + text.length * 0.07) }; on.said?.(p, text);
+    p.say?.el.remove(); const el = document.createElement('p'); el.className = 'say'; el.textContent = text; p.label.append(el); p.say = { el, left: Math.min(11, 4.5 + text.length * 0.07) };
   }
   function tag(p, x, y, z, dt, name, w, h) {
     if (p.say) { p.say.left -= dt; if (p.say.left < 0.4) p.say.el.classList.add('off'); if (p.say.left <= 0) { p.say.el.remove(); p.say = null; } }
@@ -164,9 +164,9 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   }
 
   return {
-    connect, close, update, peers, roster, far, send, bubble,
+    connect, close, update, peers, roster, far, send,
     say(text) { if (id && roster.size) send({ t: 'say', m: text }); else bubble(self, text); }, // alone: talk to yourself
-    wave() { send({ t: 'wave' }); }, rename(name, look) { if (id) send({ t: 'look', name, look }); }, hide(i, h) { send({ t: 'hide', id: i, on: h ? 1 : 0 }); },
+    wave() { send({ t: 'wave' }); }, rename(name, look) { if (id) send({ t: 'look', name, look }); }, hide(i, h, again = false) { send({ t: 'hide', id: i, on: h ? 1 : 0, again: again ? 1 : 0 }); }, // again: hidden earlier, not a new vote
     sitting: (x, z, r = 0.5) => [...peers.values()].some(p => /sit|lie|sign/.test(p.mode) && Math.hypot(p.x - x, p.z - z) < r), // is that seat taken?
     seated: (k, i, n) => { const s = (k * 100 + i) * 1000 + n; for (const p of peers.values()) if (p.seatOf === s) return true; return false; },
     clash, where: i => { const p = peers.get(i); return p ? [p.x, p.z] : far.get(i) || null; },

@@ -27,7 +27,8 @@ happens on the sports grounds. It fits Cloudflare's free plan.
 
 ```sh
 npx wrangler dev --port 8787                # the real server, here
-node ../tools/server_test.mjs               # checks everything it does
+node ../tools/rules_test.mjs                # its rules: silencing, the daily limit, names. Needs no running server
+node ../tools/server_test.mjs               # checks the running server
 node ../tools/bots.mjs 60 120               # sixty robots for two minutes
 # open http://localhost:5391/?play&mp=ws://127.0.0.1:8787 in two windows
 ```
@@ -36,8 +37,8 @@ node ../tools/bots.mjs 60 120               # sixty robots for two minutes
 
 - 200 players on a campus; when it is full the next ones go to a second campus, up to five. Players on different campuses do
   not see each other.
-- The free plan counts messages that come in: about 2 million a day. A player who walks among others sends 1 to 4 a second,
-  one who stands still or is alone sends almost none. When a day goes too fast the server asks everybody to send less often;
+- The free plan counts messages that come in: about 2 million a day. A player who walks among others sends 1 to 4 a second, one
+  who plays a game about 8 (and the first on the football field some 4 more), one who stands still or is alone almost none. When a day goes too fast the server asks everybody to send less often;
   movement then stays smooth but is shown up to about two seconds later. When the day is used up, the game goes on
   without other players until midnight UTC.
 

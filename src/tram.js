@@ -242,9 +242,9 @@ export function buildTram({ data, heightAt, ground, audio, roads, edge, coarse =
   const doorAt = (T, i, out) => { const b = boxes[T.k * N + i], [rx, rz] = right(b), d = T.halt.side * (HALF + out); return [b.x + rx * d, b.z + rz * d]; };
   // the open door you are standing at: { T, i } (never at the last stop on campus)
   function door(x, z) { let best = null; for (const T of trams) if (T.halt && !T.halt.last && T.halt.on && T.dwell > 0.6) for (let i = 0; i < N; i++) { const [a, b] = doorAt(T, i, 0.7), d = Math.hypot(a - x, b - z); if (d < 2.4 && (!best || d < best.d)) best = { d, T, i }; } return best; }
-  function board({ T, i }) { // take a seat by the window, looking forward
-    const m = T.meshes[i], fwd = i === N - 1 ? Math.PI : 0, list = m.userData.seats.filter((s, n) => !s.busy?.[T.k * 10 + i] && !api.taken?.(T.k, i, n)), seat = list.find(s => s.window && s.yaw === fwd && Math.sign(s.x) * (fwd ? -1 : 1) !== T.halt.side) || list.find(s => s.window && s.yaw === fwd) || list.find(s => s.window) || list[0];
-    T.rider = { i, seat };
+  function board({ T, i }) { // take a seat by the window, looking forward; null when this carriage is full
+    const m = T.meshes[i], fwd = i === N - 1 ? Math.PI : 0, list = m.userData.seats.filter((s, n) => !s.busy?.[T.k * 10 + i] && !api.taken?.(T.k, i, n)), seat = list.find(s => s.window && s.yaw === fwd && Math.sign(s.x) * (fwd ? -1 : 1) !== T.halt?.side) || list.find(s => s.window && s.yaw === fwd) || list.find(s => s.window) || list[0];
+    if (!seat) return null; T.rider = { i, seat };
     return { T, i, n: m.userData.seats.indexOf(seat), at() { v3.set(seat.x, FLOOR, seat.z); m.updateMatrixWorld(); m.localToWorld(v3); return { x: v3.x, y: v3.y, z: v3.z, yaw: m.rotation.y + seat.yaw }; } };
   }
   const atStop = T => (T.halt && T.dwell > 0.3 && T.halt.on ? T.halt : null), ahead = T => T.halts.find(h => h.s > T.s + 1.5);

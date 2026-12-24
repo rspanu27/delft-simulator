@@ -2,12 +2,16 @@
 //   cd server && npx wrangler dev --port 8787        then, in another window:  node tools/server_test.mjs
 const URL = process.argv[2] || 'ws://127.0.0.1:8787', Origin = 'http://localhost:5391', wait = ms => new Promise(r => setTimeout(r, ms)); let bad = 0;
 const ok = (name, v, info = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v ? '' : info); };
+export function pack(L) { // positions in one message, as src/net.js sends them: { t: ms, x, z, yaw, f: flags, b: bike colour }
+  const v = new DataView(new ArrayBuffer(6 + L.length * 16)); v.setUint8(0, 1); v.setUint32(1, L[0].t % 2 ** 32, true); v.setUint8(5, L.length);
+  L.forEach(({ t, x, z, yaw = 0, f = 0, b = 0 }, i) => { const o = 6 + i * 16; v.setUint16(o, t - L[0].t, true); v.setInt32(o + 2, x * 256, true); v.setInt32(o + 6, z * 256, true); v.setUint16(o + 12, Math.round(Math.atan2(Math.sin(yaw), Math.cos(yaw)) / Math.PI * 32767) & 65535, true); v.setUint8(o + 14, f); v.setUint8(o + 15, b); }); return v.buffer;
+}
 export async function join(name, o = {}) { // a player: collects what comes in
   const ws = new WebSocket(URL, { headers: { origin: o.origin || Origin } }), p = { ws, got: [], bin: [], pos: new Map(), away: [], map: null, code: 0 }; ws.binaryType = 'arraybuffer';
   ws.onmessage = e => { if (typeof e.data === 'string') { if (e.data[0] === '{') { const m = JSON.parse(e.data); p.got.push(m); if (m.t === 'hi') p.hi = m; } else p.pong = true; return; }
     const b = new DataView(e.data), k = b.getUint8(0); p.bin.push(k); if (k === 2) for (let i = 1; i < b.byteLength;) { const id = b.getUint16(i, true), n = b.getUint8(i + 2), q = i + 7 + (n - 1) * 16; p.pos.set(id, [b.getInt32(q + 2, true) / 256, b.getInt32(q + 6, true) / 256, n]); i += 7 + n * 16; } if (k === 3) for (let i = 1; i < b.byteLength; i += 2) p.away.push(b.getUint16(i, true)); if (k === 4) p.map = (b.byteLength - 1) / 6; };
   ws.onclose = e => { p.code = e.code; }; await new Promise(r => { ws.onopen = r; ws.onerror = r; }); if (ws.readyState !== 1) return p;
-  p.send = m => ws.send(JSON.stringify(m)); p.go = (x, z, n = 3, flags = 0) => { const b = new DataView(new ArrayBuffer(6 + n * 16)); b.setUint8(0, 1); b.setUint32(1, Date.now() >>> 0, true); b.setUint8(5, n); for (let i = 0; i < n; i++) { const q = 6 + i * 16; b.setUint16(q, i * 80, true); b.setInt32(q + 2, x * 256, true); b.setInt32(q + 6, z * 256, true); b.setInt16(q + 10, 0, true); b.setUint8(q + 14, flags); } ws.send(b.buffer); };
+  p.send = m => ws.send(JSON.stringify(m)); p.go = (x, z, n = 3, f = 0) => ws.send(pack(Array.from({ length: n }, (_, i) => ({ t: Date.now() + i * 80, x, z, f }))));
   p.send({ t: 'hello', v: o.v || 2, name, look: { hair: 2, top: 3 }, key: o.key || name, now: Date.now() }); for (let i = 0; i < 40 && !p.hi && !p.code; i++) await wait(25); return p;
 }
 if (import.meta.url.endsWith(process.argv[1]?.replace(/\\/g, '/').split('/').pop())) {

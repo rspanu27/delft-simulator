@@ -16,7 +16,7 @@ import { running, held, deaf, brake, release } from '../src/world.js';
 
 const VERSION = 2, ROOMS = 5, FULL = 200;                       // so many campuses, so many players on each
 const SEE = 230, LOSE = 270, HEAR = 50, MOST = 60;              // metres: in sight, out of sight again, within earshot; and how many you see at most
-const DAILY = 2_000_000, SPARE = 40_000;                        // messages a day (100,000 requests, twenty messages each), and what is kept back
+const DAILY = 2_000_000, SPARE = 40_000, REQUEST = 20;          // messages a day, for all campuses together; what is kept back; and what a connection counts for (100,000 requests a day, or twenty messages for each)
 const TALK = 1200, SILENCE = 10 * 60e3, HIDERS = 3;             // ms between messages; how long somebody is silenced, and by how many
 const HEAD = 6, SAMPLE = 16;
 
@@ -34,28 +34,38 @@ export default {
 
 const json = JSON.stringify, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), whole = (v, max) => Number.isInteger(v) && v >= 0 && v < max;
 const tag = k => { let h = 2166136261; for (const c of `delft${k}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); }; // the same player again, without telling anybody the key
+const LEDGER = 'campus-1'; // the free limit is for all campuses together: the first one keeps the count
 const midnight = now => (Math.floor(now / 864e5) + 1) * 864e5;
 
 export class Campus {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env; this.players = new Map(); this.byId = new Map(); // socket -> player, id -> player
     this.courts = new Map(); this.lines = [running(), running()]; this.on = [new Set(), new Set()]; // the tram lines, and who stands on their track
-    this.mutes = new Map(); this.day = 0; this.count = 0; this.kept = 0; this.rate = 250; this.timer = null; this.due = 0; this.viewAt = this.mapAt = this.paceAt = 0;
+    this.mutes = new Map(); this.day = 0; this.count = 0; this.kept = 0; this.told = 0; // messages today as far as known here, saved, and reported
+    const first = env.CAMPUS?.idFromName(LEDGER); this.book = first && !ctx.id.equals(first) ? env.CAMPUS.get(first) : null;
+    this.rate = 250; this.timer = null; this.due = 0; this.viewAt = this.mapAt = this.paceAt = 0;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking us
     ctx.blockConcurrencyWhile(async () => { // back from sleep: the sockets are still there
-      const s = await ctx.storage.get('state'); if (s) { this.day = s.day; this.count = this.kept = s.count; this.lines = s.lines || this.lines; this.mutes = new Map(s.mutes || []); }
+      const s = await ctx.storage.get('state'); if (s) { this.day = s.day; this.count = this.kept = this.told = s.count; this.lines = s.lines || this.lines; this.mutes = new Map(s.mutes || []); }
       for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a) this.seat(ws, a); }
       for (const p of [...this.players.values()].sort((a, b) => (a.court?.at || 0) - (b.court?.at || 0))) if (p.court) this.take(p, p.court.c, p.court.i, p.court.at);
     });
   }
-  keep() { this.kept = this.count; this.ctx.storage.put('state', { day: this.day, count: this.count, lines: this.lines, mutes: [...this.mutes].filter(m => m[1] > Date.now()) }); }
-  seat(ws, a) { const p = { ws, id: a.id, name: a.name, look: a.look, key: a.key, ip: a.ip, since: a.since, court: a.court || null, hid: new Set(a.hid || []), x: a.x || 0, z: a.z || 0, last: a.last ? new Uint8Array(a.last) : null, ready: a.ready, see: new Set(), wait: [], budget: 40, at: Date.now(), talk: [], strikes: [], moved: 0, saved: 0, most: a.most || MOST }; this.players.set(ws, p); this.byId.set(p.id, p); return p; }
-  save(p) { p.saved = Date.now(); try { p.ws.serializeAttachment({ id: p.id, name: p.name, look: p.look, key: p.key, ip: p.ip, since: p.since, court: p.court, hid: [...p.hid].slice(0, 100), x: p.x, z: p.z, last: p.last ? [...p.last] : null, ready: p.ready, most: p.most }); } catch { /* closing */ } }
+  // report what came in here and get the total of all campuses back
+  async settle() {
+    if (!this.book) return; const n = this.count - this.told; this.told = this.count;
+    try { const all = +(await (await this.book.fetch(`https://campus/used?n=${n}`)).text()); if (!(all >= n)) throw new Error('no count'); this.count += all - this.told; this.told = all; } catch { this.told -= n; }
+  }
+  used(n, now) { this.spent(now); this.count += n + REQUEST; this.keep(); return new Response(String(this.count)); }
+  keep() { this.kept = this.count; if (this.count - this.told > 1500) this.settle(); this.ctx.storage.put('state', { day: this.day, count: this.count, lines: this.lines, mutes: [...this.mutes].filter(m => m[1] > Date.now()) }); }
+  seat(ws, a) { const p = { ws, id: a.id, name: a.name, look: a.look, key: a.key, ip: a.ip, since: a.since, court: a.court || null, hid: new Set(a.hid || []), by: a.by || [], x: a.x || 0, z: a.z || 0, last: a.last ? new Uint8Array(a.last) : null, ready: a.ready, see: new Set(), wait: [], budget: 40, over: 0, dressed: 0, at: Date.now(), talk: [], strikes: [], moved: 0, saved: 0, most: a.most || MOST }; this.players.set(ws, p); this.byId.set(p.id, p); return p; }
+  save(p) { p.saved = Date.now(); try { p.ws.serializeAttachment({ id: p.id, name: p.name, look: p.look, key: p.key, ip: p.ip, since: p.since, court: p.court, hid: [...p.hid].slice(0, 100), by: p.by, x: p.x, z: p.z, last: p.last ? [...p.last] : null, ready: p.ready, most: p.most }); } catch { /* closing */ } }
   tell(p, m) { try { p.ws.send(typeof m === 'string' || m instanceof Uint8Array ? m : json(m)); } catch { /* closing */ } }
   all(m, but = null) { const s = json(m); for (const p of this.players.values()) if (p !== but && p.ready) this.tell(p, s); }
 
   async fetch(req) {
-    const now = Date.now(); this.sweep(now);
+    const now = Date.now(); if (req.headers.get('Upgrade') !== 'websocket') return this.used(+new URL(req.url).searchParams.get('n') || 0, now); // another campus: the Worker lets nobody else through
+    this.sweep(now); this.spent(now); this.count += REQUEST; if (!this.players.size) await this.settle();
     if (this.players.size >= FULL) return new Response('Full', { status: 503 });
     if (this.spent(now)) { const [client, server] = Object.values(new WebSocketPair()); server.accept(); server.send(json({ t: 'closed', until: midnight(now) })); server.close(4010, 'limit'); return new Response(null, { status: 101, webSocket: client }); }
     const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server);
@@ -63,7 +73,7 @@ export class Campus {
     this.save(this.seat(server, { id, name: 'Student', look: {}, ip: req.headers.get('CF-Connecting-IP') || '', since: now, ready: false }));
     return new Response(null, { status: 101, webSocket: client });
   }
-  spent(now) { const d = Math.floor(now / 864e5); if (d !== this.day) { this.day = d; this.count = this.kept = 0; } return this.count > (+this.env.DAILY || DAILY) - SPARE; }
+  spent(now) { const d = Math.floor(now / 864e5); if (d !== this.day) { this.day = d; this.count = this.kept = this.told = 0; } return this.count > (+this.env.DAILY || DAILY) - SPARE; }
   sweep(now) { for (const [ws, p] of this.players) { const heard = Math.max(p.since, p.at, +(this.ctx.getWebSocketAutoResponseTimestamp(ws) || 0)); if (now - heard > 200e3 || (!p.ready && now - p.since > 20e3)) { try { ws.close(4000, 'gone'); } catch { /* it is */ } this.bye(ws); } } }
 
   webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed */ } this.bye(ws); }
@@ -77,14 +87,15 @@ export class Campus {
   webSocketMessage(ws, data) {
     const p = this.players.get(ws); if (!p) return; const now = Date.now();
     this.count++; if (this.count - this.kept > 1500) this.keep();
-    p.budget = Math.min(40, p.budget + (now - p.at) * 0.02); p.at = now; if (p.budget < 1) return; p.budget--; // twenty a second at most
+    p.budget = Math.min(40, p.budget + (now - p.at) * 0.02); p.at = now; // twenty a second at most; who keeps sending more is put out, because every message counts for the day
+    if (p.budget < 1) { if (++p.over > 200) { try { ws.close(4008, 'too much'); } catch { /* closed */ } this.bye(ws); } return; } if (p.budget > 30) p.over = 0; p.budget--;
     if (typeof data !== 'string') { if (p.ready) this.move(p, new Uint8Array(data), now); return; }
     if (data.length > 1500) return; let m; try { m = JSON.parse(data); } catch { return; } if (!m || typeof m !== 'object') return;
     if (m.t === 'hello') return this.hello(p, m, now); if (!p.ready) return;
-    if (m.t === 'look') { this.dress(p, m); this.save(p); this.all({ t: 'look', id: p.id, name: p.name, look: p.look }, p); }
+    if (m.t === 'look') { if (now - p.dressed < 500) return; p.dressed = now; /* everybody near has to draw it */ this.dress(p, m); this.save(p); this.all({ t: 'look', id: p.id, name: p.name, look: p.look }, p); }
     else if (m.t === 'say') this.say(p, m.m, now);
     else if (m.t === 'wave') this.near(p, { t: 'wave', id: p.id }); else if (m.t === 'time') this.tell(p, { t: 'time', now, echo: m.now });
-    else if (m.t === 'hide') this.hide(p, this.byId.get(m.id), !!m.on, now);
+    else if (m.t === 'hide') this.hide(p, this.byId.get(m.id), !!m.on, now, !!m.again);
     else if (m.t === 'court') this.court(p, m);
     else if (m.t === 'sp' && p.court && m.d && typeof m.d === 'object') { const s = json({ t: 'sp', id: p.id, c: p.court.c, d: m.d }), mates = this.courts.get(p.court.c)?.s || []; for (const q of this.players.values()) if (q !== p && q.ready && (q.see.has(p.id) || mates.includes(q.id))) this.tell(q, s); }
     else if (m.t === 'ball' && Array.isArray(m.b) && m.b.length === 7 && m.b.every(Number.isFinite)) this.near(p, { t: 'ball', id: p.id, b: m.b }); // the loose ball behind X
@@ -135,9 +146,13 @@ export class Campus {
   }
   // how long players wait between messages (ms): what is left for today, spread over the next three hours at most
   pace(now, L) {
-    this.paceAt = now; if (this.spent(now)) { for (const p of L) { this.tell(p, { t: 'closed', until: midnight(now) }); try { p.ws.close(4010, 'limit'); } catch { /* closed */ } } this.keep(); return; }
+    this.paceAt = now; this.sweep(now); if (this.spent(now)) return this.shut(now);
     const left = (+this.env.DAILY || DAILY) - SPARE - this.count, busy = Math.max(1, L.filter(p => now - p.moved < 6000).length), each = left / Math.min(3 * 3600, (midnight(now) - now) / 1000) / busy;
     const rate = Math.round(clamp(1000 / each, 250, 2000) / 50) * 50; if (rate !== this.rate) { this.rate = rate; this.all({ t: 'rate', r: rate }); }
+  }
+  shut(now) { // everybody out at once: nobody is left to be told who leaves
+    const all = [...this.players.values()]; for (const m of [this.players, this.byId, this.courts, ...this.on]) m.clear();
+    for (const p of all) { this.tell(p, { t: 'closed', until: midnight(now) }); try { p.ws.close(4010, 'limit'); } catch { /* closed */ } } this.keep();
   }
   near(p, m, r = 0) { const s = json(m); for (const q of this.players.values()) if (q !== p && q.ready && (r ? Math.hypot(q.x - p.x, q.z - p.z) < r && !q.hid.has(p.key || p.id) : q.see.has(p.id))) this.tell(q, s); }
 
@@ -150,11 +165,12 @@ export class Campus {
     this.tell(p, { t: 'say', id: p.id, m }); this.near(p, { t: 'say', id: p.id, m }, HEAR);
   }
   // hidden: you see and hear nothing of them any more. Three who have been here a while, from different places: they are silenced
-  hide(p, q, on, now) {
+  hide(p, q, on, now, again) { // again: hidden on an earlier day, their browser says so by itself. That is no new vote
     if (!q || q === p) return; const k = q.key || q.id; if (!on) { p.hid.delete(k); this.save(p); this.viewAt = 0; return this.soon(30); }
     p.hid.add(k); this.save(p); this.viewAt = 0; this.soon(30);
-    if (now - p.since < 60e3) return; q.by = (q.by || []).filter(h => now - h.at < 10 * 60e3 && h.key !== p.key && !(h.ip && h.ip === p.ip)); q.by.push({ at: now, key: p.key, ip: p.ip });
+    if (again || now - p.since < 60e3) return; q.by = q.by.filter(h => now - h.at < 10 * 60e3 && h.key !== p.key && !(h.ip && h.ip === p.ip)); q.by.push({ at: now, key: p.key, ip: p.ip });
     if (q.by.length >= HIDERS) { q.by = []; this.mutes.set(q.key, now + SILENCE); this.keep(); this.tell(q, { t: 'note', k: 'mute', s: SILENCE / 1000 }); }
+    this.save(q);
   }
 
   // ---- the sports grounds: who has which place. The first to come runs the game for the others (src/sports)

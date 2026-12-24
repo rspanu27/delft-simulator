@@ -58,16 +58,19 @@ export function fixedBike(hex) {
 const material = solidMaterial({ tintAttr: true, glow: false, side: THREE.DoubleSide });
 export const bikeMaterial = material;
 
+const models = new Map(), rideMaterial = solidMaterial({ tintAttr: false, glow: false, tint: '#ffffff' }); // made once for each colour and used by everybody: people get on and off all day
+const model = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
+function painted(hex) { // vertex colours are white where aTint = 1
+  const g = mergeGeometries(frameParts()), col = g.attributes.color, t = g.attributes.aTint, c = new THREE.Color(hex);
+  for (let i = 0; i < col.count; i++) if (t.getX(i) > 0.5) col.setXYZ(i, c.r, c.g, c.b); return g;
+}
 export function rideBike(frameColor = '#1f1f22') {
   const g = new THREE.Group();
-  const frame = new THREE.Mesh(mergeGeometries(frameParts()), solidMaterial({ tintAttr: false, glow: false, tint: '#ffffff' }));
-  // colour the frame: vertex colours are white where aTint = 1
-  const col = frame.geometry.attributes.color, t = frame.geometry.attributes.aTint, c = new THREE.Color(frameColor);
-  for (let i = 0; i < col.count; i++) if (t.getX(i) > 0.5) col.setXYZ(i, c.r, c.g, c.b);
-  const wf = new THREE.Mesh(mergeGeometries(wheel(30)), frame.material), wr = wf.clone();
+  const frame = new THREE.Mesh(model(frameColor, () => painted(frameColor)), rideMaterial);
+  const wf = new THREE.Mesh(model('wheel', () => mergeGeometries(wheel(30))), rideMaterial), wr = wf.clone();
   wf.position.set(0, R, -WB); wr.position.set(0, R, WB);
-  const crank = new THREE.Mesh(mergeGeometries([tag(new THREE.BoxGeometry(0.02, 0.34, 0.03), '#333', 0),
-    tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(0.06, 0.17, 0), '#222', 0), tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(-0.06, -0.17, 0), '#222', 0)]), frame.material);
+  const crank = new THREE.Mesh(model('crank', () => mergeGeometries([tag(new THREE.BoxGeometry(0.02, 0.34, 0.03), '#333', 0),
+    tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(0.06, 0.17, 0), '#222', 0), tag(new THREE.BoxGeometry(0.1, 0.02, 0.06).translate(-0.06, -0.17, 0), '#222', 0)])), rideMaterial);
   crank.position.set(0, 0.3, 0.02);
   g.add(frame, wf, wr, crank);
   return { group: g, spin(dist) { const a = -dist / R; wf.rotation.x = a; wr.rotation.x = a; crank.rotation.x = a / 2.4; } };

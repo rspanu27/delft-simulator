@@ -68,13 +68,15 @@ const tone = (geo, f) => { if (geo.index) geo = geo.toNonIndexed(); const p = ge
 export const tennisBall = () => tone(new THREE.SphereGeometry(0.033, 16, 12), v => (Math.abs(v.y - 0.45 * (v.x * v.x - v.z * v.z)) < 0.09 ? '#f3f4e6' : '#d8ea3a'));
 export const volleyball = () => tone(new THREE.SphereGeometry(0.105, 24, 16), v => { const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], m = a.indexOf(Math.max(...a)), s = v.getComponent((m + 1) % 3) / a[m]; return Math.abs(s) < 0.34 ? '#f0d53a' : s > 0 ? '#2f63b5' : '#f4f3ee'; });
 export const football = () => { const P = new THREE.IcosahedronGeometry(1, 0).attributes.position, V = []; for (let i = 0; i < P.count; i++) V.push(new THREE.Vector3().fromBufferAttribute(P, i).normalize()); return tone(new THREE.IcosahedronGeometry(0.11, 5), v => (V.some(q => q.dot(v) > 0.935) ? '#1d1f22' : '#f5f4f0')); };
+const rackets = new Map(); // one model for each colour
 export function racket(color = '#d8452f') { // held at the origin, the head along -y
-  const p = [], tint = (g, c) => p.push(paint(prep(g), c));
+  const p = rackets.has(color) ? null : [], done = () => { if (p) rackets.set(color, mergeGeometries(p)); const m = new THREE.Mesh(rackets.get(color), MAT()); m.position.set(0, -0.075, -0.012); m.rotation.set(-0.42, 0.35, 0); m.castShadow = true; return m; }; if (!p) return done();
+  const tint = (g, c) => p.push(paint(prep(g), c));
   tint(new THREE.CylinderGeometry(0.016, 0.018, 0.2, 8).translate(0, -0.1, 0), '#1c1d20');
   for (const s of [-1, 1]) tint(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 6).rotateZ(s * 0.34).translate(s * 0.03, -0.27, 0), color);
   tint(new THREE.TorusGeometry(0.13, 0.0095, 7, 30).scale(1, 1.28, 1).translate(0, -0.5, 0), color);
   for (let i = -4; i <= 4; i++) { const q = i / 4.6, h = Math.sqrt(1 - q * q); tint(new THREE.BoxGeometry(0.0022, 0.33 * h, 0.0022).translate(q * 0.13, -0.5, 0), '#f3f2ea'); tint(new THREE.BoxGeometry(0.255 * h, 0.0022, 0.0022).translate(0, -0.5 + q * 0.165, 0), '#f3f2ea'); }
-  const m = new THREE.Mesh(mergeGeometries(p), MAT()); m.position.set(0, -0.075, -0.012); m.rotation.set(-0.42, 0.35, 0); m.castShadow = true; return m;
+  return done();
 }
 
 // ---- the students who play

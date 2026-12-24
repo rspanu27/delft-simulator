@@ -2,7 +2,7 @@
 // What you say appears above your head (net.js) for the people near you, and is kept nowhere.
 import { _t } from './lang.js';
 
-export function createSocial({ net, toast, mobile, open, close, playing }) {
+export function createSocial({ net, toast, mobile, open, playing }) {
   const $ = id => document.getElementById(id), form = $('chat'), line = form.querySelector('input'), HID = 'campusDelft.hidden';
   let hidden = new Set(); try { hidden = new Set(JSON.parse(localStorage.getItem(HID)) || []); } catch { /* none */ }
 
@@ -29,9 +29,9 @@ export function createSocial({ net, toast, mobile, open, close, playing }) {
   $('online').addEventListener('click', () => open('panel-online'));
 
   // ---- what the server has to say (net.js calls these)
-  const mind = r => { if (hidden.has(r.tag)) net.hide(r.id, true); };
+  const mind = r => { if (hidden.has(r.tag)) net.hide(r.id, true, true); };
   return {
-    talk, typing, list, get hidden() { return hidden; },
+    talk, list,
     status(s) { const el = $('online'), n = net.roster.size + 1; el.classList.toggle('hidden', s !== 'online'); el.textContent = _t('{n} online', { n }); document.body.classList.toggle('online', s === 'online'); if (shown()) list(); },
     hi() { net.roster.forEach(mind); }, in: mind,
     note(m) {

@@ -81,7 +81,7 @@ export function createSports({ scene, crowd, audio, player, net, toast, mobile, 
   }
   function courts(list) { asked = null; for (const p of plans) if (taken.has(p.f.id)) court({ c: p.f.id, s: NONE, h: 0 }); taken.clear(); if (me) leave(); for (const [c, s, h] of list) court({ c, s, h }); }
   const ageOf = a => { const d = ((clock.t - a) % MSG + MSG * 1.5) % MSG - MSG / 2; return Number.isFinite(d) ? Math.max(0, Math.min(1, d)) : 0; };
-  function remote(m) { const p = plans.find(q => q.f.id === m.c), c = taken.get(m.c), d = m.d, i = c ? c.s.indexOf(m.id) : -1; if (p?.game && p.awake && i >= 0 && d && typeof d === 'object') p.game.remote(d, i, c.h === m.id, ageOf(d.at)); }
+  function remote(m) { const p = plans.find(q => q.f.id === m.c), c = taken.get(m.c), d = m.d, i = c ? c.s.indexOf(m.id) : -1; if (p?.game && p.awake && i >= 0 && d && typeof d === 'object' && (d.i === undefined || NONE[d.i] === 0)) p.game.remote(d, i, c.h === m.id, ageOf(d.at)); }
   function loose(m) { const b = m.b.slice(0, 6); if (b.every(v => Math.abs(v) < 90)) ball.remote(b, ageOf(m.b[6])); }
   let peersAt = 0;
   function update(dt, focus, hour, playing) {

@@ -44,7 +44,7 @@ export function footballGame({ scene, group, crowd, audio, f, looks, fine, playe
     S.phase = 'goal'; S.t = 3; S.owner = -1; for (const i of all) if (npc(i) && team(i) === t && Math.random() < 0.8) A[i].play('cheer'); audio.call('whistle', spot()); audio.call('cheer', spot());
     if (S.me >= 0) hud.say(team(S.me) === t ? (S.last === S.me ? 'You score!' : 'Goal for your team!') : 'Goal against'); S.next = 1 - t;
   }
-  function restart(x, z, t) { S.phase = 'restart'; S.t = 0.6; S.owner = S.hold = -1; ball.put(x, ball.r, z).live = false; S.taker = all.filter(i => team(i) === t && npc(i) && (Math.abs(z) < HL - 3 ? role(i) > 0 : true)).sort((a, b) => gap(a) - gap(b))[0]; }
+  function restart(x, z, t) { S.phase = 'restart'; S.t = 0.6; S.owner = S.hold = -1; ball.put(x, ball.r, z).live = false; S.taker = all.filter(i => team(i) === t && npc(i) && (Math.abs(z) < HL - 3 ? role(i) > 0 : true)).sort((a, b) => gap(a) - gap(b))[0] ?? -1; } // -1: they are all players, whoever gets there first takes it
   // what the host tells the others, a few times a second
   const snap = () => { S.told = 0.24; link.tell('f', { p: PHASES.indexOf(S.phase), o: S.owner, h: S.hold, l: S.last, q: S.score, b: ball.state, m: A.flatMap(a => [+a.x.toFixed(2), +a.z.toFixed(2)]), c: A.map(a => (a.act?.name === 'kick' ? 1 : a.act?.name === 'save' ? 2 : 0)).join('') }); };
 
