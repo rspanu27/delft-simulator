@@ -32,8 +32,8 @@ export default function eemcs({ building, solidMat }) {
   const top = y0 + 84, band1 = y0 + 89.5, A = { s0: -22.2, s1: 40.4, t0: -48, t1: -38.55 }, B = { s0: -10, s1: 58.4, t0: -55.5, t1: -45.45 };
   const face = (list, p, q, a, b, hex, o) => list.push(wall(at(...p), at(...q), a, b, hex, o)), glassy = (p, q, sign = false, from = y0 + 4.6) => {
     face(G1, p, q, from, top, LOWWALL, { gridY: from }); face(S, p, q, top, band1, DARK, { grid: false });
-    if (!sign) return; const a = at(...p), b = at(...q), L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], k = 2.3; // "TU Delft" on the dark band, white with the cyan U
-    const wm = wordmark({ ink: '#f3f3f1', accent: '#00A6D6', depth: 0.2, y0: 0, withFlame: false }), g = merge(wm.parts.map(withUV)).translate(-wm.total / 2, 0, 0).scale(k, k, k);
+    if (!sign) return; const a = at(...p), b = at(...q), L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], k = 2.3; // the name on the dark band, in white
+    const wm = wordmark({ ink: '#f3f3f1', depth: 0.2, y0: 0 }), g = merge(wm.parts.map(withUV)).translate(-wm.total / 2, 0, 0).scale(k, k, k);
     g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(n[1], 0, -n[0]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(n[0], 0, n[1])).setPosition((a[0] + b[0]) / 2 + n[0] * 0.25, top + 0.35, (a[1] + b[1]) / 2 + n[1] * 0.25)); S.push(g);
   };
   glassy([A.s0, A.t1], [A.s1, A.t1], true); glassy([B.s0, A.t0], [A.s0, A.t0]);                                       // A: the park side, and the stretch at the back that stands free

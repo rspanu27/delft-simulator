@@ -132,5 +132,5 @@ GitHub Pages: push this folder to a repository and enable Pages from the main br
 - Landmarks were modelled by hand using photos as visual reference only (Wikimedia Commons categories named in each
   builder file). No photos, textures or third-party models are shipped; `media/share.jpg` is a picture of the game itself.
   The birds in `media/sounds` are public-domain recordings (makers named in the credits panel).
-- Unofficial fan project, not affiliated with or endorsed by TU Delft. The TU Delft letter signs are modelled as
-  campus landmarks; the UI uses no university logo.
+- Unofficial fan project, not affiliated with or endorsed by TU Delft. The letter signs and the names
+  on the buildings are plain letters: the game does not use the university's logo.

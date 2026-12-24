@@ -27,7 +27,7 @@ export default function pulse({ building, solidMat }) {
       const pn = w0[0] - p0[0] > 1 ? [p0[0], w0[0]] : [w0[1], p0[1]]; put((pn[0] + pn[1]) / 2, -0.45, (GF + H) / 2, pn[1] - pn[0], H - GF, 0.2, '#8d867b');
       front(S, G, e, w0[0], w0[1], y0, GF + 1.9, H - 1.6, { t: -0.3, step: 2.5 }); room(S, e, w0[0], w0[1], 7, y0, GF + 1.9, H - 1.6, { floor: '#b9935f', wall: '#d9d5cb', back: '#c7a271', ceil: '#e2dfd7', lamps: 5, rows: 3 });
       for (let k = 0; k < 6; k++) { const s = w0[0] + (w0[1] - w0[0]) * (k + 0.5) / 6; put(s, -1.6, GF + 2.65, 1.5, 0.05, 0.6, '#e9e6df'); put(s, -1.6, GF + 2.3, 0.06, 0.7, 0.5, '#4a4f52'); put(s, -2.3, GF + 2.45, 0.44, 0.9, 0.42, ['#2f8fd0', '#d8d5cd'][k % 2]); }
-      const wm = wordmark({ ink: '#f6f6f3', accent: '#f6f6f3', depth: 0.12, y0: 0 }), sc = 0.42, g = merge(wm.parts.map(withUV)).translate(-wm.total / 2, 0, 0).scale(sc, sc, sc), a = g.attributes.aGlow; a.array.fill(0.5);
+      const wm = wordmark({ ink: '#f6f6f3', depth: 0.12, y0: 0 }), sc = 0.42, g = merge(wm.parts.map(withUV)).translate(-wm.total / 2, 0, 0).scale(sc, sc, sc), a = g.attributes.aGlow; a.array.fill(0.5);
       const [x, z] = e.at((pn[0] + pn[1]) / 2, -0.3); g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(e.n[1], 0, -e.n[0]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.n[0], 0, e.n[1])).setPosition(x, y0 + GF + 2.2, z)); S.push(g);
     } else UP.push(walls([e.a, e.b], y0 + GF, y0 + H, west ? '#c9c4b8' : METAL, { gridY: y0 + GF + 0.4, skip: p => p === e.b, grid: west || !north }));
     for (let k = 0; k <= n && north; k++) put(L * k / n, 0.02, H - 0.8, 0.03, 1.6, 0.03, '#857e73'), put(L * k / n, 0.02, GF + 0.95, 0.03, 1.9, 0.03, '#857e73');
