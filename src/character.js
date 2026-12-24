@@ -146,7 +146,8 @@ function sculpt(l, fine) {
     return [B.spine, B.chest, sm(1.12, 1.27, y)];
   };
   const hem = ts === 4 ? 0.9 : ts === 1 || ts === 3 ? 0.885 : 0.895;
-  const T = [[hem, 0.171 * sh.hi, 0.117, 0.114, 0.004], [hem + 0.03, 0.171 * sh.hi, 0.117, 0.115 + sh.be * 0.6, 0.003], [1.0, 0.155 * (sh.hi + sh.wa) / 2, 0.106, 0.108 + sh.be, 0],
+  const seat = Math.max(1, (sh.li + sh.hi) / 2); // broad legs need a wider hem, or the trousers show through it
+  const T = [[hem, 0.174 * sh.hi, 0.128 * seat, 0.121 * seat, 0.004], [hem + 0.03, 0.174 * sh.hi, 0.125 * seat, 0.12 * seat + sh.be * 0.6, 0.003], [1.0, 0.155 * (sh.hi + sh.wa) / 2, 0.106, 0.108 + sh.be, 0],
     [1.08, 0.139 * sh.wa, 0.098, 0.104 + sh.be * 1.2, 0], [1.16, 0.142 * (sh.wa + sh.ch) / 2, 0.101, 0.107 + sh.be, 0.002], [1.24, 0.157 * sh.ch, 0.107, 0.114 + sh.bu * 0.014, 0.004], [1.3, 0.168 * sh.ch, 0.109, 0.116 + sh.bu * 0.03, 0.006],
     [1.36, 0.175 * (sh.ch + sh.sh) / 2, 0.106, 0.108 + sh.bu * 0.012, 0.008], [1.4, 0.176 * sh.sh, 0.094, 0.09, 0.01], [1.432, 0.156 * sh.sh, 0.08, 0.073, 0.012], [1.46, 0.112, 0.069, 0.06, 0.012], [1.482, 0.076, 0.06, 0.055, 0.01]];
   const stripe = ts === 5;
@@ -186,9 +187,10 @@ function sculpt(l, fine) {
     const wArm = t => (t < 0.06 ? [ua, B.chest, 0.45 * (1 - sm(-0.03, 0.06, t))] : t < 0.34 ? [ua, fa, sm(0.23, 0.33, t)] : [fa, ha, sm(0.5, 0.56, t)]);
     const flesh = [[-0.05, 0.012], [-0.032, 0.034], [0.0, 0.048], [0.05, 0.052], [0.12, 0.047], [0.2, 0.041], [0.27, 0.037], [0.31, 0.038], [0.36, 0.038], [0.44, 0.031], [0.51, 0.0255], [0.545, 0.0265]];
     const cut = longSleeve ? 0.5 : ts === 5 ? 0.2 : 0.185;
-    S.tube(flesh.filter(([t]) => t >= cut - 0.06).map(([t, r]) => ({ p: along(t), rx: r * li * (t > 0.48 ? 0.86 : 1), rz: r * li, w: wArm(t), c: skin, u: out, v: V })), M);
+    const top0 = cut - 0.06, j = flesh.findIndex(([t]) => t > top0), [t0, r0] = flesh[j - 1], [t1, r1] = flesh[j]; // the skin starts well inside the sleeve
+    S.tube([[top0, mix1(r0, r1, (top0 - t0) / (t1 - t0))], ...flesh.slice(j)].map(([t, r]) => ({ p: along(t), rx: r * li * (t > 0.48 ? 0.86 : 1), rz: r * li, w: wArm(t), c: skin, u: out, v: V })), M);
     const sl = longSleeve ? [-0.05, -0.032, 0.0, 0.05, 0.1, 0.16, 0.23, 0.28, 0.32, 0.38, 0.45, 0.505, 0.522] : [-0.05, -0.032, 0.0, 0.05, 0.11, cut - 0.005, cut];
-    S.tube(sl.map((t, i) => { const f = flesh.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a))[1], loose = longSleeve ? (ts === 2 ? 0.004 : ts === 4 ? 0.007 : 0.012) : 0.008 + 0.012 * sm(0.02, 0.18, t);
+    S.tube(sl.map((t, i) => { const f = flesh.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a))[1], loose = longSleeve ? (ts === 2 ? 0.004 : ts === 4 ? 0.007 : 0.012) : 0.008 + 0.007 * sm(0.02, 0.18, t);
       const last = longSleeve && (ts === 1 || ts === 3) && i >= sl.length - 2 ? -0.004 : 0;
       return { p: along(t), rx: f * li + (loose + thick * 0.4) * (i < 2 ? 0.4 : 1) + last, rz: f * li * (i < 3 ? 1.12 : 1) + (loose + thick * 0.4) * (i < 2 ? 0.4 : 1) + last, w: wArm(t), c: longSleeve && i >= sl.length - 2 ? mul(top, 0.84) : stripe && i > 5 ? white : top, u: out, v: V }; }), M + 1, { capB: true });
     // the hand: palm, thumb and fingers with a relaxed curl
@@ -214,8 +216,8 @@ function sculpt(l, fine) {
     if (!bare || shorts) {
       const ease = { 0: 0.009, 1: 0.003, 2: 0.012, 4: 0.012 }[bs] ?? 0.006;
       const rows = leg.filter(([y]) => !shorts || y >= 0.55).map(([y, a, b]) => {
-        const straight = bs === 0 || bs === 4 ? 0.02 * sm(0.45, 0.15, y) : 0, cuff = bs === 4 && y < 0.12 ? -0.014 : 0;
-        return row(Math.max(y, 0.082), a + ease + straight + cuff, b + ease + straight + cuff, legCol, 0.002);
+        const straight = bs === 0 || bs === 4 ? 0.02 * sm(0.45, 0.15, y) : 0, cuff = bs === 4 && y < 0.12 ? -0.014 : 0; const ez = ease * (1 - sm(0.76, 0.9, y)); // close to the body under the shirt
+        return row(Math.max(y, 0.076), a + ez + straight + cuff, b + ez + straight + cuff, legCol, 0.002);
       });
       S.tube(rows, M + 1, { shade: (c, a, k, q) => (bs === 4 && Math.cos(a) * s > 0.88 ? white : mul(c, (q[1] < 0.1 || (shorts && k === rows.length - 1) ? 0.84 : 1) * (0.94 + 0.06 * sm(0.3, 0.7, q[1])))) });
     }

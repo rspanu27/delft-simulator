@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench'];
+// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -20,6 +20,26 @@ export async function smoke(part) {
   T.play?.(); T.setState('play');
   const lib = T.landmarks.byKey.library?.res.spots.steps;
 
+  if (part === 'clothes') { // whatever you wear: no hole between sleeves and arms, trousers and shoes, and no trousers through the hem of the shirt
+    const THREE = await import('three'), { createCharacter, defaultLook, TOP_STYLES, BOTTOM_STYLES } = await import('../src/character.js'), { bindArms, REST } = await import('../src/rig.js');
+    const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), mat = new THREE.MeshBasicMaterial(); let rays = 0;
+    for (const fine of [true, false]) for (let topStyle = 0; topStyle < TOP_STYLES.length; topStyle++) for (let bottomStyle = 0; bottomStyle < BOTTOM_STYLES.length; bottomStyle++) {
+      for (let build = 0; build < 5; build++) {
+        const c = createCharacter({ ...defaultLook(), top: 4, bottom: 0, topStyle, bottomStyle, build }, { fine }), g = c.mesh.geometry, body = new THREE.Mesh(g, mat), bad = new Set(); // a red top, blue trousers
+        const hit = (x, y, z, [a, b, e]) => { ray.set(o.set(x + a * 0.3, y + b * 0.3, z + e * 0.3), d.set(-a, -b, -e)); ray.far = 0.3; rays++; return ray.intersectObject(body)[0]; };
+        const at = (name, x, y, z, ...from) => { for (const f of from) if (!hit(x, y, z, f)) bad.add(`hole in ${name} at ${Math.round(y * 100)} cm`); };
+        if (!build) for (const s of [-1, 1]) {
+          const [J, D, out] = bindArms(s); if (!bottomStyle) for (let t = 0; t < 0.62; t += 0.008) at('arm', J[0] + D[0] * t, J[1] + D[1] * t, J[2] + D[2] * t, out, [0, 0, 1], [0, 0, -1]);
+          if (!topStyle) for (let y = 0.05; y < 0.9; y += 0.008) at('leg', s * REST.hip[0] * 1.03, y, 0.004, [s, 0, 0], [0, 0, 1], [0, 0, -1]);
+        }
+        if (!build) for (let y = 0.86; y < 1.6; y += 0.008) at('body', 0, y, 0.005, [0, 0, 1], [0, 0, -1]);
+        for (const y of [0.91, 0.93, 0.96]) for (let x = -0.15; x < 0.16; x += 0.02) for (const e of [1, -1]) { const h = hit(x, y, 0.004, [0, 0, e]); if (h && g.attributes.color.getZ(h.face.a) > g.attributes.color.getX(h.face.a) + 0.2) bad.add(`trousers through the shirt at ${Math.round(y * 100)} cm`); }
+        check(!bad.size, `${TOP_STYLES[topStyle]}, ${BOTTOM_STYLES[bottomStyle]}, build ${build}${fine ? '' : ', simple'}: ${[...bad].join(', ')}`); c.dispose();
+      }
+      await new Promise(r => setTimeout(r)); // the page stays alive
+    }
+    info.rays = rays;
+  }
   if (part === 'counts') {
     const lm = T.info.landmarks.landmarks;
     info.landmarks = lm.length; check(lm.length >= 15, `landmarks ${lm.length} < 15`);

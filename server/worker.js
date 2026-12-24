@@ -48,6 +48,8 @@ export class Campus {
     ctx.blockConcurrencyWhile(async () => { // back from sleep: the sockets are still there
       const s = await ctx.storage.get('state'); if (s) { this.day = s.day; this.count = this.kept = this.told = s.count; this.lines = s.lines || this.lines; this.mutes = new Map(s.mutes || []); }
       for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a) this.seat(ws, a); }
+      for (const p of this.players.values()) for (const q of this.players.values()) if (q !== p && !p.hid.has(q.key || q.id)) p.see.add(q.id); // who saw whom is forgotten: assume everybody, and the next look tells them who is gone
+      if (this.players.size) this.rate = 0; // nor what they were told about this: the next pace() tells them
       for (const p of [...this.players.values()].sort((a, b) => (a.court?.at || 0) - (b.court?.at || 0))) if (p.court) this.take(p, p.court.c, p.court.i, p.court.at);
     });
   }
@@ -110,7 +112,7 @@ export class Campus {
     if (p.ready) return; if (m.v !== VERSION) { this.tell(p, { t: 'old' }); p.ws.close(4001, 'version'); return; }
     this.dress(p, m); p.key = String(m.key || '').slice(0, 40) || `guest${p.id}`; p.most = clamp(m.most | 0, 8, MOST); p.ready = true; this.save(p);
     const others = [...this.players.values()].filter(q => q.ready && q !== p);
-    this.tell(p, { t: 'hi', id: p.id, now, echo: m.now, rate: this.rate, lines: this.lines, courts: [...this.courts].map(([c, k]) => [c, k.s, k.o[0]]), players: others.map(q => [q.id, q.name, q.look, tag(q.key || q.id)]) });
+    this.tell(p, { t: 'hi', id: p.id, now, echo: m.now, rate: this.rate || 250, lines: this.lines, courts: [...this.courts].map(([c, k]) => [c, k.s, k.o[0]]), players: others.map(q => [q.id, q.name, q.look, tag(q.key || q.id)]) });
     this.all({ t: 'in', id: p.id, name: p.name, look: p.look, tag: tag(p.key || p.id) }, p); this.viewAt = 0; this.soon(60);
   }
 
@@ -120,7 +122,7 @@ export class Campus {
     const x = v.getInt32(o + 2, true) / 256, z = v.getInt32(o + 6, true) / 256; if (Math.abs(x) > 6000 || Math.abs(z) > 6000) return;
     p.x = x; p.z = z; p.moved = now; this.newView = this.newMap = true; p.wait.push(b); if (p.wait.length > 6) p.wait.shift();
     p.last = new Uint8Array(HEAD + SAMPLE); p.last.set(b.subarray(0, HEAD)); p.last[5] = 1; p.last.set(b.subarray(o), HEAD); // where they are now, for who comes in sight
-    if (now - p.saved > (b[o + 14] & 128 ? 1500 : 15e3)) this.save(p);
+    if (now - p.saved > 15e3) this.save(p);
     if (p.court) this.awake(p, now); this.soon(p.court ? 15 : 90);
   }
   soon(ms) { const at = Date.now() + ms; if (this.timer && this.due <= at) return; clearTimeout(this.timer); this.due = at; this.timer = setTimeout(() => { this.timer = null; this.flush(); }, ms); }
@@ -135,6 +137,7 @@ export class Campus {
     if (now - this.mapAt > 4000 && L.length > 1 && this.newMap) { this.mapAt = now; this.newMap = false; const out = new Uint8Array(1 + L.length * 6), v = new DataView(out.buffer); out[0] = 4; L.forEach((p, i) => { v.setUint16(1 + i * 6, p.id, true); v.setInt16(3 + i * 6, p.x, true); v.setInt16(5 + i * 6, p.z, true); }); for (const p of L) this.tell(p, out); }
     if (now - this.paceAt > 5000) this.pace(now, L);
     if (this.newView) this.soon(460); else if (this.newMap && L.length > 1) this.soon(Math.max(100, 4010 - (now - this.mapAt))); // so nobody's last step is missed
+    else for (const p of L) if (p.moved >= p.saved) this.save(p); // nothing left to do: Cloudflare may put us to sleep now
   }
   pack(out, o, id, b) { out[o] = id & 255; out[o + 1] = id >> 8; out[o + 2] = b[5]; out.set(b.subarray(1, 5), o + 3); out.set(b.subarray(HEAD), o + 7); return o + 2 + b.length - 1; }
   look(p, L) { // who is in sight: the nearest ones, not the ones this player has hidden

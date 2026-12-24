@@ -76,9 +76,9 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   }
   function report(dt) {
     if (!id || ws?.readyState !== 1 || !roster.size) return; const s = me(); let d = Infinity; for (const p of peers.values()) d = Math.min(d, p.d);
-    const every = s.game ? Math.max(110, rate * 0.5) : d < 40 ? rate : d < 400 ? rate * 2 : 4000; sampleAt -= dt * 1000; sentAt += dt * 1000;
-    if (every === 4000) { // nobody in sight: only roughly where you are, so the server can tell when somebody is
-      if (sentAt < 1500 || (last && (sentAt < every || Math.hypot(s.pos.x - sent[0], s.pos.z - sent[1]) < 12))) return; queue.length = 0; last = null; sample(true); sentAt = 0; return flush(); }
+    const alone = !peers.size, every = alone ? 4000 : s.game ? Math.max(110, rate * 0.5) : d < 40 ? rate : rate * 2; sampleAt -= dt * 1000; sentAt += dt * 1000;
+    if (alone) { // nobody in sight: only roughly where you are, so the server can tell when somebody is (60 m at once: you travelled by the map, tell it now)
+      const far = Math.hypot(s.pos.x - sent[0], s.pos.z - sent[1]); if (sentAt < 1500 || (last && (far < 12 || (sentAt < every && far < 60)))) return; queue.length = 0; last = null; sample(true); sentAt = 0; return flush(); }
     if (sampleAt <= 0) { sampleAt = Math.max(s.game ? 60 : 100, every / 12); sample(); }
     if (queue.length && (sentAt >= every || (last?.f & STILL && sentAt >= every * 0.6))) { sentAt = 0; flush(); }
   }

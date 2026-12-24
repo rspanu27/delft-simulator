@@ -121,7 +121,7 @@ export function buildAnimals({ data, ground, buildings, heightAt, audio }) {
     quackT -= dt;
     for (const a of A) {
       const dP = Math.hypot(a.x - px, a.z - pz);
-      if (dP > 260 && (frame + a.k) % 6) continue; // far away: think less often
+      if (dP > 260 && frame > 1 && (frame + a.k) % 6) continue; // far away: think less often (but not before everybody has their place)
       const step = dP > 260 ? dt * 6 : dt;
       const sp = SPECIES[a.sp], water = isWater(a.x, a.z), goose = a.sp === 'egyptian' || a.sp === 'greylag';
       a.t -= step;

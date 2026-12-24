@@ -14,16 +14,25 @@ function room(env = {}, name = 'campus-1', store = {}, sockets = []) { // one ca
   return Object.assign(new Campus(ctx, env), { store, sockets, ready: ctx.ready });
 }
 const upgrade = ip => ({ headers: { get: k => ({ Upgrade: 'websocket', 'CF-Connecting-IP': ip })[k] || null } });
+const moveTo = (x = 0) => { const b = new DataView(new ArrayBuffer(22)); b.setUint8(0, 1); b.setUint8(5, 1); b.setInt32(8, x * 256, true); return b.buffer; };
 async function join(c, name, ip = name, key = name) {
-  await c.fetch(upgrade(ip)); const ws = c.sockets.at(-1), p = { ws, send: m => c.webSocketMessage(ws, JSON.stringify(m)), all: t => ws.out.filter(m => typeof m === 'string').map(m => JSON.parse(m)).filter(m => m.t === t), last: t => p.all(t).at(-1), move: (x = 0) => { const b = new DataView(new ArrayBuffer(22)); b.setUint8(0, 1); b.setUint8(5, 1); b.setInt32(8, x * 256, true); c.webSocketMessage(ws, b.buffer); } };
+  await c.fetch(upgrade(ip)); const ws = c.sockets.at(-1), p = { ws, send: m => c.webSocketMessage(ws, JSON.stringify(m)), all: t => ws.out.filter(m => typeof m === 'string').map(m => JSON.parse(m)).filter(m => m.t === t), last: t => p.all(t).at(-1), move: x => c.webSocketMessage(ws, moveTo(x)) };
   p.send({ t: 'hello', v: 2, name, key, look: {}, most: 60 }); p.id = p.last('hi')?.id; return p;
 }
+const run = c => { for (let i = 0; i < 20 && c.timer; i++) { now = Math.max(now, c.due); c.timer = null; c.flush(); } }; // let the server's own clock run
 const crowd = async (c, ...names) => { const L = []; for (const n of names) L.push(await join(c, n)); return L; };
 
 { // ---- who sees whom: a position that comes in right after everybody was looked up, in the same millisecond
-  const c = room(), [a, b, far] = await crowd(c, 'Anna', 'Bram', 'Cleo'), bin = p => p.ws.out.filter(m => typeof m !== 'string' && m[0] === 2).length, run = () => { for (let i = 0; i < 20 && c.timer; i++) { now = Math.max(now, c.due); c.timer = null; c.flush(); } };
+  const c = room(), [a, b, far] = await crowd(c, 'Anna', 'Bram', 'Cleo'), bin = p => p.ws.out.filter(m => typeof m !== 'string' && m[0] === 2).length;
   a.move(0); now = c.due; c.timer = null; c.flush(); ok('who has not said where they are sees nobody', !bin(b) && !bin(far));
-  b.move(20); far.move(900); run(); ok('standing still from the start: seen all the same', bin(a) === 1 && bin(b) === 1, [bin(a), bin(b)]); ok('and not by who is far', !bin(far));
+  b.move(20); far.move(900); run(c); ok('standing still from the start: seen all the same', bin(a) === 1 && bin(b) === 1, [bin(a), bin(b)]); ok('and not by who is far', !bin(far));
+}
+{ // ---- nobody moved for a while and Cloudflare put the server to sleep: who sees whom is still right
+  const c = room(), [a, b, x] = await crowd(c, 'Anna', 'Bram', 'Cleo'); a.move(0); b.move(10); x.move(20); run(c); b.send({ t: 'hide', id: x.id, on: 1 }); run(c); c.rate = 500; now += MIN;
+  const d = room({}, 'campus-1', c.store, c.sockets); await d.ready; for (const p of [a, b, x]) { p.ws.out.length = 0; p.say = m => d.webSocketMessage(p.ws, typeof m === 'number' ? moveTo(m) : JSON.stringify(m)); }
+  const left = p => p.ws.out.filter(m => typeof m !== 'string' && m[0] === 3).flatMap(m => Array.from({ length: (m.length - 1) / 2 }, (_, i) => m[1 + i * 2] + m[2 + i * 2] * 256));
+  a.say({ t: 'wave' }); x.say({ t: 'wave' }); ok('after a nap: a wave is seen', b.all('wave').some(m => m.id === a.id)); ok('but not from somebody you have hidden', !b.all('wave').some(m => m.id === x.id));
+  a.say(3000); run(d); ok('who travels away is gone for the others', left(b).includes(a.id) && left(x).includes(a.id), [left(b), left(x)]); { const e = room({}, 'campus-1', d.store, d.sockets); await e.ready; ok('and after the next nap the server still knows where', e.byId.get(a.id).x === 3000 && e.byId.get(b.id).x === 10, [e.byId.get(a.id).x, e.byId.get(b.id).x]); } ok('and who stays, stays', !left(x).includes(b.id) && d.byId.get(x.id).see.has(b.id)); ok('everybody hears how often to send', b.last('rate')?.r === 250, b.last('rate'));
 }
 { // ---- silencing
   const c = room(), H = await crowd(c, 'Anna', 'Bram', 'Cleo'); now += 2 * MIN; const x = await join(c, 'Xander'); now += 2 * MIN;

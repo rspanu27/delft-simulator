@@ -636,17 +636,18 @@ async function main() {
     rideAlong();
     if (player.mode === 'bike' && indoors(player.pos.x, player.pos.z, player.pos.y) && !library?.onLawn(player.pos.x, player.pos.y, player.pos.z)) { // brought in by the map: the bike goes back to where it stood
       player.dismount(); if (riding) { riding.parked = true; props.setBike(riding.i, true); riding = null; } noBikes(); }
+    const customising = !$('panel-custom').classList.contains('hidden');
     if (state === 'play' && !anyPanel()) player.update(dt);
-    else if (state === 'play') player.update(0.0001);
+    else if (state === 'play' || customising) player.update(0.0001); // on the first visit too: puts the body where you start
     sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, hour, state === 'play');
     animals.update(dt, player);
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
     if (trial) $('timer').innerHTML = `${trial.time}<small>${_t(trial.name)} &middot; ${_t('gate {n}', { n: trial.gate })} &middot; ${Math.round(trial.dist)} m</small>`;
     if (state === 'play') guide.update(dt);
-    const customising = !$('panel-custom').classList.contains('hidden');
     if (state === 'title' && !customising) flyover(dt);
     if (customising) { // customise: the camera turns to face you
+      player.rig.visible = true; // also when the game's own camera was right behind your eyes
       const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), sx = innerWidth > 700 ? 0.9 : 0, rx = -Math.cos(player.yaw) * sx, rz = Math.sin(player.yaw) * sx;
       // on a narrow screen the panel takes the bottom half: step back and aim low so the student stands in the top half
       const narrow = innerWidth <= 700, dist = narrow ? 5 : 3.4, aim = narrow ? 0.05 : 1.0;
