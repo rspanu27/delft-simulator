@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The TU Delft Library in the game: a white cone on a sloping grass roof, with the campus behind it">
 <meta name="twitter:card" content="summary_large_image">
-<script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://delft-simulator.<you>.workers.dev' (server/README.md) */ };</script>
+<script>window.CAMPUS_CONFIG = { multiplayer: 'wss://delft-simulator.r-a-spanu.workers.dev' /* '' = everybody plays alone (server/README.md) */ };</script>
 <script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message))); addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));</script>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <script>window.DATA = {}; for (const n of ['tudelft', 'outer', 'streets']) DATA[n] = fetch(`data/${n}.json`, { cache: 'no-cache' }).catch(() => null); // the map: on its way before any of the code is</script>
@@ -78,7 +78,7 @@
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=581c582457",
-  "./src/main.js": "./src/main.js?v=d79559eb53",
+  "./src/main.js": "./src/main.js?v=0b5b0763a7",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
   "./src/net.js": "./src/net.js?v=22953f06df",
@@ -165,7 +165,7 @@
 <link rel="modulepreload" href="./src/lang.js?v=5503f9ebb2">
 <link rel="modulepreload" href="./src/lights.js?v=a01ff54a45">
 <link rel="modulepreload" href="./src/look.js?v=581c582457">
-<link rel="modulepreload" href="./src/main.js?v=d79559eb53">
+<link rel="modulepreload" href="./src/main.js?v=0b5b0763a7">
 <link rel="modulepreload" href="./src/map.js?v=77922d6868">
 <link rel="modulepreload" href="./src/mesh.js?v=f2c89b61a6">
 <link rel="modulepreload" href="./src/net.js?v=22953f06df">
@@ -621,6 +621,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=d79559eb53"></script>
+<script type="module" src="src/main.js?v=0b5b0763a7"></script>
 </body>
 </html>

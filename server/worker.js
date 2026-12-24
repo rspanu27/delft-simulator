@@ -43,7 +43,7 @@ export class Campus {
     this.courts = new Map(); this.lines = [running(), running()]; this.on = [new Set(), new Set()]; // the tram lines, and who stands on their track
     this.mutes = new Map(); this.day = 0; this.count = 0; this.kept = 0; this.told = 0; // messages today as far as known here, saved, and reported
     const first = env.CAMPUS?.idFromName(LEDGER); this.book = first && !ctx.id.equals(first) ? env.CAMPUS.get(first) : null;
-    this.rate = 250; this.timer = null; this.due = 0; this.viewAt = this.mapAt = this.paceAt = 0;
+    this.rate = 250; this.timer = null; this.due = 0; this.viewAt = this.mapAt = this.paceAt = 0; this.newView = this.newMap = false; // somebody moved since the last look, the last map
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking us
     ctx.blockConcurrencyWhile(async () => { // back from sleep: the sockets are still there
       const s = await ctx.storage.get('state'); if (s) { this.day = s.day; this.count = this.kept = this.told = s.count; this.lines = s.lines || this.lines; this.mutes = new Map(s.mutes || []); }
@@ -118,7 +118,7 @@ export class Campus {
   move(p, b, now) {
     const n = b[5]; if (b[0] !== 1 || !n || n > 24 || b.length !== HEAD + n * SAMPLE) return; const v = new DataView(b.buffer, b.byteOffset), o = HEAD + (n - 1) * SAMPLE;
     const x = v.getInt32(o + 2, true) / 256, z = v.getInt32(o + 6, true) / 256; if (Math.abs(x) > 6000 || Math.abs(z) > 6000) return;
-    p.x = x; p.z = z; p.moved = now; p.wait.push(b); if (p.wait.length > 6) p.wait.shift();
+    p.x = x; p.z = z; p.moved = now; this.newView = this.newMap = true; p.wait.push(b); if (p.wait.length > 6) p.wait.shift();
     p.last = new Uint8Array(HEAD + SAMPLE); p.last.set(b.subarray(0, HEAD)); p.last[5] = 1; p.last.set(b.subarray(o), HEAD); // where they are now, for who comes in sight
     if (now - p.saved > (b[o + 14] & 128 ? 1500 : 15e3)) this.save(p);
     if (p.court) this.awake(p, now); this.soon(p.court ? 15 : 90);
@@ -126,19 +126,20 @@ export class Campus {
   soon(ms) { const at = Date.now() + ms; if (this.timer && this.due <= at) return; clearTimeout(this.timer); this.due = at; this.timer = setTimeout(() => { this.timer = null; this.flush(); }, ms); }
   flush() {
     const now = Date.now(), L = [...this.players.values()].filter(p => p.ready), size = p => p.wait.reduce((n, b) => n + 2 + b.length - 1, 0);
-    if (now - this.viewAt > 450) { this.viewAt = now + 1; for (const p of L) this.look(p, L); }
+    if (now - this.viewAt > 450) { this.viewAt = now; this.newView = false; for (const p of L) this.look(p, L); }
     for (const p of L) { // everything new about those this player can see, in one message
       let n = 1; for (const id of p.see) { const q = this.byId.get(id); if (q?.wait.length) n += size(q); } if (n === 1) continue;
       const out = new Uint8Array(n); out[0] = 2; let o = 1; for (const id of p.see) for (const b of this.byId.get(id)?.wait || []) o = this.pack(out, o, id, b); this.tell(p, out);
     }
     for (const p of L) p.wait.length = 0;
-    if (now - this.mapAt > 4000 && L.length > 1 && L.some(p => p.moved > this.mapAt)) { this.mapAt = now + 1; const out = new Uint8Array(1 + L.length * 6), v = new DataView(out.buffer); out[0] = 4; L.forEach((p, i) => { v.setUint16(1 + i * 6, p.id, true); v.setInt16(3 + i * 6, p.x, true); v.setInt16(5 + i * 6, p.z, true); }); for (const p of L) this.tell(p, out); }
+    if (now - this.mapAt > 4000 && L.length > 1 && this.newMap) { this.mapAt = now; this.newMap = false; const out = new Uint8Array(1 + L.length * 6), v = new DataView(out.buffer); out[0] = 4; L.forEach((p, i) => { v.setUint16(1 + i * 6, p.id, true); v.setInt16(3 + i * 6, p.x, true); v.setInt16(5 + i * 6, p.z, true); }); for (const p of L) this.tell(p, out); }
     if (now - this.paceAt > 5000) this.pace(now, L);
-    const moved = Math.max(0, ...L.map(p => p.moved)); if (moved > this.viewAt) this.soon(460); else if (moved > this.mapAt && L.length > 1) this.soon(Math.max(100, 4010 - (now - this.mapAt))); // so nobody's last step is missed
+    if (this.newView) this.soon(460); else if (this.newMap && L.length > 1) this.soon(Math.max(100, 4010 - (now - this.mapAt))); // so nobody's last step is missed
   }
   pack(out, o, id, b) { out[o] = id & 255; out[o + 1] = id >> 8; out[o + 2] = b[5]; out.set(b.subarray(1, 5), o + 3); out.set(b.subarray(HEAD), o + 7); return o + 2 + b.length - 1; }
   look(p, L) { // who is in sight: the nearest ones, not the ones this player has hidden
-    let near = []; for (const q of L) { if (q === p || !q.last || p.hid.has(q.key || q.id)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < (p.see.has(q.id) ? LOSE : SEE)) near.push([d - (p.see.has(q.id) ? 8 : 0), q]); }
+    if (!p.last) return; let near = []; // has not said yet where they are
+    for (const q of L) { if (q === p || !q.last || p.hid.has(q.key || q.id)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < (p.see.has(q.id) ? LOSE : SEE)) near.push([d - (p.see.has(q.id) ? 8 : 0), q]); }
     if (near.length > p.most) near = near.sort((a, b) => a[0] - b[0]).slice(0, p.most);
     const see = new Set(near.map(e => e[1].id)), fresh = near.filter(([, q]) => !p.see.has(q.id) && !q.wait.length), gone = [...p.see].filter(id => !see.has(id)); p.see = see;
     if (gone.length) { const out = new Uint8Array(1 + gone.length * 2); out[0] = 3; gone.forEach((id, i) => { out[1 + i * 2] = id & 255; out[2 + i * 2] = id >> 8; }); this.tell(p, out); }

@@ -20,6 +20,11 @@ async function join(c, name, ip = name, key = name) {
 }
 const crowd = async (c, ...names) => { const L = []; for (const n of names) L.push(await join(c, n)); return L; };
 
+{ // ---- who sees whom: a position that comes in right after everybody was looked up, in the same millisecond
+  const c = room(), [a, b, far] = await crowd(c, 'Anna', 'Bram', 'Cleo'), bin = p => p.ws.out.filter(m => typeof m !== 'string' && m[0] === 2).length, run = () => { for (let i = 0; i < 20 && c.timer; i++) { now = Math.max(now, c.due); c.timer = null; c.flush(); } };
+  a.move(0); now = c.due; c.timer = null; c.flush(); ok('who has not said where they are sees nobody', !bin(b) && !bin(far));
+  b.move(20); far.move(900); run(); ok('standing still from the start: seen all the same', bin(a) === 1 && bin(b) === 1, [bin(a), bin(b)]); ok('and not by who is far', !bin(far));
+}
 { // ---- silencing
   const c = room(), H = await crowd(c, 'Anna', 'Bram', 'Cleo'); now += 2 * MIN; const x = await join(c, 'Xander'); now += 2 * MIN;
   H[0].send({ t: 'hide', id: x.id, on: 1 }); H[1].send({ t: 'hide', id: x.id, on: 1 }); ok('two players hide somebody: nothing yet', !x.last('note'));

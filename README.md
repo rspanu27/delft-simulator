@@ -87,8 +87,8 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   decides, Settings can change it. `smoke('lang')` lists texts without a Dutch version.
 - **Things to do:** discover landmarks (journal), ten golden ducks, three bike time trials (`src/challenges.js`).
 - **Multiplayer:** `server/` (see `server/README.md`) passes on who is where, `src/net.js` draws them, `src/social.js` is
-  the chat line and the list of players, `src/sports/` plays the games together. Off until the address of a server is set
-  in `index.html` (`window.CAMPUS_CONFIG.multiplayer`).
+  the chat line and the list of players, `src/sports/` plays the games together. The address of the server is in
+  `index.html` (`window.CAMPUS_CONFIG.multiplayer`); on your own computer you play alone unless you add `?mp=`.
 - **One world for everybody** (`src/world.js`): the hour, the weather and the timetable of the trams follow from the time of
   the server, so all players have the same. A campus day takes 24 minutes. Time and weather can be your own (Settings).
 

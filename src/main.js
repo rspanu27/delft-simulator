@@ -210,7 +210,7 @@ async function main() {
   const surfaces = buildSurfaces({ data, heightAt, marks: marks.quads, joints: data.joints });
   scene.add(surfaces.mesh);
 
-  const mpUrl = params.get('mp') || CFG.multiplayer;
+  const mpUrl = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? params.get('mp') : CFG.multiplayer; // while you work on it: alone, or the server you name. A link can never send players to somebody else's server
   // ---- the player
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
