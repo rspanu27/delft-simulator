@@ -5,7 +5,7 @@ workers_dev = true
 
 # the pages that may connect
 [vars]
-ORIGINS = "https://rspanu27.github.io,http://localhost:5391,http://127.0.0.1:5391"
+ORIGINS = "https://delftsimulator.com,https://www.delftsimulator.com,https://rspanu27.github.io,http://localhost:5391,http://127.0.0.1:5391"
 
 [[durable_objects.bindings]]
 name = "CAMPUS"
