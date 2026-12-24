@@ -184,14 +184,14 @@ export function merge(parts) {
 // The curtain-wall material. cell: [width, floor height] in metres; glass: [fraction of width, fraction of height];
 // bars: [columns, rows] of smaller panes in each window; infill: the lower part of the opening that is a solid panel;
 // deep: how far the pane sits back in the wall (metres); brick: draw brick courses on the wall; boards: height of
-// horizontal boards; room: size of the room behind a cell when uv counts cells, not metres. frame/glass colours; optional per-cell tint variety (a few coloured panels, like the EEMCS tower).
-export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex = '#d8dadb', glassHex = '#46586a', variety = 0.0, varietyHex = '#7a5a8a', lit = 0.35, side = THREE.FrontSide, pi = false, bars = [1, 1], infill = 0, infillHex = '#8f8d87', deep = glass[0] < 0.8 ? 0.16 : 0.05, brick = false, boards = 0, room = null } = {}) {
+// horizontal boards; slate: courses of slate on slopes; room: size of the room behind a cell when uv counts cells, not metres. frame/glass colours; optional per-cell tint variety (a few coloured panels, like the EEMCS tower).
+export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex = '#d8dadb', glassHex = '#46586a', variety = 0.0, varietyHex = '#7a5a8a', lit = 0.35, side = THREE.FrontSide, pi = false, bars = [1, 1], infill = 0, infillHex = '#8f8d87', deep = glass[0] < 0.8 ? 0.16 : 0.05, brick = false, slate = false, boards = 0, room = null } = {}) {
   return new THREE.ShaderMaterial({
     vertexColors: true, side,
     uniforms: { ...U, uCell: { value: new THREE.Vector2(...cell) }, uGlassF: { value: new THREE.Vector2(...glass) },
       uFrame: { value: new THREE.Color(frameHex) }, uGlass: { value: new THREE.Color(glassHex) }, uVar: { value: variety },
       uVarCol: { value: new THREE.Color(varietyHex) }, uLit: { value: lit }, uPi: { value: pi ? 1 : 0 },
-      uBars: { value: new THREE.Vector2(...bars) }, uInfill: { value: infill }, uInfillCol: { value: new THREE.Color(infillHex) }, uDeep: { value: deep }, uBrick: { value: brick ? 1 : 0 },
+      uBars: { value: new THREE.Vector2(...bars) }, uInfill: { value: infill }, uInfillCol: { value: new THREE.Color(infillHex) }, uDeep: { value: deep }, uBrick: { value: brick ? 1 : 0 }, uSlate: { value: slate ? 1 : 0 },
       uBoards: { value: boards }, uRoom: { value: new THREE.Vector2(...(room || cell)) } },
     vertexShader: /* glsl */`
       attribute float aGlow;
@@ -204,7 +204,7 @@ export function gridMaterial({ cell = [1.8, 3.6], glass = [0.85, 0.7], frameHex 
       }`,
     fragmentShader: /* glsl */`${LIGHT}uniform vec3 uSkyMid;
 ${FOG}${GLASS}
-      uniform vec2 uCell, uGlassF; uniform vec3 uFrame, uGlass, uVarCol; uniform float uVar, uLit, uPi, uInfill, uDeep, uBrick, uBoards; uniform vec2 uBars, uRoom; uniform vec3 uInfillCol;
+      uniform vec2 uCell, uGlassF; uniform vec3 uFrame, uGlass, uVarCol; uniform float uVar, uLit, uPi, uInfill, uDeep, uBrick, uSlate, uBoards; uniform vec2 uBars, uRoom; uniform vec3 uInfillCol;
       // a pi drawn in lit windows (EEMCS at night): columns from the start of the wall, floors from the ground
       float piMask(vec2 id) {
         float x = id.x, y = id.y;
@@ -232,6 +232,12 @@ ${FOG}${GLASS}
             col = mix(col, col * 1.5 + 0.03, mortar * (1.0 - far0) * 0.55);
           }
         }
+        else if (uSlate > 0.5 && n.y > 0.0 && n.y < 0.95) { // a slate roof: rows of slates, each a little different, darker under every edge
+          vec2 hd = normalize(n.xz), p = vec2(dot(vWorld.xz, vec2(-hd.y, hd.x)), vWorld.y / max(length(n.xz), 0.3)), pw = fwidth(p); float far0 = smoothstep(0.03, 0.12, max(pw.x, pw.y));
+          float row = floor(p.y / 0.17), qx = p.x / 0.3 + mod(row, 2.0) * 0.5; vec2 id = vec2(floor(qx), row); float fy = fract(p.y / 0.17), fx = min(fract(qx), 1.0 - fract(qx)) * 0.3;
+          col *= 1.0 + (0.34 * h21(id) - 0.17) * (1.0 - far0); col *= 1.0 - 0.4 * (1.0 - smoothstep(0.08, 0.16 + pw.y * 6.0, fy)) * (1.0 - far0) - 0.22 * (1.0 - smoothstep(0.006, 0.006 + pw.x, fx)) * (1.0 - far0);
+          col *= 0.93 + 0.18 * texture2D(uNoise, p * 0.021).r - 0.1 * smoothstep(0.52, 0.78, texture2D(uNoise, vec2(p.x * 0.07, p.y * 0.008)).a);
+        }
         if (vUv.x > -1000.0) {
           vec2 c = vUv / uCell, id = floor(c), f = fract(c);
           float fw = max(fwidth(c.x), fwidth(c.y)) + 1e-4;
@@ -256,7 +262,7 @@ ${FOG}${GLASS}
           float solid = step(pq.y, uInfill);
           float r = h21(id + floor(vWorld.y / 500.0));
           vec3 gc = mix(uGlass, uVarCol, step(1.0 - uVar, r)) * (0.9 + 0.2 * h21(id * 1.7));
-          float many = max(1.0, floor(4.5 / uRoom.x + 0.5)), group = floor(id.x / many);
+          float many = max(1.0, floor(4.5 / uRoom.x + 0.5)), group = floor((id.x + 0.5) / many); // the half: 9 / 3 can come out just under 3
           float seed = h21(vec2(group, id.y) * 1.3 + 2.0); vec3 inside = vec3(0.6);
           if (detail > 0.001 && abs(n.y) < 0.9) { // the room behind the pane, a few cells wide
             inside = room(vec2(vUv.x - group * many * uCell.x, f.y * uCell.y) * uRoom / uCell, vec2(many * uRoom.x, uRoom.y), vec3(-dot(v, tn), -dot(v, bn), facing), seed * 57.0);

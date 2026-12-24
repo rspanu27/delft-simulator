@@ -16,7 +16,7 @@ import ide from './ide.js';
 import citg from './citg.js';
 import skybridge, { aulaBridge, labBridge } from './skybridge.js';
 import threeme from './threeme.js';
-import bkcity from './bkcity.js';
+import bkcity, { eastHall, southHall, boilerHouse } from './bkcity.js';
 import pulse from './pulse.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
@@ -39,6 +39,9 @@ export const LANDMARKS = {
   w968533580: { key: 'citg', build: skybridge, part: true },
   r3400150: { key: 'threeme', build: threeme },
   w44383236: { key: 'bk', build: bkcity },
+  w253723359: { key: 'bk', build: eastHall, part: true },
+  w253724106: { key: 'bk', build: southHall, part: true },
+  w44383240: { key: 'bk', build: boilerHouse, part: true },
   w385279659: { key: 'pulse', build: pulse },
   w720565367: { key: 'appsci', build: appsci },
   w531561222: { key: 'aerospace', build: aerospace },
@@ -68,7 +71,7 @@ export const LANDMARKS = {
 };
 
 export function buildLandmarks(records, heightAt) {
-  const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], byKey = {};
+  const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], stairs = [], byKey = {};
   for (const rec of records) {
     const L = LANDMARKS[rec.id];
     if (!L) continue;
@@ -80,10 +83,12 @@ export function buildLandmarks(records, heightAt) {
       if (res.rings) rec.rings = res.rings; if (res.hollow) hollow(rec);
       for (const s of res.solids || []) solids.push(s);
       if (res.surface) { rec.walkable = true; surfaces.push(res.surface); }
+      if (res.steps) stairs.push(res.steps); // stairs up to a door: the building itself stays closed
       if (!L.part) byKey[L.key] = { rec, res };
       built.push(L.key);
     } catch (e) { console.warn(`landmark ${L.key} (${rec.id}) failed to build:`, e); }
   }
+  surfaces.push(...stairs);
   let triangles = 0, drawCalls = 0;
   group.traverse(o => { if (o.isMesh) { drawCalls++; const g = o.geometry; triangles += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
   return { group, solids, surfaces, byKey, stats: { landmarks: built, drawCalls, triangles: Math.round(triangles) } };

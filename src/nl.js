@@ -442,7 +442,7 @@ export default {
   "BK City": "BK City",
   "Faculty of Architecture and the Built Environment, Julianalaan 134": "Faculteit Bouwkunde, Julianalaan 134",
   "The old chemistry building of the 1920s. Architecture moved in after its own building burned down in 2008.": "Het oude scheikundegebouw uit de jaren twintig. Bouwkunde trok erin nadat het eigen gebouw in 2008 was afgebrand.",
-  "Look up for the colourful window frames under the slate roofs, and the tall chimney of the boiler house.": "Kijk omhoog naar de gekleurde kozijnen onder de leien daken, en naar de hoge schoorsteen van het ketelhuis.",
+  "Look for the orange grandstand in the glass hall at the back, and for the tall brick tower with its green dome.": "Zoek de oranje tribune in de glazen hal aan de achterkant, en de hoge bakstenen toren met de groene koepel.",
   "Pulse": "Pulse",
   "Pulse, education building": "Pulse, onderwijsgebouw",
   "Opened in 2018 as an energy-neutral teaching building, wrapped in timber slats.": "Geopend in 2018 als energieneutraal onderwijsgebouw, omhuld met houten latten.",
