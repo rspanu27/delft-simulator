@@ -34,7 +34,7 @@ export async function draw(kinds, sec = 1.6) {
 //   await A.scene('walk', { at: [20, -20], keys: ['KeyW'], sec: 5 })
 export function scene(name, { at = null, yaw = 0, keys = [], sec = 5, hour = 13, weather = 'clear', before = null, during = null } = {}) {
   const T = window.toolkit, P = T.player, ctx = T.audio.context; if (!ctx || ctx.state !== 'running') return Promise.resolve([name, 'no sound yet: ' + ctx?.state]);
-  const an = ctx.createAnalyser(), buf = new Float32Array(4096); an.fftSize = 4096; T.audio.output.connect(an); T.setState('play'); T.env.state.auto = false; T.env.state.hour = hour; T.env.state.weather = weather; T.env.state.w = { ...T.env.state.w, rain: weather === 'rain' ? 1 : 0, over: weather === 'rain' ? 0.92 : 0 };
+  const an = ctx.createAnalyser(), buf = new Float32Array(4096); an.fftSize = 4096; T.audio.output.connect(an); T.setState('play'); T.env.state.own = true; T.env.state.auto = false; T.env.state.hour = hour; T.env.state.weather = weather; T.env.state.w = { ...T.env.state.w, rain: weather === 'rain' ? 1 : 0, over: weather === 'rain' ? 0.92 : 0 };
   if (at) P.go(...at); P.state.yaw = P.state.camYaw = yaw; before?.(); const key = t => keys.forEach(code => dispatchEvent(new KeyboardEvent(t, { code }))); key('keydown');
   return new Promise(done => { const t0 = performance.now(), e = []; let last = t0; const id = setInterval(() => {
     const now = performance.now(), n = Math.max(1, Math.round((now - last) / 16.7)); last = now; during?.((now - t0) / 1000); P.state.yaw = P.state.camYaw = yaw || P.state.yaw; T.step(Math.min(n, 6)); an.getFloatTimeDomainData(buf); let s = 0, pk = 0; for (const v of buf) { s += v * v; pk = Math.max(pk, Math.abs(v)); } if (now - t0 > 700) e.push([Math.sqrt(s / buf.length), pk]);

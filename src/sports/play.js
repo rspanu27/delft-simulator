@@ -47,11 +47,19 @@ export class Ball {
   lands() { const t = (this.vy + Math.sqrt(Math.max(0, this.vy ** 2 + 2 * G * (this.y - this.r)))) / G; return { t, x: this.x + this.vx * t, z: this.z + this.vz * t }; }
   draw(f, dt, ground = 0) {
     this.mesh.visible = this.spot.visible = this.on; if (!this.on) return;
-    const [x, z] = f.world(this.x, this.z), v = f.dir(this.vx, this.vz), s = Math.hypot(...v);
+    let sx = 0, sy = 0, sz = 0; if (this.slip) { const k = Math.exp(-dt * 14); this.slip = this.slip.map(q => q * k); [sx, sy, sz] = this.slip; if (Math.abs(sx) + Math.abs(sy) + Math.abs(sz) < 0.01) this.slip = null; }
+    const [x, z] = f.world(this.x + sx, this.z + sz), v = f.dir(this.vx, this.vz), s = Math.hypot(...v);
     if (s > 0.05) { this.ax.set(v[1] / s, 0, -v[0] / s); this.q.setFromAxisAngle(this.ax, -Math.min(0.6, s * dt / (this.r * this.mesh.scale.x))); this.mesh.quaternion.premultiply(this.q); }
-    this.mesh.position.set(x, ground + this.y + this.r * (this.mesh.scale.x - 1), z); this.spot.position.set(x, ground + 0.03, z); this.spot.material.opacity = 0.34;
+    this.mesh.position.set(x, ground + Math.max(this.r, this.y + sy) + this.r * (this.mesh.scale.x - 1), z); this.spot.position.set(x, ground + 0.03, z); this.spot.material.opacity = 0.34;
   }
   hide() { this.mesh.visible = this.spot.visible = false; }
+  // somebody else played it `age` seconds ago: b is [x, y, z, vx, vy, vz] at that moment. What you see glides over to where it is
+  // now instead of jumping. Returns how often it has touched the ground since
+  set(b, age = 0, live = true) {
+    const o = [this.x, this.y, this.z]; this.put(b[0], b[1], b[2]); let n = 0; if (live) { this.go({ vx: b[3], vy: b[4], vz: b[5] }); for (let t = Math.max(0, Math.min(0.6, age)); t > 1e-3; t -= 1 / 60) if (this.step(Math.min(t, 1 / 60))) n++; } else this.live = false;
+    const d = [o[0] - this.x, o[1] - this.y, o[2] - this.z]; this.slip = Math.hypot(...d) < 5 ? d : null; return n;
+  }
+  get state() { return [this.x, this.y, this.z, this.vx, this.vy, this.vz].map(v => +v.toFixed(3)); }
 }
 let mat, spot, spotM; const MAT = () => (mat ||= solidMaterial()), SPOT = () => (spot ||= new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2)), SPOTM = () => (spotM ||= new THREE.MeshBasicMaterial({ color: '#0c1420', transparent: true, opacity: 0.34, depthWrite: false }));
 

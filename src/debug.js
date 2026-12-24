@@ -10,8 +10,10 @@
 //   toolkit.info                          what was built: counts, triangles, draw calls, landmarks
 // Keep these out of the shipped build if you like, but keep them while you build: you cannot judge what you
 // cannot snapshot or measure.
+import { clock } from './world.js';
+
 export function installDebug({ renderer, frame, player, heightAt, info }) {
-  const step = (n = 1) => { for (let i = 0; i < n; i++) frame(1 / 30); };
+  const step = (n = 1) => { for (let i = 0; i < n; i++) { clock.skew += 1 / 30; frame(1 / 30); } }; // the shared clock goes along
   window.toolkit = {
     info, renderer, player, heightAt, step, freeCam: null,
     go: (x, z) => { player.go(x, z); step(2); return [x, +heightAt(x, z).toFixed(2), z]; },

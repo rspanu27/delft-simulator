@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { solidMaterial } from './look.js';
 import { closest, hash, Grid } from './geom.js';
 import { carTypes, busGeo, CAR_COLOURS } from './vehicles.js';
+import { clock } from './world.js'; // the traffic lights change for everybody at the same time
 
 const RIGHT = ([ax, az], [bx, bz]) => { const L = Math.hypot(bx - ax, bz - az) || 1; return [-(bz - az) / L, (bx - ax) / L]; };
 
@@ -49,8 +50,7 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
 
   // ---- traffic lights: the ones close together are one junction, two streams take turns
   const groups = []; heads.forEach((h, i) => { const l = h.lane; let g = groups.find(g => Math.hypot(g.x - l.x, g.z - l.z) < 45); if (!g) groups.push(g = { x: l.x, z: l.z, list: [], ax: Math.atan2(l.dx, l.dz), off: hash(`${l.x}`) * 40 }); const turn = Math.abs(Math.sin(Math.atan2(l.dx, l.dz) - g.ax)); h.i = i; h.g = g; h.phase = turn > 0.7 ? 1 : 0; g.list.push(h); });
-  let clock = 0;
-  const state = h => { const t = (clock + h.g.off + h.phase * 20) % 40; return t < 15 ? 'g' : t < 18 ? 'y' : 'r'; };
+  const state = h => { const t = (clock.t + h.g.off + h.phase * 20) % 40; return t < 15 ? 'g' : t < 18 ? 'y' : 'r'; };
   const signalAt = new Grid(20); for (const h of heads) signalAt.add(h, h.lane.x - 3, h.lane.z - 3, h.lane.x + 3, h.lane.z + 3);
   const zebraAt = new Grid(20); for (const q of marks.zebras) zebraAt.add(q, q.x - 4, q.z - 4, q.x + 4, q.z + 4);
   const yieldAt = new Grid(20); for (const q of marks.yields) yieldAt.add(q, q.x - 3, q.z - 3, q.x + 3, q.z + 3);
@@ -97,6 +97,7 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
   function ahead(V, far) {
     const T = V.T, nose = V.s + V.hl; let gap = Infinity, who = null; near.length = 0;
     for (const b of crowd.bodies) if (b !== V.body && b.on && Math.abs(b.x - V.x) < far + 12 && Math.abs(b.z - V.z) < far + 12) near.push(b);
+    if (V.push > 0) for (let i = near.length - 1; i >= 0; i--) if (near[i].kind !== 'car') near.splice(i, 1); // has waited long enough: people step aside
     const f = at(T, nose), onTrack = crowd.trackDist(f[0], f[1]) < 2.6;
     for (let s = nose - 0.4; s < nose + far; s += 0.9) {
       const [x, z] = at(T, s), g = s - nose;
@@ -114,7 +115,7 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
   function drive(V, dt, player) {
     const T = V.T, nose = V.s + V.hl, brake = 3.2;
     let want = 30; for (let i = 0; i < T.d.length; i++) { const D = T.d[i] - V.s; if (D < -6) continue; if (D > 45) break; want = Math.min(want, Math.sqrt(T.v[i] ** 2 + 2 * 1.8 * Math.max(0, D - 1))); }
-    if (V.bus) want = Math.min(want, 12);
+    if (V.bus) want = Math.min(want * V.pace, 12);
     const stop = s => { want = Math.min(want, Math.sqrt(2 * 2.2 * Math.max(0, s - nose - 0.3))); };
     for (const e of T.ev) {
       const D = e.s - nose; if (e.kind === 'node' && !e.left && V.s - V.hl > e.s1) { const c = claims.get(e.n); if (c?.who.delete(V) && !c.who.size) claims.delete(e.n); e.left = true; }
@@ -134,6 +135,7 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
       else if (e.kind === 'stop' && !e.done) { if (D > -1) want = Math.min(want, Math.sqrt(2 * 1.3 * Math.max(0, D)) + 0.4); if (D < 0.7) { e.done = true; V.dwell = 9; } }
     }
     if (V.dwell > 0) { V.dwell -= dt; want = 0; }
+    if (V.push > 0) { V.push -= dt; want = Math.min(want, 1.3); }
     if (V.last) stop(T.d.at(-1));
     // tram tracks ahead: only onto them when there is room to get off again on the far side
     let far = Math.min(42, 7 + V.v * V.v / (2 * 2.6)), z0 = 0, z1 = 0;
@@ -143,6 +145,8 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     V.v += Math.max(-hard * dt, Math.min((V.bus ? 1.1 : 1.9) * dt, want - V.v)); V.v = Math.max(0, Math.min(V.v, Math.sqrt(2 * 9 * Math.max(0, gap - 0.35)))); if (V.v < 0.05 && want < 0.1) V.v = 0;
     V.s += Math.min(V.v * dt, Math.max(0, gap - 0.3)); V.stuck = V.v < 0.2 && V.dwell <= 0 ? V.stuck + dt : 0; V.who = who; V.gap = gap;
     if (V.stuck > 4 && gap < 4 && who && who.kind === 'player') { V.horn -= dt; if (V.horn <= 0) { audio?.call('horn', [V.x, V.z]); V.horn = 7 + Math.random() * 5; } }
+    // twelve seconds is long enough, as for the trams: a bike is brought back, people are moved to the side
+    if (V.stuck > 12 && gap < 4 && who) { if (who.back) who.back(); else if (who.kind && who.kind !== 'car' && !(V.push > 0)) { V.push = 6; V.stuck = 0; audio?.call('horn', [V.x, V.z]); } }
   }
 
   // ---- cars come and go around the player
@@ -170,9 +174,13 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     for (let k = 0; k < 3; k++) q = q.flatMap((c, i) => (i === 0 ? [c] : i === q.length - 1 ? [c] : [[q[i - 1][0] * 0.25 + c[0] * 0.75, q[i - 1][1] * 0.25 + c[1] * 0.75], [c[0] * 0.75 + q[i + 1][0] * 0.25, c[1] * 0.75 + q[i + 1][1] * 0.25]]));
     const T = { p: [], d: [], v: [], ev: [] }; lay(T, q, 11.5); events(T, 1);
     for (const st of streets.stops) { let b = null; for (let i = 1; i < T.p.length; i++) { const p = T.p[i - 1], o = T.p[i], far = 9 + T.d[i] - T.d[i - 1]; if (Math.abs(p[0] - st[0]) > far || Math.abs(p[1] - st[1]) > far) continue; const c = closest(st[0], st[1], p[0], p[1], o[0], o[1]); if (c[2] < 80 && (!b || c[2] < b.d)) { const n = RIGHT(T.p[i - 1], T.p[i]); if ((st[0] - c[0]) * n[0] + (st[1] - c[1]) * n[1] > -1) b = { d: c[2], s: T.d[i - 1] + Math.hypot(c[0] - T.p[i - 1][0], c[1] - T.p[i - 1][1]) }; } } if (b) T.ev.push({ kind: 'stop', o: st, s: b.s + 5, name: st[2] }); }
-    return { ref: l.ref, to: l.to, T };
+    // where this bus should be at any time: the same for everybody. It drives by what it meets, and keeps to this as well as it can
+    const when = [0]; for (let i = 1; i < T.d.length; i++) { const stops = T.ev.filter(e => e.kind === 'stop' && e.s > T.d[i - 1] && e.s <= T.d[i]).length; when.push(when[i - 1] + (T.d[i] - T.d[i - 1]) / (0.78 * Math.min(T.v[i], 11.5)) + stops * 11); }
+    const P = when.at(-1) + 6, lead = hash(`${l.ref}${l.to}`) * P, due = () => { const u = (clock.t + lead) % P; let lo = 0, hi = when.length - 1; if (u >= when[hi]) return T.d[hi] - 7; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (when[m] <= u) lo = m; else hi = m; } return Math.max(7, Math.min(T.d.at(-1) - 7, T.d[lo] + (T.d[hi] - T.d[lo]) * (u - when[lo]) / (when[hi] - when[lo] || 1))); };
+    return { ref: l.ref, to: l.to, T, due };
   });
-  const buses = lines.map((l, i) => { const V = vehicle(0, null, l); V.T = l.T; V.s = 8 + (l.T.d.at(-1) - 20) * ((i * 0.37 + 0.2) % 1); V.on = V.body.on = true; pose(V); return V; });
+  const put = (V, s) => { V.s = s; V.v = 8; V.stuck = 0; for (const e of V.T.ev) e.done = e.s < s + V.hl; for (const [k, c] of claims) if (c.who.delete(V) && !c.who.size) claims.delete(k); };
+  const buses = lines.map(l => { const V = vehicle(0, null, l); V.T = l.T; V.pace = 1; put(V, l.due()); V.on = V.body.on = true; pose(V); return V; });
 
   // ---- drawing: one instanced mesh per type, wheels and all
   const geos = types.map(t => t.geo), meshes = geos.map(g => { const m = new THREE.InstancedMesh(g, mat, MAX); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, new THREE.Color('#fff')); group.add(m); return m; });
@@ -190,14 +198,18 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
 
   let first = true, thinkAt = 0; const dirV = new THREE.Vector3();
   function update(dt, focus, camera, hour, player) {
-    clock += dt; dt = Math.min(dt, 0.1);
+    dt = Math.min(dt, 0.1);
     heads.forEach((h, i) => showLight(i, state(h)));
     for (const g of gates) { g.want = Math.max(0, (g.want || 0) - dt); g.a = Math.max(0, Math.min(1, (g.a || 0) + (g.want > 0 ? dt / 1.4 : -dt / 2.2))); g.set(g.a); }
     camera.getWorldDirection(dirV); const seen = (x, z) => { const dx = x - camera.position.x, dz = z - camera.position.z, L = Math.hypot(dx, dz) || 1; return (dx * dirV.x + dz * dirV.z) / L > 0.45; };
     const want = Math.round(MAX * (hour >= 7 && hour < 19 ? 1 : hour >= 19 && hour < 23 ? 0.55 : 0.2)); let n = 0;
     for (const V of bodies) if (V.on && !V.bus) n++;
     for (const V of bodies) {
-      if (V.bus) { const d = Math.hypot(V.x - focus.x, V.z - focus.z), end = V.T.d.at(-1);
+      // cannot get off the tram track and a tram is coming: out of the way, whatever stands in front
+      if (V.on && (V.bus || V.d < 330) && crowd.trackDist(V.x, V.z) < 4 && (V.flee > 0 || (V.v < 1.5 && crowd.coming?.(V.body)))) { V.flee = (V.flee > 0 ? V.flee : 2) - dt; V.v = 0; V.s += 5 * dt; pose(V); V.d = Math.hypot(V.x - focus.x, V.z - focus.z); if (V.s < V.T.d.at(-1) - V.hl - 1) continue; }
+      if (V.bus) { const d = Math.hypot(V.x - focus.x, V.z - focus.z), end = V.T.d.at(-1), due = V.bus.due(), late = due - V.s; V.pace = Math.max(0.7, Math.min(1.25, 1 + late / 80));
+        // out of sight and off its timetable: put it where it should be, if that is out of sight too
+        if (Math.abs(late) > (d < 420 ? 70 : 12) && (d > 420 || (d > 120 && !seen(V.x, V.z)))) { const q = at(V.T, due), e = Math.hypot(q[0] - focus.x, q[1] - focus.z); if ((e > 420 || (e > 120 && !seen(...q))) && ![-6, 0, 6].some(t => crowd.inBox(...at(V.T, due + t), 1.5)) && !bodies.some(o => o !== V && o.on && Math.hypot(o.x - q[0], o.z - q[1]) < 16)) put(V, due); }
         // far away a bus just moves on, also through a tram: one that is still inside a tram when you get there drives on out of it (else both would wait for ever)
         const tramAt = (t, m) => { const q = at(V.T, V.s + t); return crowd.inBox(q[0], q[1], m); }, inTram = V.stuck > 3 && tramAt(0, -0.2) || V.stuck > 3 && tramAt(V.hl - 0.5, -0.2);
         if (inTram) { V.v = 0; V.s += 6 * dt; V.stuck += dt; } else if (d < 420) drive(V, dt, player); else { V.v = 8; V.s += 8 * dt; for (const e of V.T.ev) if (e.kind === 'stop' && Math.abs(e.s - V.s) < 1) e.done = true; } if (d < 420 && V.stuck > 45 && !(d < 160 && seen(V.x, V.z)) && ![8, 14, 20].some(t => tramAt(t, 1))) { V.s += 14; V.stuck = 0; }
@@ -216,5 +228,6 @@ export function buildTraffic({ streets, marks, heads, showLight, crowd, roads, h
     meshes.forEach((m, i) => { m.count = c[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); busMesh.count = nb; busMesh.instanceMatrix.needsUpdate = true;
     thinkAt -= dt; if (thinkAt <= 0) { thinkAt = 0.25; for (const m of cells) { const e = m.boundingSphere.center.distanceTo(camera.position) - m.boundingSphere.radius; m.visible = e < (coarse ? 130 : 260); m.castShadow = e < 60; m.geometry = e < (coarse ? -20 : 12) ? geos[m.userData.k] : lite[m.userData.k]; } }
   }
-  return { group, update, vehicles: bodies, buses, claims, state, stats: { arcs: live.length, parked: nParked, lines: lines.length, tris: geos.map(g => g.attributes.position.count / 3), bus: busMesh.geometry.attributes.position.count / 3 } };
+  const pushing = (x, z) => bodies.some(V => V.on && V.push > 0 && Math.hypot(V.x - x, V.z - z) < V.hl + 2.5);
+  return { group, update, pushing, vehicles: bodies, buses, claims, state, stats: { arcs: live.length, parked: nParked, lines: lines.length, tris: geos.map(g => g.attributes.position.count / 3), bus: busMesh.geometry.attributes.position.count / 3 } };
 }

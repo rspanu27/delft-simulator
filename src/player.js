@@ -193,6 +193,8 @@ export function createPlayer({ camera, dom, world, look }) {
     }
     // the edge of campus (edge.js): hold the player on this side of it and let main.js say why
     if (st.mode !== 'ride' && world.edge?.keep(pos, st.mode === 'bike' ? 1.1 : 0.9)) { if (st.mode === 'bike') st.bikeV *= 0.6; world.onEdge?.(); }
+    // whatever pushed you (a wall beside the bank, a car, somebody passing): never out onto the water
+    if ((st.mode === 'walk' || st.mode === 'bike') && world.water(pos.x, pos.z) && !world.water(x0, z0) && groundAt(pos.x, pos.z, pos.y) < 0.6) { pos.x = x0; pos.z = z0; }
     st.speed = st.mode === 'ride' ? 0 : Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4);
     // safety net: pressing to move but boxed in for a second (dropped into a gap between surfaces you cannot step
     // up from)? Lift onto the lowest ledge within 2 m above, nearby, so nobody is ever stuck in the ground.

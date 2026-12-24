@@ -161,13 +161,15 @@ export function buildProps({ data, heightAt, buildings, ground, crowd, roads, tr
     bikeMesh.count = n; bikeMesh.instanceMatrix.needsUpdate = true; if (bikeMesh.instanceColor) bikeMesh.instanceColor.needsUpdate = true;
   }
   // a parked bike is as solid as a bike; the capsule moves with it when it is parked somewhere else
-  const stand = b => { if (!crowd) return; const s = seg(b), c = crowd.solid({ ax: s[0], az: s[1], bx: s[2], bz: s[3], r: 0.13, h: 1.05, gone: () => b.solid !== c || !!b.hidden }); b.solid = c; if (b.moved) (crowd.loose ||= []).push(c); };
-  bikes.forEach((b, i) => { b.i = i; bikeGrid.add(b, b.x, b.z, b.x, b.z); stand(b); });
+  const stand = b => { if (!crowd) return; const s = seg(b), c = crowd.solid({ ax: s[0], az: s[1], bx: s[2], bz: s[3], r: 0.13, h: 1.05, gone: () => b.solid !== c || !!b.hidden, back: () => goHome(b) }); b.solid = c; if (b.moved) (crowd.loose ||= []).push(c); };
+  // a bike left on the rails or in the street is brought back to where it stood (tram.js, traffic.js)
+  const goHome = b => { if (!b.home || !b.moved) return; [b.x, b.z, b.yaw] = b.home; b.moved = false; setBike(b.i); bikeGrid.add(b, b.x, b.z, b.x, b.z); stand(b); };
+  bikes.forEach((b, i) => { b.i = i; b.home = [b.x, b.z, b.yaw]; bikeGrid.add(b, b.x, b.z, b.x, b.z); stand(b); });
   bikeMesh.setColorAt(0, col.set('#ffffff')); // the shader needs the colour attribute from the first frame
   bikeMesh.frustumCulled = false; bikeMesh.count = 0;
   group.add(bikeMesh);
   const addBike = (x, z, yaw, color) => {
-    const b = { x, z, yaw, color, parked: true, i: bikes.length };
+    const b = { x, z, yaw, color, parked: true, i: bikes.length, home: [x, z, yaw] };
     if (!fits(b)) return null;
     bikes.push(b); spacing.add(b, x, z, x, z);
     setBike(b.i); bikeGrid.add(b, x, z, x, z); stand(b); return b;

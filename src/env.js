@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { U, LIGHT, FOG, lin } from './look.js';
 import { bakeClouds, CLOUDS } from './clouds.js';
+import { clock, hourAt, weatherAt } from './world.js';
 
 const LAT = 52.0 * Math.PI / 180, LON = 4.37, DECL = 22.0 * Math.PI / 180, TZ = 2; // CEST
 
@@ -41,7 +42,8 @@ export const WEATHER = {
 };
 
 export function createEnv({ renderer, quality }) {
-  const st = { hour: 13.0, speed: 1 / 60, weather: 'clear', auto: true, w: { ...WEATHER.clear }, nextWeather: 300 };
+  // own: a time and weather of your own (light and rain only); otherwise the same as everybody's (world.js)
+  const st = { own: false, hour: 13.0, speed: 1 / 60, weather: 'clear', auto: true, w: { ...WEATHER[weatherAt(clock.t)] } };
 
   U.uCloudTex.value = bakeClouds(renderer);
 
@@ -176,16 +178,9 @@ export function createEnv({ renderer, quality }) {
   const grey = { top: lin('#8d9aa6'), mid: lin('#aab4bd'), hor: lin('#c3c9cd'), lit: lin('#cdd3d8'), shade: lin('#8b96a1') };
   const c1 = new THREE.Color(), moon = new THREE.Vector3();
   function update(dt, cam) {
-    st.hour = (st.hour + dt * st.speed + 24) % 24;
+    st.hour = st.own ? (st.hour + dt * st.speed + 24) % 24 : hourAt(clock.t);
     U.uTime.value += dt;
-    if (st.auto) { // weather drifts on its own every few minutes
-      st.nextWeather -= dt;
-      if (st.nextWeather < 0) {
-        const r = Math.random();
-        st.weather = r < 0.5 ? 'clear' : r < 0.75 ? 'cloudy' : r < 0.9 ? 'rain' : 'mist';
-        st.nextWeather = 180 + Math.random() * 240;
-      }
-    }
+    if (!st.own || st.auto) st.weather = weatherAt(clock.t);
     const goal = WEATHER[st.weather], k = Math.min(1, dt * 0.25);
     for (const key in goal) st.w[key] += (goal[key] - st.w[key]) * k;
     const w = st.w;

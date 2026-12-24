@@ -5,7 +5,7 @@ export function view(hour, weather, pos, at) { // the free camera, without the i
   const T = window.toolkit, s = T.env.state, $ = i => document.getElementById(i);
   T.setState('play'); $('title').style.display = 'none'; $('hud').style.visibility = 'hidden';
   document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
-  Object.assign(s, { auto: false, speed: 0, hour, weather }); Object.assign(s.w, W[weather]);
+  Object.assign(s, { own: true, auto: false, speed: 0, hour, weather }); Object.assign(s.w, W[weather]);
   T.freeCam = pos ? { pos, at } : null; T.step(4);
   return { elev: +s.elev.toFixed(1), errors: window.__errors };
 }

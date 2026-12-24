@@ -29,6 +29,7 @@ import { createSoundscape } from './soundscape.js';
 import { createMap } from './map.js';
 import { createChallenges } from './challenges.js';
 import { createNet } from './net.js';
+import { createSocial } from './social.js';
 import { installTouch } from './touch.js';
 import { installDebug } from './debug.js';
 import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
@@ -46,6 +47,7 @@ import { at as inX, local as toX, HALL } from './landmarks/x.js';
 import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, EWI_FLOOR, EWI_RACK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 import { createReaders } from './readers.js';
+import { clock, hourAt } from './world.js';
 
 const $ = id => document.getElementById(id);
 const CFG = window.CAMPUS_CONFIG || {};
@@ -61,7 +63,7 @@ const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getIte
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const SETTINGS_KEY = 'campusDelft.settings.v1', LOOK_KEY = 'campusDelft.look.v1';
-const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, muted: false, sound: SOUND_DEFAULTS, names: true, mp: true, clock: 1, weather: 'auto', lang: 'auto' });
+const settings = store(SETTINGS_KEY, { quality: 'auto', sensitivity: 1, invertY: false, volume: 0.7, muted: false, sound: SOUND_DEFAULTS, names: true, mp: true, own: false, clock: 1, weather: 'auto', lang: 'auto' });
 setLang(settings.lang);
 const QUALITY = {
   low: { dpr: 1, px: 1.0e6, shadow: 0, shadowRange: 0, shadowEvery: 3, grass: false, treeFar: 700, label: 'Low' },
@@ -183,9 +185,8 @@ async function main() {
   bar(0.8, 'Painting the sky; waking the ducks'); await tick();
   const env = createEnv({ renderer, quality });
   env.setShadowSize(quality().shadow);
-  env.state.hour = 15.5;
-  env.state.speed = settings.clock / 60;
-  if (settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
+  env.state.own = settings.own; env.state.hour = settings.own ? 15.5 : hourAt(clock.t); env.state.speed = settings.clock / 60;
+  if (settings.own && settings.weather !== 'auto') { env.state.auto = false; env.state.weather = settings.weather; env.state.w = { ...WEATHER[settings.weather] }; }
   scene.add(env.sky, env.rain); warm(env.sky, env.rain);
   const courts = buildCourts({ heightAt, crowd, coarse: MOBILE, roads });
   scene.add(courts.group);
@@ -209,6 +210,7 @@ async function main() {
   const surfaces = buildSurfaces({ data, heightAt, marks: marks.quads, joints: data.joints });
   scene.add(surfaces.mesh);
 
+  const mpUrl = params.get('mp') || CFG.multiplayer;
   // ---- the player
   const firstVisit = !localStorage.getItem(LOOK_KEY); // first visit: make your student before exploring
   const look = store(LOOK_KEY, defaultLook());
@@ -226,7 +228,8 @@ async function main() {
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
-  const spawn = () => { const [x, z] = freeNear(0, 0, 20); player.go(x, z); player.look(2.32, 0.05); };
+  const spawn = () => { const s = mpUrl ? 7 : 0, [x, z] = freeNear((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, 20); // with others: not all on the same spot
+    player.go(x, z); player.look(2.32, 0.05); };
   spawn();
   let hissT = 0;
   player.onHiss = () => { if (hissT <= 0) { toast(_t('A goose hisses at you. Fair enough.')); hissT = 30; } };
@@ -299,17 +302,20 @@ async function main() {
   const seen = new Set(challenges.prog.seen || []);
 
   // ---- multiplayer
-  const mpUrl = params.get('mp') || CFG.multiplayer;
+  const self = { get name() { return look.name; }, get look() { return worn(); }, pos: player.pos, get yaw() { return player.yaw; }, get mode() { return player.mode; }, get ground() { return player.state.ground; }, get wave() { return player.state.waveT > 0; }, get bikeColor() { return player.bikeColor; }, get seat() { return aboard && player.mode === 'ride' ? { k: aboard.T.k, i: aboard.i, n: aboard.n } : null; }, get game() { return sports.playing; } };
+  // is there nothing between the camera and somebody? (for their name)
+  const sees = (a, p) => { const dx = p.x - a.x, dz = p.z - a.z, dy = p.y + 1.5 - a.y, n = Math.ceil(Math.hypot(dx, dz) / 2.5); for (let i = 1; i < n; i++) { const x = a.x + dx * i / n, z = a.z + dz * i / n, y = a.y + dy * i / n; for (const b of buildings.grid.at(x, z)) if (!b.walkable && y < b.top && y > (b.minY ?? b.base) && !(passageAt(b, x, z) > y - b.base) && inside(b.rings, x, z)) return false; } return true; };
   const net = createNet({
-    url: mpUrl, scene, camera, labels: $('names'), crowd,
-    getSelf: () => ({ name: look.name, look, pos: player.pos, yaw: player.yaw, mode: player.mode, wave: player.state.waveT > 0, bikeColor: player.bikeColor }),
-    onEvent: m => { if (m.e === 'sport') sports.remote(m); },
-    onStatus: (s, n) => { const el = $('online'); el.classList.toggle('hidden', s !== 'online'); if (n) el.textContent = _t('{n} online', { n }); },
+    url: mpUrl, scene, camera, labels: $('names'), crowd, tram, mobile: MOBILE, sees, me: () => self,
+    on: {
+      status: s => social.status(s), hi: m => { m.lines.forEach((l, k) => { if (tram.lines[k]) tram.lines[k] = l; }); social.hi(); sports.courts(m.courts); }, in: m => social.in(m), lost: () => sports.courts([]),
+      note: m => social.note(m), closed: m => social.closed(m), old: () => social.old(), tram: m => { tram.lines[m.k] = m.s; }, court: m => sports.court(m), sp: m => sports.remote(m), ball: m => sports.loose(m),
+    },
   });
+  const alone = tram.brake; tram.brake = (k, b) => (net.online ? net.send({ t: 'tram', k, b: +b.toFixed(2) }) : alone(k, b)); tram.taken = net.seated;
   let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
   const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, sports, camera, library });
-  if (mpUrl && settings.mp) net.connect();
 
   // ---- UI helpers
   function toast(html, onTap) {
@@ -320,13 +326,14 @@ async function main() {
   }
   let bannerT = 0;
   function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
-  const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info', 'panel-credits'];
-  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); };
+  const panels = ['panel-custom', 'panel-settings', 'panel-journal', 'panel-help', 'panel-map', 'panel-info', 'panel-credits', 'panel-online'];
+  const openPanel = id => { for (const p of panels) $(p).classList.toggle('hidden', p !== id); document.exitPointerLock?.(); $('title').classList.add('dim'); if (id === 'panel-journal') fillJournal(); if (id === 'panel-map') drawBig(); if (id === 'panel-settings') fillSettings(); if (id === 'panel-online') social.list(); };
   const closePanels = () => { for (const p of panels) $(p).classList.add('hidden'); $('title').classList.remove('dim'); };
   const anyPanel = () => panels.some(p => !$(p).classList.contains('hidden'));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
   document.querySelectorAll('.panel').forEach(p => p.addEventListener('pointerdown', e => { if (e.target === p) closePanels(); }));
   $('mini').addEventListener('click', () => openPanel('panel-map'));
+  const social = createSocial({ net, toast, mobile: MOBILE, open: openPanel, close: closePanels, playing: () => state === 'play' && !anyPanel() });
 
   // customise
   const rows = [['Build', 'build', BUILDS], ['Height', 'height', HEIGHTS], ['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Hairstyle', 'hairStyle', HAIR_STYLES], ['Beard', 'beard', BEARDS], ['Top', 'top', CLOTHES], ['Top style', 'topStyle', TOP_STYLES],
@@ -336,7 +343,8 @@ async function main() {
     $('c-rows').innerHTML = rows.map(([label, key, list]) => `<h3>${_t(label)}</h3><div class="${typeof list[0] === 'string' && list[0].startsWith('#') ? 'swatches' : 'opts'}">${list.map((v, i) => v.startsWith('#') ? `<button class="sw${look[key] === i ? ' on' : ''}" style="background:${v}" data-k="${key}" data-i="${i}" aria-label="${_t(label)} ${i + 1}"></button>` : `<button class="opt${look[key] === i ? ' on' : ''}" data-k="${key}" data-i="${i}">${_t(v)}</button>`).join('')}</div>`).join('');
     $('c-rows').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; applyLook(); fillCustom(); }));
   }
-  function applyLook() { const l = kit ? { ...look, ...kit, topStyle: 5, bottomStyle: 2, extra: look.extra === 1 ? 1 : 0 } : look; player.character.setLook(l); keep(LOOK_KEY, look); net.rename(look.name, l); }
+  const worn = () => { const { name, ...l } = kit ? { ...look, ...kit, topStyle: 5, bottomStyle: 2, extra: look.extra === 1 ? 1 : 0 } : look; return l; };
+  function applyLook() { player.character.setLook(worn()); keep(LOOK_KEY, look); clearTimeout(ui.tell); ui.tell = setTimeout(() => net.rename(look.name, worn()), 700); } // not at every click
   $('c-name').addEventListener('input', e => { look.name = e.target.value.slice(0, 18); keep(LOOK_KEY, look); });
   $('c-name').addEventListener('change', () => applyLook());
   $('c-random').addEventListener('click', () => { Object.assign(look, randomLook(), { name: look.name }); applyLook(); fillCustom(); });
@@ -345,7 +353,10 @@ async function main() {
   const opts = (id, list, cur, fn) => { const el = $(id); el.innerHTML = list.map(([v, l]) => `<button class="opt${v === cur ? ' on' : ''}" data-v="${v}">${_t(l)}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); fillSettings(); })); };
   function fillSettings() {
     opts('s-lang', [['auto', 'Automatic'], ['en', 'English'], ['nl', 'Nederlands']], settings.lang, v => { settings.lang = v; save(); applyLang(); });
-    $('s-time').value = env.state.hour; $('s-time-v').textContent = clock(env.state.hour);
+    // time and weather: everybody's, or your own. Only what you see and hear; trams, students and traffic keep to the common time
+    opts('s-own', [['false', 'Same for everyone'], ['true', 'My own']], String(settings.own), v => { settings.own = v === 'true'; const s = env.state; s.own = settings.own; s.speed = settings.clock / 60; s.auto = settings.weather === 'auto'; if (s.own && !s.auto) s.weather = settings.weather; save(); });
+    for (const id of ['s-time', 's-speed', 's-weather']) $(id).closest('.row').classList.toggle('hidden', !settings.own);
+    $('s-time').value = env.state.hour; $('s-time-v').textContent = hhmm(env.state.hour);
     opts('s-speed', [['0', 'Stopped'], ['1', 'Normal'], ['6', 'Fast']], String(settings.clock), v => { settings.clock = +v; env.state.speed = +v / 60; save(); });
     opts('s-weather', [['auto', 'Changing'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['mist', 'Mist']], settings.weather, v => { settings.weather = v; env.state.auto = v === 'auto'; if (v !== 'auto') env.state.weather = v; save(); });
     opts('s-quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], settings.quality, v => { settings.quality = v; preset = v === 'auto' ? (MOBILE ? 'medium' : 'high') : v; renderScale = 1; applyQuality(); save(); });
@@ -356,7 +367,7 @@ async function main() {
     opts('s-mp', mpUrl ? [['true', 'On'], ['false', 'Off']] : [['off', 'No server set up']], mpUrl ? String(settings.mp) : 'off', v => { if (!mpUrl) return; settings.mp = v === 'true'; save(); if (settings.mp) net.connect(); else net.close(); });
   }
   const save = () => keep(SETTINGS_KEY, settings);
-  $('s-time').addEventListener('input', e => { env.state.hour = +e.target.value; $('s-time-v').textContent = clock(env.state.hour); });
+  $('s-time').addEventListener('input', e => { env.state.hour = +e.target.value; $('s-time-v').textContent = hhmm(env.state.hour); });
   $('s-sens').addEventListener('input', e => { settings.sensitivity = +e.target.value; save(); });
   $('s-vol').addEventListener('input', e => { settings.volume = +e.target.value; audio.setVolume(settings.volume); save(); }); $('s-vol').addEventListener('change', () => audio.call('ding'));
   // each slider plays a sound of its own when you let go, so you can hear what you set
@@ -364,7 +375,7 @@ async function main() {
   for (const g in GROUPS) { const el = $(`s-snd-${g}`); el.addEventListener('input', () => { settings.sound[g] = +el.value; audio.setLevel(g, settings.sound[g]); save(); }); el.addEventListener('change', () => audio.call(SAMPLE[g])); }
   function applyQuality() { env.setShadowSize(quality().shadow); resize(); }
 
-  const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  const hhmm = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   function fillJournal() {
     $('j-places').innerHTML = places.map(p => `<div class="item${seen.has(p.key) ? ' done' : ''}"><span class="dot"></span><div><b>${_t(seen.has(p.key) ? p.info.name : 'Undiscovered')}</b><small>${_t(seen.has(p.key) ? p.info.full : 'Keep exploring')}</small></div></div>`).join('');
     $('j-places').querySelectorAll('.item.done').forEach((el, i) => {
@@ -386,7 +397,7 @@ async function main() {
     ...places.filter(p => !p.area).map(p => ({ kind: 'landmark', x: p.cx, z: p.cz, done: seen.has(p.key), label: seen.has(p.key) ? _t(p.info.name) : '' })),
     ...signs.map(s => ({ kind: 'sign', x: s.photo.cx, z: s.photo.cz })),
     ...challenges.markers(), ...guide.markers(),
-    ...[...net.peers.values()].map(p => ({ kind: 'peer', x: p.rig.position.x, z: p.rig.position.z })),
+    ...[...net.roster.keys()].map(i => net.where(i)).filter(Boolean).map(([x, z]) => ({ kind: 'peer', x, z })),
   ];
   const drawBig = () => map.drawBig({ x: player.pos.x, z: player.pos.z, yawPlayer: player.yaw }, markers());
   // travel: click the big map, or "Go there" in the journal. Lands on a free spot near the target, inside the map;
@@ -444,7 +455,7 @@ async function main() {
       if (!b.parked) continue;
       consider(Math.hypot(p.x - b.x, p.z - b.z), 1.9, { label: _t('Ride this bike'), act: () => { b.parked = false; props.setBike(b.i, false); riding = b; player.mount(b.color); if (!ui.toldRide) { toast(_t(MOBILE ? 'Use the stick to ride, {Shift} to pedal hard, {E} to get off.' : 'Ride with {WASD}, {Shift} to pedal hard, {B} for the bell, {E} to get off.')); ui.toldRide = true; } } });
     }
-    for (const s of props.seats) if (!s.busy && (s.y === undefined || Math.abs(p.y - s.y) < 0.6)) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: _t(s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table'), act: () => player.sitAt(s) });
+    for (const s of props.seats) if (!s.busy && (s.y === undefined || Math.abs(p.y - s.y) < 0.6) && Math.hypot(p.x - s.x, p.z - s.z) < 1.5 && !net.sitting(s.x, s.z)) consider(Math.hypot(p.x - s.x, p.z - s.z), 1.5, { label: _t(s.kind === 'bench' ? 'Sit on the bench' : 'Sit at the table'), act: () => player.sitAt(s) });
     if (best) return best; if (game) return game;
     for (const pl of places) if (!pl.area && distTo(pl, p.x, p.z) < 10) return { label: _t('About {name}', { name: _t(pl.info.name) }), act: () => showInfo(pl.key) };
     return canSharedBike() ? { label: _t('Get a bike'), act: sharedBike } : null;
@@ -460,9 +471,10 @@ async function main() {
     const T = aboard.T, h = T.halt, [x, z] = tram.alight(T, (x, z) => isFree(x, z) && !crowd.hit(x, z, 0.4) && !cover.wet(x, z)); player.travel(x, z); audio.call('checkin');
     toast(_t('<b>{name}.</b> Mind the gap, and look left and right for bikes.', { name: h.name }));
   }
-  tram.onSoon = (T, h, s) => toast(_t('<b>Line 19 to {name}</b> arrives in about {s} seconds.', { name: T.to, s }));
+  tram.onSoon = (T, h, s) => toast(_t(s < 90 ? '<b>Line 19 to {name}</b> arrives in about {s} seconds.' : '<b>Line 19 to {name}</b> arrives in about {m} minutes.', { name: T.to, s, m: Math.round(s / 60) }));
   function rideAlong() { // the announcements; the last stop on campus is as far as you go
-    if (!aboard) return; const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
+    if (!aboard) return; if (net.clash()) { const o = aboard, T = o.T, i = o.i; tram.leave(T); aboard = Object.assign(tram.board({ T, i }), { from: o.from }); player.state.ride.at = aboard.at; }
+    const T = aboard.T, h = tram.atStop(T), n = tram.ahead(T);
     if (h && h !== saidHere) { saidHere = h; audio.call('stopping'); toast(_t(h.last ? '<b>{name}.</b> The last stop on campus: everybody off here.' : '<b>{name}.</b> {E} to get off.', { name: h.name })); }
     if (!h && n && n !== saidNext && n !== saidHere) { saidNext = n; audio.call('stopping'); toast(_t('Next stop: <b>{name}</b>.', { name: n.name })); }
     if (h?.last && T.dwell < 6) getOff();
@@ -478,13 +490,15 @@ async function main() {
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
   const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'ride') { player.state.rideOut = !player.state.rideOut; return; } if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
-  const wave = () => { if (state !== 'play') return; player.wave(); net.emit('wave'); };
+  const wave = () => { if (state !== 'play') return; player.wave(); net.wave(); };
   let photoReq = false;
   addEventListener('keydown', e => {
     if (e.target?.tagName === 'INPUT') return;
     if (e.code === 'Escape') { if (anyPanel()) closePanels(); else if (state === 'play') pause(); return; }
     if (state !== 'play') return;
     if (!anyPanel() && guide.key(e.code)) return;
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !anyPanel()) { e.preventDefault(); return social.talk(); }
+    if (e.code === 'KeyO') return anyPanel() ? closePanels() : openPanel('panel-online');
     if (e.code === 'KeyE') interact();
     else if (e.code === 'KeyC') sit();
     else if (e.code === 'KeyG') wave();
@@ -507,7 +521,7 @@ async function main() {
 
   // ---- title, play, pause
   let state = 'title';
-  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help';
+  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help<span class="net"><br><span class="key">Enter</span>talk &nbsp;<span class="key">O</span>players</span>';
   let shownAt = -1; const playLabel = () => { const l = k => $(k).querySelector('.l'); l('m-play').textContent = _t(ui.played ? 'Resume' : 'Explore'); l('m-tour').textContent = _t(guide.begun ? 'Go on with the tour' : 'Guided tour'); shownAt = -1; $('m-lang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === document.documentElement.lang)); };
   $('m-lang').addEventListener('click', e => { const l = e.target.dataset?.l; if (l) { settings.lang = l; save(); applyLang(); } });
   function applyLang() { // every text that is on the screen right now
@@ -594,7 +608,7 @@ async function main() {
       $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">${_t('Tap')}</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
       if (!sports.playing) touch?.setJump(_t('Jump'), false);
       touch?.setWave(_t(player.mode === 'sign' ? 'Photo' : 'Wave'));   // on the letters the Wave button takes the photo
-      $('time').textContent = clock(env.state.hour);
+      $('time').textContent = hhmm(env.state.hour);
       $('weather').textContent = _t({ clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather]);
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
       if (player.mode === 'sign' && document.pointerLockElement) document.exitPointerLock?.(); // posing: no need to look around
@@ -611,24 +625,24 @@ async function main() {
   }
 
   function frame(dt) {
-    const t = performance.now();
+    const t = performance.now(); clock.tick(dt); const hour = hourAt(clock.t); // the time everybody shares; env.state.hour is only the light you see
     env.update(dt, camera.position);
     soundscape.update(dt, state === 'play' && !anyPanel());
     hissT -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
-    tram.update(dt, player, crowd);
+    if ((player.mode === 'sitGround' || player.mode === 'lie') && (crowd.inBox(player.pos.x, player.pos.z, 0.3) || traffic.pushing(player.pos.x, player.pos.z))) player.stand(); // nobody stays lying in front of a tram or bus
+    tram.update(dt, player, crowd, state === 'play' ? player.pos : camera.position);
     rideAlong();
     if (player.mode === 'bike' && indoors(player.pos.x, player.pos.z, player.pos.y) && !library?.onLawn(player.pos.x, player.pos.y, player.pos.z)) { // brought in by the map: the bike goes back to where it stood
       player.dismount(); if (riding) { riding.parked = true; props.setBike(riding.i, true); riding = null; } noBikes(); }
     if (state === 'play' && !anyPanel()) player.update(dt);
     else if (state === 'play') player.update(0.0001);
-    sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, env.state.hour, state === 'play');
+    sports.update(state === 'play' && anyPanel() && sports.playing ? 0.0001 : dt, state === 'play' ? player.pos : camera.position, hour, state === 'play');
     animals.update(dt, player);
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
     if (trial) $('timer').innerHTML = `${trial.time}<small>${_t(trial.name)} &middot; ${_t('gate {n}', { n: trial.gate })} &middot; ${Math.round(trial.dist)} m</small>`;
     if (state === 'play') guide.update(dt);
-    net.update(dt, settings.names);
     const customising = !$('panel-custom').classList.contains('hidden');
     if (state === 'title' && !customising) flyover(dt);
     if (customising) { // customise: the camera turns to face you
@@ -637,13 +651,15 @@ async function main() {
       const narrow = innerWidth <= 700, dist = narrow ? 5 : 3.4, aim = narrow ? 0.05 : 1.0;
       camera.position.set(player.pos.x + fx * dist + rx, player.pos.y + 1.35, player.pos.z + fz * dist + rz); camera.lookAt(player.pos.x + rx, player.pos.y + aim, player.pos.z + rz);
     }
+    net.update(dt, settings.names && state === 'play');
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
     library?.update(camera.position); if (state === 'play') readers.update(dt, player.pos, camera.position);
     if (env.rain.visible && indoors(camera.position.x, camera.position.z, camera.position.y)) env.rain.visible = false;
-    people.update(dt, focus, env.state.hour, player.pos);
-    traffic.update(dt, focus, camera, env.state.hour, player.pos);
+    let company = 0; for (const p of net.peers.values()) if (p.d < 150) company++; // with players around there are fewer students
+    people.update(dt, focus, hour, player.pos, Math.max(MOBILE ? 1 : 3, (MOBILE ? 6 : 14) - company));
+    traffic.update(dt, focus, camera, hour, player.pos);
     trees.update(camera.position, quality().treeFar); beyond?.update(camera.position, 2600);
     props.update(camera.position); street.update(camera.position); banks.userData.update(camera.position);
     grass.update(focus, quality().grass && state === 'play');
@@ -697,7 +713,7 @@ async function main() {
   }
 
   installDebug({ renderer, frame, player, heightAt, info: { buildings: buildings.stats, landmarks: landmarks.stats, trees: trees.stats, props: props.stats, animals: animals.stats, tram: tram.stats, bridges: bridges.stats, signs: signs.length, ducks: duckSpots.length, trials: trials.map(t => t.id) } });
-  Object.assign(window.toolkit, { audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
+  Object.assign(window.toolkit, { clock, audio, soundscape, env, scene, buildings, camera, play, pause, signs, landmarks, challenges, trials, edge, roads, plan, beyond, trees, data, street, marks, traffic, people, isFree, banks, cover, bridges, net, props, animals, ground, tram, crowd, sports, guide, readers, applyLang, settings, setState: s => { state = s; } });
 
   let last = performance.now();
   renderer.setAnimationLoop(now => { frame(Math.max(0, Math.min(0.1, (now - last) / 1000))); last = now; });
@@ -706,6 +722,7 @@ async function main() {
   $('title').classList.remove('loading');
   $('load').classList.add('hidden');
   $('menu').classList.remove('hidden');
+  if (mpUrl && settings.mp) net.connect();
   if (params.has('play')) play();
 }
 

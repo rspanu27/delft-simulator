@@ -5,3 +5,6 @@ data/*.raw.json
 dist/
 labs/
 .claude/
+
+.wrangler/
+server/node_modules/

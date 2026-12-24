@@ -1,34 +1,51 @@
-# Multiplayer relay
+# The multiplayer server
 
-A Cloudflare Worker with one Durable Object that relays positions, looks and waves between players. Cloudflare's
-free plan covers it for a campus-sized audience. Up to 64 players share one room.
+A Cloudflare Worker with one Durable Object for each campus. It passes on who is where, what players say (filtered) and what
+happens on the sports grounds. It fits Cloudflare's free plan.
 
-## Deploy (about 5 minutes)
+## Put it online (about 5 minutes)
 
-1. Create a free Cloudflare account (https://dash.cloudflare.com/sign-up).
-2. Install Node.js (https://nodejs.org), then in this folder:
+1. Make a free Cloudflare account: https://dash.cloudflare.com/sign-up (no payment card needed).
+2. Install Node.js (https://nodejs.org). In this folder:
 
    ```sh
-   npx wrangler login
+   npx wrangler login      # opens the browser, you approve
    npx wrangler deploy
    ```
 
-3. Wrangler prints a URL like `https://delft-simulator-relay.<your-subdomain>.workers.dev`. In `index.html` set:
+3. Wrangler prints an address such as `https://delft-simulator.<you>.workers.dev`. Put it in `index.html`, with `wss`:
 
    ```js
-   window.CAMPUS_CONFIG = { multiplayer: 'wss://delft-simulator-relay.<your-subdomain>.workers.dev' };
+   window.CAMPUS_CONFIG = { multiplayer: 'wss://delft-simulator.<you>.workers.dev' };
    ```
 
-4. Redeploy the site. The clock chip shows "N online" when connected.
+4. Publish the page again. Next to the clock you now see "1 online".
 
-## Test locally without Cloudflare
+`ORIGINS` in `wrangler.toml` lists the websites that may connect. Add yours when the page moves.
+
+## Run it on your own computer
 
 ```sh
-python tools/relay.py 8787
-# open http://127.0.0.1:5391/?play&mp=ws://127.0.0.1:8787 in two tabs
+npx wrangler dev --port 8787                # the real server, here
+node ../tools/server_test.mjs               # checks everything it does
+node ../tools/bots.mjs 60 120               # sixty robots for two minutes
+# open http://localhost:5391/?play&mp=ws://127.0.0.1:8787 in two windows
 ```
 
-## What it accepts
+## What it can take
 
-Names are trimmed to 18 letters, digits and simple punctuation; looks are small integers; positions are clamped;
-messages over 1 KB or faster than ~30 per second are dropped. Nothing is stored.
+- 200 players on a campus; when it is full the next ones go to a second campus, up to five. Players on different campuses do
+  not see each other.
+- The free plan counts messages that come in: about 2 million a day. A player who walks among others sends 1 to 4 a second,
+  one who stands still or is alone sends almost none. When a day goes too fast the server asks everybody to send less often;
+  movement then stays smooth but is shown up to about two seconds later. When the day is used up, the game goes on
+  without other players until midnight UTC.
+
+## What it does with people's data
+
+- Nothing players say is stored. Names, looks and positions are only in memory while somebody is connected.
+- Kept for at most a day: how many messages came in, where the trams were held up, and who is silenced until when (by the
+  random number their browser sends).
+- Names and messages go through `words.js`. Its lists are written with every letter shifted by 13, so that nobody has to read
+  them by accident. `node ../tools/words.mjs "a sentence"` shows what it does with a sentence, and `--add word xyz` adds one.
+- Players can hide each other. When three different people have hidden somebody, that person cannot chat for ten minutes.

@@ -14,14 +14,14 @@ horizon, a keyframed time of day). Its own look, UI, landmarks and mechanics. Se
 python tools/serve.py 5391          # http://127.0.0.1:5391/  (no-cache dev server)
 ```
 
-`?play` skips the title screen. `?mp=ws://127.0.0.1:8787` connects to a local multiplayer relay
-(`python tools/relay.py 8787`; open two tabs to see each other).
+`?play` skips the title screen. `?mp=ws://127.0.0.1:8787` connects to a multiplayer server on your own computer
+(`server/README.md`; open two windows to see each other).
 
 ## Controls
 
 WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mouse look (click first), wheel zoom,
 **E** interact (bikes, benches, the letters, landmark info), **C** sit on the grass (again: lie back), **G** wave,
-**B** bike bell, **F** photo, **M** map, **J** journal, **H** help, **Esc** menu. Phones: stick, drag to look, buttons.
+**B** bike bell, **Enter** talk, **O** who is online, **F** photo, **M** map, **J** journal, **H** help, **Esc** menu. Phones: stick, drag to look, buttons.
 
 ## What is in the world
 
@@ -86,8 +86,11 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
 - **English and Dutch** (`src/lang.js`, `src/nl.js`): the English text is the key, Dutch lives in `nl.js`. The browser
   decides, Settings can change it. `smoke('lang')` lists texts without a Dutch version.
 - **Things to do:** discover landmarks (journal), ten golden ducks, three bike time trials (`src/challenges.js`).
-- **Multiplayer:** `src/net.js` + `server/` (see `server/README.md`). Off until a relay URL is set in
-  `index.html` (`window.CAMPUS_CONFIG.multiplayer`).
+- **Multiplayer:** `server/` (see `server/README.md`) passes on who is where, `src/net.js` draws them, `src/social.js` is
+  the chat line and the list of players, `src/sports/` plays the games together. Off until the address of a server is set
+  in `index.html` (`window.CAMPUS_CONFIG.multiplayer`).
+- **One world for everybody** (`src/world.js`): the hour, the weather and the timetable of the trams follow from the time of
+  the server, so all players have the same. A campus day takes 24 minutes. Time and weather can be your own (Settings).
 
 ## Before each deploy
 

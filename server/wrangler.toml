@@ -1,6 +1,11 @@
-name = "delft-simulator-relay"
+name = "delft-simulator"
 main = "worker.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+# the pages that may connect
+[vars]
+ORIGINS = "https://rspanu27.github.io,http://localhost:5391,http://127.0.0.1:5391"
 
 [[durable_objects.bindings]]
 name = "CAMPUS"

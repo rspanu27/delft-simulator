@@ -30,9 +30,9 @@ export function createGuide({ mobile, player, env, settings, sports, challenges,
     { t: 'Race against the clock', d: M('Get on a bike and ride through the cyan ring. Yellow gates show the way. {R} stops the race.', 'Get on a bike and ride through the cyan ring. Yellow gates show the way. Getting off stops the race.'), at: () => places.trial, done: () => challenges.running },
     { t: 'Play a game', d: M('Behind X you can play tennis, beach volleyball and football. Walk onto a court and join with {E}. {Space} or a click plays the ball; hold it to play it harder.', 'Behind X you can play tennis, beach volleyball and football. Walk onto a court and join with {E}. {Space} plays the ball; hold it to play it harder.'), at: () => places.court, done: () => (m.game = (m.game || 0) + (sports.playing ? m.dt : 0)) > 12 },
     { t: 'Cross the street', d: 'Buses and bikes use the streets here, so look both ways. Walk across at the zebra crossing.', at: () => places.zebra, done: () => places.zebra && Math.hypot(P.x - places.zebra.mid[0], P.z - places.zebra.mid[1]) < 1.6 },
-    { t: 'Take the tram', d: 'Line 19 comes to this stop within a minute. When the doors open, get on with {E}.', at: () => places.tram, done: () => player.mode === 'ride' },
+    { t: 'Take the tram', d: 'Line 19 comes to this stop every few minutes. When the doors open, get on with {E}.', at: () => places.tram, done: () => player.mode === 'ride' },
     { t: 'Enjoy the view', d: M('Look out of the window. {C} shows the tram from outside. Get off at any stop with {E}.', 'Look out of the window. {C} shows the tram from outside. At a stop, get off with {E}.'), done: () => player.mode === 'walk', skipIf: () => player.mode !== 'ride' },
-    { t: 'Sun, rain and night', d: 'In the settings you choose the time of day and the weather, and also the graphics, the sound and the language. Change the time or the weather.', panel: ['panel-settings', 'Open the settings'], done: () => Math.abs(env.state.hour - m.hour) > 0.4 + m.t * 0.02 || settings.weather !== m.weather },
+    { t: 'Sun, rain and night', d: 'Everybody on campus shares the same time and weather. In the settings you can choose your own instead, and also the graphics, the sound and the language. Try your own time or weather.', panel: ['panel-settings', 'Open the settings'], done: () => settings.own !== m.own || (settings.own && Math.abs(env.state.hour - m.hour) > 0.4 + m.t * 0.02) || settings.weather !== m.weather },
     { t: 'Your journal', d: 'Places you find, races and golden ducks are kept in your journal. Open it with {J}.', panel: ['panel-journal', 'Open the journal'], done: () => isOpen('panel-journal') },
     { t: 'Your student', d: 'Change how you look: clothes, hair and your name. Close the window when you are happy.', panel: ['panel-custom', 'Change your student'], done: () => { if (isOpen('panel-custom')) m.open = true; return m.open && !isOpen('panel-custom'); } },
   ];
@@ -50,7 +50,7 @@ export function createGuide({ mobile, player, env, settings, sports, challenges,
   }
   function begin(i) {
     for (; i < STEPS.length && STEPS[i].skipIf?.(); i++); prog.i = i; prog.asked = true; prog.done ||= i >= STEPS.length; write(prog); step = STEPS[i] || null; won = 0;
-    m = { t: 0, dt: 0, dist: 0, moved: 0, x: P.x, z: P.z, clicks: { ...clicks }, ducks: challenges.ducks.filter(q => q.got).length, hour: env.state.hour, weather: settings.weather, at: step?.at?.() || null };
+    m = { t: 0, dt: 0, dist: 0, moved: 0, x: P.x, z: P.z, clicks: { ...clicks }, ducks: challenges.ducks.filter(q => q.got).length, hour: env.state.hour, own: settings.own, weather: settings.weather, at: step?.at?.() || null };
     beam.visible = !!m.at; if (m.at) beam.position.set(m.at.x, groundAt(m.at.x, m.at.z), m.at.z); draw();
   }
   function act(a) {

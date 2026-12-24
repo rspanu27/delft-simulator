@@ -75,8 +75,9 @@ UI; the physical letter signs are modelled as campus landmarks.
 - The second sign "behind Echo" stands on the east side of Echo (corrected by the user after testing). The two
   ponds OSM maps beside Echo are removed (the user says there is no water there).
 - EEMCS windows spell a pi at night (user request).
-- Multiplayer needs a small relay server (Cloudflare Worker, free tier, in `server/`); until it is deployed the game
-  runs single-player.
+- Multiplayer needs a small server (Cloudflare Worker, free plan, in `server/`); without it the game runs for one player.
+- Chat: only a bubble above your head, for players within 50 m; no list of what was said (user's choice). Players hide
+  whoever bothers them; when three have hidden somebody the server silences that person for ten minutes.
 
 ## Revision: more realistic (user request after testing)
 

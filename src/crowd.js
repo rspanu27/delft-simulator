@@ -42,16 +42,21 @@ export function createCrowd({ isFree, trackDist = () => 99 }) {
     }
     for (const b of bodies) {
       if (b === me || !b.on || Math.abs(b.y - pos.y) > 1.5) continue;
+      if (b.veh?.push > 0) { // a bus or car that has waited long enough drives on slowly and moves you to the side
+        const c = Math.cos(b.veh.yaw), s = Math.sin(b.veh.yaw), dx = pos.x - b.x, dz = pos.z - b.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) < b.r + r && lz < b.veh.hl + r && lz > -b.veh.hl - 1.8) { const q = (lx < 0 ? -1 : 1) * Math.min(0.09, b.r + r - Math.abs(lx) + 0.01); pos.x += q * c; pos.z -= q * s; touched = b; } continue;
+      }
       for (const o of b.parts || ONE) {
         const bx = b.x + (o[0] || 0), bz = b.z + (o[1] || 0), dx = pos.x - bx, dz = pos.z - bz, m = r + b.r, d2 = dx * dx + dz * dz; if (d2 >= m * m) continue;
-        const d = Math.sqrt(d2) || 1e-3; pos.x = bx + (d2 ? dx / d : 1) * m; pos.z = bz + (d2 ? dz / d : 0) * m; touched = b;
+        const d = Math.sqrt(d2) || 1e-3; if (b.kind === 'peer' && me?.kind === 'player') { pos.x += dx / d * (m - d) * 0.05; pos.z += dz / d * (m - d) * 0.05; continue; } // another player only nudges you: nobody can block a door
+        pos.x = bx + (d2 ? dx / d : 1) * m; pos.z = bz + (d2 ? dz / d : 0) * m; touched = b;
       }
     }
     const t = pos.y < 3.4 && inBox(pos.x, pos.z, r);
-    if (t) { // out through the nearest side, the front included
+    if (t) { // out through the nearest side, the front included; a tram that drives pushes you off the track
       const dx = pos.x - t.x, dz = pos.z - t.z, c = Math.cos(t.yaw), s = Math.sin(t.yaw); let lx = dx * c - dz * s, lz = dx * s + dz * c;
       const ox = t.hw + r - Math.abs(lx), oz = t.hl + r - Math.abs(lz);
-      if (ox <= oz || !t.end) lx = (lx < 0 ? -1 : 1) * (t.hw + r); else lz = (lz < 0 ? -1 : 1) * (t.hl + r);
+      if (ox <= oz || !t.end || t.v > 0.8) lx = (lx < 0 ? -1 : 1) * (t.hw + r); else lz = (lz < 0 ? -1 : 1) * (t.hl + r);
       pos.x = t.x + lx * c + lz * s; pos.z = t.z - lx * s + lz * c; touched = t;
     }
     return touched;

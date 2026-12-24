@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The TU Delft Library in the game: a white cone on a sloping grass roof, with the campus behind it">
 <meta name="twitter:card" content="summary_large_image">
-<script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://delft-simulator-relay.<you>.workers.dev' (server/README.md) */ };</script>
+<script>window.CAMPUS_CONFIG = { multiplayer: '' /* e.g. 'wss://delft-simulator.<you>.workers.dev' (server/README.md) */ };</script>
 <script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message))); addEventListener('unhandledrejection', e => __errors.push(String(e.reason)));</script>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <script>window.DATA = {}; for (const n of ['tudelft', 'outer', 'streets']) DATA[n] = fetch(`data/${n}.json`, { cache: 'no-cache' }).catch(() => null); // the map: on its way before any of the code is</script>
@@ -39,16 +39,16 @@
   "./src/character.js": "./src/character.js?v=75efb6a9c3",
   "./src/clouds.js": "./src/clouds.js?v=e61f399095",
   "./src/cover.js": "./src/cover.js?v=f2b8be4515",
-  "./src/crowd.js": "./src/crowd.js?v=e6e9fc3d72",
-  "./src/debug.js": "./src/debug.js?v=d845361a98",
+  "./src/crowd.js": "./src/crowd.js?v=f9fc947db0",
+  "./src/debug.js": "./src/debug.js?v=46050c2ac5",
   "./src/edge.js": "./src/edge.js?v=924034a66b",
   "./src/edgeline.js": "./src/edgeline.js?v=1638e198c3",
-  "./src/env.js": "./src/env.js?v=16ecf797e2",
+  "./src/env.js": "./src/env.js?v=0c1c9ad68f",
   "./src/foliage.js": "./src/foliage.js?v=ed03a99c73",
   "./src/geom.js": "./src/geom.js?v=9cbaf70303",
   "./src/grass.js": "./src/grass.js?v=0cf4f2b46e",
   "./src/ground.js": "./src/ground.js?v=0b1491f656",
-  "./src/guide.js": "./src/guide.js?v=45009ea230",
+  "./src/guide.js": "./src/guide.js?v=c11840b38c",
   "./src/info.js": "./src/info.js?v=373ca56dc0",
   "./src/junctions.js": "./src/junctions.js?v=13fe2e1e02",
   "./src/label.js": "./src/label.js?v=7d3d4ba945",
@@ -78,36 +78,38 @@
   "./src/lang.js": "./src/lang.js?v=5503f9ebb2",
   "./src/lights.js": "./src/lights.js?v=a01ff54a45",
   "./src/look.js": "./src/look.js?v=581c582457",
-  "./src/main.js": "./src/main.js?v=d1678fdfe7",
+  "./src/main.js": "./src/main.js?v=700fd3b3e3",
   "./src/map.js": "./src/map.js?v=77922d6868",
   "./src/mesh.js": "./src/mesh.js?v=f2c89b61a6",
-  "./src/net.js": "./src/net.js?v=88a0a6c4ef",
-  "./src/nl.js": "./src/nl.js?v=8104dab28e",
+  "./src/net.js": "./src/net.js?v=43b36501a4",
+  "./src/nl.js": "./src/nl.js?v=c4ee6522d1",
   "./src/outer.js": "./src/outer.js?v=3e09d8f6ce",
   "./src/overrides.js": "./src/overrides.js?v=cc11fd567e",
   "./src/people.js": "./src/people.js?v=6ab04555eb",
-  "./src/player.js": "./src/player.js?v=807f7afe0b",
-  "./src/props.js": "./src/props.js?v=79db6ff86c",
+  "./src/player.js": "./src/player.js?v=7000486aee",
+  "./src/props.js": "./src/props.js?v=6309a19aa9",
   "./src/readers.js": "./src/readers.js?v=1aa0f70dd8",
   "./src/rig.js": "./src/rig.js?v=4bf3f6fa76",
   "./src/route.js": "./src/route.js?v=affc2ba186",
   "./src/sign.js": "./src/sign.js?v=2b71006247",
+  "./src/social.js": "./src/social.js?v=0644897130",
   "./src/soundscape.js": "./src/soundscape.js?v=fe0a6e40a1",
   "./src/sports/courts.js": "./src/sports/courts.js?v=0b534bd63d",
-  "./src/sports/football.js": "./src/sports/football.js?v=9d62d6903e",
-  "./src/sports/index.js": "./src/sports/index.js?v=e1041567d6",
-  "./src/sports/play.js": "./src/sports/play.js?v=931e69d452",
-  "./src/sports/tennis.js": "./src/sports/tennis.js?v=7f244f1630",
-  "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=2de36d3008",
+  "./src/sports/football.js": "./src/sports/football.js?v=be08f41ecd",
+  "./src/sports/index.js": "./src/sports/index.js?v=fad1296bc1",
+  "./src/sports/play.js": "./src/sports/play.js?v=1ad3626466",
+  "./src/sports/tennis.js": "./src/sports/tennis.js?v=4fd7acc12e",
+  "./src/sports/volleyball.js": "./src/sports/volleyball.js?v=fdd8b2d26e",
   "./src/street.js": "./src/street.js?v=2f23a66b24",
   "./src/surfaces.js": "./src/surfaces.js?v=9b20feb379",
   "./src/terrain.js": "./src/terrain.js?v=3fcd48429e",
   "./src/touch.js": "./src/touch.js?v=005b0a0504",
-  "./src/traffic.js": "./src/traffic.js?v=b1de08ad8c",
-  "./src/tram.js": "./src/tram.js?v=4b9ddbd3d9",
+  "./src/traffic.js": "./src/traffic.js?v=b27c1c3289",
+  "./src/tram.js": "./src/tram.js?v=fd66f50881",
   "./src/trees.js": "./src/trees.js?v=8d57aec3d7",
   "./src/vehicles.js": "./src/vehicles.js?v=8f30b9e5f3",
-  "./src/water.js": "./src/water.js?v=35cacb068c"
+  "./src/water.js": "./src/water.js?v=35cacb068c",
+  "./src/world.js": "./src/world.js?v=348551f50f"
  }
 }
 </script>
@@ -124,16 +126,16 @@
 <link rel="modulepreload" href="./src/character.js?v=75efb6a9c3">
 <link rel="modulepreload" href="./src/clouds.js?v=e61f399095">
 <link rel="modulepreload" href="./src/cover.js?v=f2b8be4515">
-<link rel="modulepreload" href="./src/crowd.js?v=e6e9fc3d72">
-<link rel="modulepreload" href="./src/debug.js?v=d845361a98">
+<link rel="modulepreload" href="./src/crowd.js?v=f9fc947db0">
+<link rel="modulepreload" href="./src/debug.js?v=46050c2ac5">
 <link rel="modulepreload" href="./src/edge.js?v=924034a66b">
 <link rel="modulepreload" href="./src/edgeline.js?v=1638e198c3">
-<link rel="modulepreload" href="./src/env.js?v=16ecf797e2">
+<link rel="modulepreload" href="./src/env.js?v=0c1c9ad68f">
 <link rel="modulepreload" href="./src/foliage.js?v=ed03a99c73">
 <link rel="modulepreload" href="./src/geom.js?v=9cbaf70303">
 <link rel="modulepreload" href="./src/grass.js?v=0cf4f2b46e">
 <link rel="modulepreload" href="./src/ground.js?v=0b1491f656">
-<link rel="modulepreload" href="./src/guide.js?v=45009ea230">
+<link rel="modulepreload" href="./src/guide.js?v=c11840b38c">
 <link rel="modulepreload" href="./src/info.js?v=373ca56dc0">
 <link rel="modulepreload" href="./src/junctions.js?v=13fe2e1e02">
 <link rel="modulepreload" href="./src/label.js?v=7d3d4ba945">
@@ -163,36 +165,38 @@
 <link rel="modulepreload" href="./src/lang.js?v=5503f9ebb2">
 <link rel="modulepreload" href="./src/lights.js?v=a01ff54a45">
 <link rel="modulepreload" href="./src/look.js?v=581c582457">
-<link rel="modulepreload" href="./src/main.js?v=d1678fdfe7">
+<link rel="modulepreload" href="./src/main.js?v=700fd3b3e3">
 <link rel="modulepreload" href="./src/map.js?v=77922d6868">
 <link rel="modulepreload" href="./src/mesh.js?v=f2c89b61a6">
-<link rel="modulepreload" href="./src/net.js?v=88a0a6c4ef">
-<link rel="modulepreload" href="./src/nl.js?v=8104dab28e">
+<link rel="modulepreload" href="./src/net.js?v=43b36501a4">
+<link rel="modulepreload" href="./src/nl.js?v=c4ee6522d1">
 <link rel="modulepreload" href="./src/outer.js?v=3e09d8f6ce">
 <link rel="modulepreload" href="./src/overrides.js?v=cc11fd567e">
 <link rel="modulepreload" href="./src/people.js?v=6ab04555eb">
-<link rel="modulepreload" href="./src/player.js?v=807f7afe0b">
-<link rel="modulepreload" href="./src/props.js?v=79db6ff86c">
+<link rel="modulepreload" href="./src/player.js?v=7000486aee">
+<link rel="modulepreload" href="./src/props.js?v=6309a19aa9">
 <link rel="modulepreload" href="./src/readers.js?v=1aa0f70dd8">
 <link rel="modulepreload" href="./src/rig.js?v=4bf3f6fa76">
 <link rel="modulepreload" href="./src/route.js?v=affc2ba186">
 <link rel="modulepreload" href="./src/sign.js?v=2b71006247">
+<link rel="modulepreload" href="./src/social.js?v=0644897130">
 <link rel="modulepreload" href="./src/soundscape.js?v=fe0a6e40a1">
 <link rel="modulepreload" href="./src/sports/courts.js?v=0b534bd63d">
-<link rel="modulepreload" href="./src/sports/football.js?v=9d62d6903e">
-<link rel="modulepreload" href="./src/sports/index.js?v=e1041567d6">
-<link rel="modulepreload" href="./src/sports/play.js?v=931e69d452">
-<link rel="modulepreload" href="./src/sports/tennis.js?v=7f244f1630">
-<link rel="modulepreload" href="./src/sports/volleyball.js?v=2de36d3008">
+<link rel="modulepreload" href="./src/sports/football.js?v=be08f41ecd">
+<link rel="modulepreload" href="./src/sports/index.js?v=fad1296bc1">
+<link rel="modulepreload" href="./src/sports/play.js?v=1ad3626466">
+<link rel="modulepreload" href="./src/sports/tennis.js?v=4fd7acc12e">
+<link rel="modulepreload" href="./src/sports/volleyball.js?v=fdd8b2d26e">
 <link rel="modulepreload" href="./src/street.js?v=2f23a66b24">
 <link rel="modulepreload" href="./src/surfaces.js?v=9b20feb379">
 <link rel="modulepreload" href="./src/terrain.js?v=3fcd48429e">
 <link rel="modulepreload" href="./src/touch.js?v=005b0a0504">
-<link rel="modulepreload" href="./src/traffic.js?v=b1de08ad8c">
-<link rel="modulepreload" href="./src/tram.js?v=4b9ddbd3d9">
+<link rel="modulepreload" href="./src/traffic.js?v=b27c1c3289">
+<link rel="modulepreload" href="./src/tram.js?v=fd66f50881">
 <link rel="modulepreload" href="./src/trees.js?v=8d57aec3d7">
 <link rel="modulepreload" href="./src/vehicles.js?v=8f30b9e5f3">
 <link rel="modulepreload" href="./src/water.js?v=35cacb068c">
+<link rel="modulepreload" href="./src/world.js?v=348551f50f">
 <!-- /preload -->
 <style>
   :root { --navy: #0C2340; --cyan: #00A6D6; --panel: rgb(12 35 64 / .82); --line: rgb(255 255 255 / .14); --safe-b: env(safe-area-inset-bottom, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-t: env(safe-area-inset-top, 0px); }
@@ -322,7 +326,15 @@
   #compass { position: absolute; right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); width: 168px; height: 168px; pointer-events: none; }
   #compass span { position: absolute; left: 50%; top: 50%; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 4px #000; }
   #clock { position: absolute; top: calc(18px + var(--safe-t)); right: calc(18px + var(--safe-r)); font-size: 13px; display: flex; gap: 10px; align-items: center; }
-  #online { color: var(--cyan); }
+  #online { color: var(--cyan); pointer-events: auto; cursor: pointer; background: none; border: 0; padding: 0; font-weight: 600; }
+  .net { display: none; } .online .net { display: inline; }
+  /* the line you type in to talk to the people near you */
+  #chat { position: fixed; left: 50%; bottom: calc(64px + var(--safe-b)); transform: translateX(-50%); width: min(460px, 86vw); z-index: 12; }
+  #chat input { background: #12294a; border-color: var(--cyan); font-size: 16px; padding: 10px 14px; border-radius: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+  .touch #chat { bottom: auto; top: calc(70px + var(--safe-t)); }
+  #chat input::placeholder { color: rgb(255 255 255 / .75); }
+  .who button { padding: 7px 14px; min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: none; color: #fff; font-size: 13px; }
+  .who { align-items: center; padding: 6px 12px; } .who b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .who.off b { opacity: .45; text-decoration: line-through; }
   #timer { position: absolute; top: calc(56px + var(--safe-t)); left: 50%; transform: translateX(-50%); font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 700; }
   #timer small { font-size: 12px; font-weight: 400; opacity: .75; display: block; text-align: center; }
   #keys { position: absolute; left: calc(18px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); font-size: 12px; opacity: .8; line-height: 1.9; }
@@ -330,7 +342,10 @@
   #credit { position: fixed; left: 50%; bottom: calc(4px + var(--safe-b)); transform: translateX(-50%); font-size: 10px; opacity: .6; z-index: 6; white-space: nowrap; pointer-events: auto; }
   #credit a { color: inherit; }
   #names { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
-  .name-tag { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 8px; background: rgb(12 35 64 / .7); font-size: 12px; white-space: nowrap; will-change: transform; }
+  .name-tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 5px; will-change: transform; }
+  .name-tag span { padding: 2px 8px; border-radius: 8px; background: rgb(12 35 64 / .7); font-size: 12px; white-space: nowrap; } .name-tag.bare span { visibility: hidden; }
+  .name-tag .say { position: relative; margin: 0; max-width: 240px; padding: 7px 12px; border-radius: 14px; background: #fff; color: var(--navy); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; box-shadow: 0 3px 14px rgb(0 0 0 / .28); transition: opacity .35s; }
+  .name-tag .say::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; } .name-tag .say.off { opacity: 0; }
   #crosshair { display: none; }
 
   /* ---- photo mode */
@@ -398,6 +413,7 @@
   #tbtns { position: absolute; right: calc(200px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); display: grid; grid-template-columns: repeat(3, 56px); gap: 10px; pointer-events: auto; }
   #tbtns button { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--panel); font-weight: 700; font-size: 13px; touch-action: manipulation; }
   #tbtns button.on { background: var(--cyan); }
+  #t-chat { display: none; position: absolute; left: calc(16px + var(--safe-l)); top: calc(68px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--panel); pointer-events: auto; place-items: center; padding: 0; } .online #t-chat { display: grid; }
   #tmenu { position: absolute; left: calc(16px + var(--safe-l)); top: calc(14px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--panel); pointer-events: auto; font-size: 20px; }
   @media (max-width: 760px) {
     #panel-custom { place-items: end center; background: none; }           /* bottom half: the student shows above */
@@ -419,6 +435,7 @@
 <canvas id="view" tabindex="0" aria-label="The TU Delft campus"></canvas>
 <div id="vignette"></div>
 <div id="names"></div>
+<form id="chat" class="hidden" autocomplete="off"><input type="text" maxlength="120" enterkeyhint="send" aria-label="Say something"></form>
 
 <div id="hud" class="hidden">
   <div id="place" class="chip"></div>
@@ -429,7 +446,7 @@
   <div id="prompt" class="chip"></div>
   <div id="toasts"></div>
   <div id="guide" class="chip hidden"></div>
-  <div id="clock" class="chip"><span id="time">12:00</span><span id="weather">Clear</span><span id="online" class="hidden"></span></div>
+  <div id="clock" class="chip"><span id="time">12:00</span><span id="weather">Clear</span><button id="online" class="hidden"></button></div>
   <div id="mini" title="Open the map (M)"><canvas width="336" height="336"></canvas><span id="street"></span></div>
   <div id="compass"></div>
   <div id="keys" class="chip"></div>
@@ -452,6 +469,7 @@
   <h3>Language</h3>
   <div class="row"><div class="opts" id="s-lang"></div></div>
   <h3>World</h3>
+  <div class="row"><label>Time and weather</label><div class="opts" id="s-own"></div></div>
   <div class="row"><label>Time of day</label><input id="s-time" type="range" min="0" max="24" step="0.25"><span id="s-time-v" style="width:3.5em;text-align:right"></span></div>
   <div class="row"><label>Clock</label><div class="opts" id="s-speed"></div></div>
   <div class="row"><label>Weather</label><div class="opts" id="s-weather"></div></div>
@@ -498,7 +516,8 @@
     <span><b>Run</b></span><span>Run, or pedal hard</span>
     <span><b>Jump</b></span><span>Jump, or stand up</span>
     <span><b>Sit</b></span><span>Sit on the grass (again to lie back); in the tram: see it from outside</span>
-    <span>In a game</span><span><b>Jump</b> becomes <b>Hit</b> or <b>Kick</b>, <b>Run</b> plays it harder, the stick aims, <b>Use</b> stops</span>
+    <span>In a game</span><span><b>Jump</b> becomes <b>Hit</b> or <b>Kick</b>, hold it to play it harder, the stick aims, <b>Use</b> stops</span>
+    <span>Others</span><span>The speech bubble, top left: say something to the players near you. Tap the number of players for their names</span>
     <span><b>Wave</b></span><span>Wave; on the TU Delft letters it becomes <b>Photo</b></span>
     <span><b>Map</b></span><span>The map: tap anywhere on it to travel there</span>
     <span><b>&#9776;</b></span><span>Menu: guided tour, journal, your student, settings, help</span>
@@ -514,12 +533,21 @@
     <span><span class="key">B</span></span><span>Get a shared bike, anywhere outdoors; on a bike, ring the bell</span>
     <span><span class="key">F</span></span><span>Take a photo</span>
     <span>In a game</span><span><span class="key">Space</span> or click plays the ball, hold it to play it harder, WASD aims, <span class="key">E</span> stops</span>
+    <span><span class="key">Enter</span></span><span>Say something to the players near you: it appears above your head</span>
+    <span><span class="key">O</span></span><span>Who is online, and hiding somebody</span>
     <span><span class="key">M</span> <span class="key">J</span></span><span>Map, journal</span>
     <span><span class="key">Esc</span></span><span>Menu</span>
     <span>Mouse</span><span>Click to look around, wheel to zoom</span>
   </div>
   <h3>Things to try</h3>
   <p>Take line 19 from a stop on Mekelweg and look out of the window. Walk through X, the sports centre, to the courts behind it and join a game of tennis, beach volleyball or football. Ride a bike through a cyan ring to start a time trial. Climb the TU Delft letters in front of the Aula for the graduation photo. Walk up the Library roof. Ten golden ducks are hidden around campus.</p>
+</div></div>
+
+<div id="panel-online" class="panel hidden"><div class="box">
+  <button class="close" data-close>&times;</button>
+  <h2>Who is here</h2><p id="o-n"></p>
+  <div id="o-list" class="list"></div>
+  <p class="fine">Is somebody bothering you? Hide them, and you see and hear nothing of them any more. When several players hide the same person, that person cannot chat for a while.</p>
 </div></div>
 
 <div id="panel-credits" class="panel hidden"><div class="box">
@@ -536,6 +564,7 @@
   <p><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT) and the campus toolkit from <a href="https://stanfordsimulator.com" target="_blank" rel="noopener">stanfordsimulator.com</a> (MIT). The code of this project is on <a href="https://github.com/rspanu27/delft-simulator" target="_blank" rel="noopener">GitHub</a>; mistakes and ideas are welcome there.</p>
   <h3>Your privacy</h3>
   <p>No account, no cookies, no tracking. Your student, journal and best times are kept in this browser only.</p>
+  <p>When you play with others, your student's name and looks, where you are and what you say go through a server at Cloudflare to the other players. Like any website, that server sees your internet address. Nothing you say is stored. To know you again when you come back, for instance when somebody has hidden you, your browser sends a random number. Turn off Multiplayer in the settings and none of this is sent. Do not share personal details in the chat.</p>
 </div></div>
 
 <div id="panel-map" class="panel hidden"><div class="box">
@@ -546,6 +575,7 @@
 
 <div id="touch" class="hidden">
   <button id="tmenu" aria-label="Menu">&#9776;</button>
+  <button id="t-chat" aria-label="Talk"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button>
   <div id="stick"><div id="knob"></div></div>
   <div id="tbtns">
     <button id="t-wave">Wave</button><button id="t-sit">Sit</button><button id="t-map">Map</button>
@@ -591,6 +621,6 @@
 </div>
 <div id="credit" class="hidden">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot; unofficial</div>
 
-<script type="module" src="src/main.js?v=d1678fdfe7"></script>
+<script type="module" src="src/main.js?v=700fd3b3e3"></script>
 </body>
 </html>
