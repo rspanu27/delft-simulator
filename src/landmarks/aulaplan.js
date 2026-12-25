@@ -72,7 +72,7 @@ export const slope = (f, x, x0, x1) => f.y0 + (f.y1 - f.y0) * Math.max(0, Math.m
 
 // ---- the first floor, its foyer and the rooms toward the Library, 4.89
 export const VIDE = { s0: 58.25, s1: 65.4, v: 7.9 };     // the open middle: from the hall up to the roof. On the second floor from s 60.9
-export const FOYER = both([[43.0, 0], [43.0, 7.05], [42.15, 7.05], [42.15, 20.65], [57.9, 20.65], [57.9, 18.6], [61.07, 18.05], [61.07, 13.2], [61.37, 12.5], [61.37, 7.9], [58.25, 7.9], [58.25, 0]]);
+export const FOYER = both([[42.9, 0], [42.9, 7.05], [42.05, 7.05], [42.05, 20.65], [57.9, 20.65], [57.9, 18.6], [61.07, 18.05], [61.07, 13.2], [61.37, 12.5], [61.37, 7.9], [58.25, 7.9], [58.25, 0]]);
 export const WING1 = [[57.9, 20.65], [57.9, 25.9], [42.9, 25.9], [42.9, 29.7], [30.25, 29.7], [30.25, 26.0], [31.1, 26.0], [31.1, 25.45], [19.3, 25.45], [19.3, 20.0], [21.4, 18.8], [22.2, 18.5], [24.7, 18.5], [25.67, 18.75], [32.8, 23.3], [39.1, 23.45], [40.1, 21.9], [40.1, 20.65]]; // the corridor in the wing, past the kitchen, to the lecture halls and the stairs
 export const WALL1 = [[33.4, 37.7], [12.9, 31.1]];        // the heavy wall under the edge of the lecture halls, v 25.45 to 26.0: open between these two
 export const PREP = both([[29.9, 0], [29.9, 6.1], [25.67, 8.55], [24.65, 8.7], [24.65, 18.5], [22.35, 18.5], [22.35, 8.55], [21.4, 8.5], [12.7, 3.55], [12.7, 0]]); // the room behind the four stages, with the two passages between the cupboards with instruments
@@ -80,11 +80,11 @@ export const PREP_COL = [21.75, 1.85];
 export const OFFICES1 = rect(42.9, 57.85, 26.0, 29.7);   // small rooms of 2001, closed
 
 // ---- the second floor, 9.37
-export const FLOOR2 = both([[57.7, 0], [57.7, 7.3], [53.55, 7.3], [53.55, 10.95], [54.9, 10.95], [54.9, 18.45], [40.1, 18.45], [40.1, 22.05], [37.2, 26.05], [36.21, 26.05], [36.21, 29.7], [42.8, 29.7], [42.8, 22.05], [61.12, 22.05], [61.12, 18.6], [61.4, 17.9], [61.4, 13.1], [61.12, 12.6], [61.12, 7.95], [60.9, 7.9], [60.9, 0]]);
+export const FLOOR2 = both([[57.8, 0], [57.8, 7.4], [53.6, 7.4], [53.6, 10.95], [54.9, 10.95], [54.9, 18.45], [40.1, 18.45], [40.1, 22.05], [37.2, 26.05], [36.21, 26.05], [36.21, 29.7], [42.8, 29.7], [42.8, 22.05], [61.12, 22.05], [61.12, 18.6], [61.4, 17.9], [61.4, 13.1], [61.12, 12.6], [61.12, 7.95], [60.9, 7.9], [60.9, 0]]);
 export const SENATE = both([[43.8, 0], [43.8, 7.2], [44.95, 7.2], [44.95, 11.0], [53.6, 11.0], [53.6, 7.4], [57.8, 7.4], [57.8, 0]]); // the Senate hall: a T; its ways in lie at both ends of the bar, s 51.7 to 53.5
 export const COMMITTEE = [rect(42.85, 57.85, -29.75, -22.05), rect(42.85, 48.7, 22.05, 29.75), rect(48.7, 57.85, 22.05, 29.75)]; // committee rooms: one on the north side, two on the south side
 export const BACK2 = both([[40.15, 0], [43.8, 0], [43.8, 7.2], [44.95, 7.2], [44.95, 11.0], [54.95, 11.0], [54.95, 18.5], [40.15, 18.5]]); // closed: toilets, and the room with the gowns behind the Senate hall
-export const HASSELT = both([[29.6, 0], [29.6, 6.25], [25.6, 8.6], [25.6, 14.13], [21.5, 14.13], [21.4, 8.5], [10.35, 2.2], [7.85, 2.15], [7.85, 0]]);
+export const HASSELT = both([[29.6, 0], [29.6, 6.25], [25.6, 8.6], [25.6, 14.13], [21.5, 14.13], [21.4, 8.5], [10.35, 2.2], [8.2, 2.2], [7.85, 0]]);
 export const EAST2 = [[7.85, 0], [8.2, 2.2], [4.95, 6.35], [4.9, 8.0], [3.3, 8.0], [3.3, 19.1], [4.9, 19.1], [4.9, 21.1], [8.0, 25.45], [9.0, 26.05], [13.2, 26.05], [13.2, 29.7], [4.6, 29.7], [4.6, 25.5], [4.1, 25.3], [1.1, 22.4], [1.1, 2.2], [3.35, 0.6], [3.35, 0]]; // behind the big halls; a glass wall at t = 0 divides it
 export const CORE_E = rect(3.3, 4.9, 8.0, 19.1);         // projection rooms, and the closed stairs to the attic over the halls
 export const FLOORM = [[34.05, 23.3], [32.8, 23.25], [25.6, 18.75], [25.6, 16.51], [21.45, 16.51], [21.45, 18.8], [15.75, 22.05], [15.75, 25.45], [16.05, 26.05], [15.3, 26.05], [15.3, 29.7], [25.14, 29.7], [25.14, 25.4], [31.05, 25.4], [31.05, 29.7], [34.11, 29.7], [34.11, 26.05], [33.45, 26.05], [33.45, 25.45], [34.05, 25.45]]; // the middle floor, 7.99, round the head of the stairs
@@ -123,7 +123,7 @@ export function audY(s, t) {
 }
 
 // ---- the galleries on the Mekelweg side: at the stage (7.13) and round the top of the auditorium (10.33)
-export const LAND1 = rect(64.94, 70, 7.04, 18.35), STRIP = both([[64.98, 0], [64.98, 12.5], [65.01, 13.1], [65.01, 18.35], [70.05, 18.35], [70.05, 0]]);
+export const LAND1 = rect(64.94, 70, 7.04, 18.35), STRIP = both([[65.4, 0], [65.4, 7.9], [64.98, 7.9], [64.98, 12.5], [65.01, 13.1], [65.01, 18.35], [70.05, 18.35], [70.05, 0]]);
 export const GALLERY = both([[65.4, 0], [65.4, 7.95], [62.93, 7.95], [62.93, 12.6], [65.5, 12.6], [65.5, 18.7], [62.93, 18.7], [62.93, 22.0], [70.05, 22.0], [70.05, 0]]);
 // outside: the terrace round the auditorium, its floor from the glass to the parapet; the landings of the outside stairs
 export const TERRACE = [[62.93, 22.15], [84.7, 22.15], [84.7, 21.2], ...BAYS.flatMap(b => [[b.s0, b.v + 0.35], [b.s1, b.v + 0.35]]), [106.35, 11.3], [107.95, 11.3], [107.95, 0], [109.85, 0], [109.85, 18.2], [84.4, 25.5], [62.93, 25.5]];
@@ -211,7 +211,7 @@ export const WALLS = [
   ...line('g', [[7.8, 0], [7.8, 2.2]], F2, CEIL), ...line('g', [[3.35, 0], [7.8, 0]], F2, CEIL), ...line('-|h', [[3.35, 0], [3.35, 0.6], [1.1, 2.2], [1.1, 22.4], [4.1, 25.3], [4.6, 25.5], [4.6, 29.75]], F2, CEIL), ...line('g', [[9.8, 26.0], [9.8, 29.75]], F2, CEIL),
   // the four halls: on the left you are in the hall
   ...line('w|c', [E[0], E[1], E[2]], F1, CEIL, 0, 0.36), ...line('w|h', [E[2], E[3], E[4], E[5]], F2 - 0.6, CEIL, 0, 0.36), ...line('w|w', [E[5], E[6]], F1, CEIL, 0, 0.36), ...line('w|h', [E[6], E[7]], F1, 7.3, 0, 0.36), ...line('w|w', [E[6], E[7]], 7.3, CEIL, 0, 0.36), ...line('h|w', [E[7], E[0]], F1, CEIL, 0, 0.36),
-  ...line('w|c', [[33.85, 23.2], [32.85, 23.2], [25.67, 18.75]], F1, CEIL, 0, 0.36), ...line('h|w', [[25.67, 18.75], [25.67, 8.55]], F1, CEIL, 0, 0.36), ...line('w|h', [[25.67, 8.55], [32.6, 4.5]], F1, 7.3, 0, 0.36), ...line('w|w', [[25.67, 8.55], [32.6, 4.5]], 7.3, CEIL, 0, 0.36), ...line('w|-', [[32.6, 4.5], [35.6, 4.45], [37.1, 3.0], [39.87, 6.75], [39.87, 20.1], [36.6, 24.7]], 6.8, CEIL, 0, 0.36), ...line('w|h', [[36.6, 24.7], [35.1, 23.25], [33.85, 23.2]], 6.8, CEIL, 0, 0.36), ...line('n', [[33.85, 23.2], [33.85, 4.5]], F1, 6.8),
+  ...line('w|c', [[33.85, 23.2], [32.85, 23.2], [25.67, 18.75]], F1, CEIL, 0, 0.36), ...line('h|w', [[25.67, 18.75], [25.67, 8.55]], F1, CEIL, 0, 0.36), ...line('w|h', [[25.67, 8.55], [32.6, 4.5]], F1, 7.3, 0, 0.36), ...line('w|w', [[25.67, 8.55], [32.6, 4.5]], 7.3, CEIL, 0, 0.36), ...line('w|-', [[32.6, 4.5], [35.6, 4.45], [37.1, 3.0], [39.87, 6.75], [39.87, 20.1]], 6.8, CEIL, 0, 0.36), ...line('w|c', [[39.87, 20.1], [36.6, 24.7]], 6.8, CEIL, 0, 0.36), ...line('w|h', [[36.6, 24.7], [35.1, 23.25], [33.85, 23.2]], 6.8, CEIL, 0, 0.36), ...line('n', [[33.85, 23.2], [33.85, 4.5]], F1, 6.8),
 ];
 // whole closed blocks: [name, outline with v >= 0, lowest, highest, only]
 export const BLOCKS = [
@@ -227,14 +227,14 @@ export function cutWalls(k) {
   for (const [, a, b, y, open, only] of DOORS) { if (!open || (only && only !== k)) continue; const out = [];
     for (const w of list) { const [p, q, lo, hi, ...look] = w, L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[0] - p[0]) / L, z = (q[1] - p[1]) / L, along = c => (c[0] - p[0]) * x + (c[1] - p[1]) * z, off = c => Math.abs((c[0] - p[0]) * z - (c[1] - p[1]) * x);
       const u0 = Math.max(0, Math.min(along(a), along(b))), u1 = Math.min(L, Math.max(along(a), along(b))), pt = u => [p[0] + x * u, p[1] + z * u]; if (off(a) > 0.75 || off(b) > 0.75 || u1 - u0 < 0.05 || lo > y + DOOR_H - 0.1 || hi < y + 0.1) { out.push(w); continue; }
-      if (u0 > 0.02) out.push([p, pt(u0), lo, hi, ...look]); if (L - u1 > 0.02) out.push([pt(u1), q, lo, hi, ...look]); if (hi > y + DOOR_H) out.push([pt(u0), pt(u1), y + DOOR_H, hi, ...look]); if (lo < y - 0.05) out.push([pt(u0), pt(u1), lo, y, ...look]); }
+      if (u0 > 0.02) out.push([p, pt(u0), lo, hi, ...look]); if (L - u1 > 0.02) out.push([pt(u1), q, lo, hi, ...look]); if (hi > y + DOOR_H) out.push([pt(u0), pt(u1), y + DOOR_H, hi, ...look]); if (lo < y - 0.05) out.push([pt(u0), pt(u1), lo, y - 0.03, ...look]); }
     list = out; }
   return list;
 }
 // the edges with a railing: [points, floor, top]. The stairs have their own (rails in STAIRS)
 const R = (y, ...p) => [p, y, y + 1.05];
 export const RAILS = [
-  R(M1, [60.7, 7.3], [70, 7.3]), R(F1, [61.37, 7.9], [58.25, 7.9], [58.25, 0]), R(M2, [70, 18.1], [65, 18.1]), R(M2, [64.98, 7.9], [65.3, 7.9], [65.3, 0]), R(F2, [61.12, 7.9], [60.9, 7.9], [60.9, 0]), R(G2, [62.93, 7.9], [65.4, 7.9], [65.4, 0]),
+  R(M1, [60.7, 7.3], [70, 7.3]), R(F1, [61.37, 7.9], [58.25, 7.9], [58.25, 0]), R(M2, [70, 18.1], [65, 18.1]), R(M2, [64.98, 7.9], [65.5, 7.9], [65.5, 0]), R(F2, [61.12, 7.9], [60.9, 7.9], [60.9, 0]), R(G2, [62.93, 7.9], [65.4, 7.9], [65.4, 0]),
   [[[61.4, 12.6], [65.45, 12.6], [65.45, 18.65], [61.4, 18.65]], F2, G2 + 1.05], // round the stairwell on the second floor and the gallery
   R(H0, [HALL.edge, 7.04], [65.9, 7.04]), R(M2, [STAGE.s1, STAGE.w], [STAGE.side, STAGE.w]),
   R(M1, [65, 21.4], [70, 21.4], [70, 30.0], [65, 30.0]), R(F1, [61.2, 21.45], [57.95, 21.45]), R(F1, [57.95, 30.0], [61.1, 30.0]), R(M2, [65, 21.4], [70, 21.4], [70, 30.0], [65, 30.0]), R(F2, [57.95, 30.0], [61.0, 30.0]), R(F2, [61.12, 25.45], [60.95, 26.05]), // the trays outside
