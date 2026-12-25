@@ -18,7 +18,8 @@ import ide from './ide.js';
 import citg from './citg.js';
 import skybridge, { aulaBridge, labBridge } from './skybridge.js';
 import threeme from './threeme.js';
-import bkcity, { eastHall, southHall, boilerHouse } from './bkcity.js';
+import bkcity, { at as inBK, eastHall, southHall, boilerHouse } from './bkcity.js';
+import { WAYS } from './bkplan.js';
 import pulse from './pulse.js';
 import { at as inPulse, WALKWAY as PULSEWAY } from './pulseplan.js';
 import appsci from './appsci.js';
@@ -76,8 +77,9 @@ export const LANDMARKS = {
 // The ways through buildings you can walk into: students take them like any other path. Points lie more than 2.5 m apart
 // (route.js skips one that is closer), with a straight run up to each door.
 export const HALLWAYS = [
-  { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo,
+  { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo
   { id: 'pulse-hall', w: 3, line: PULSEWAY.map(q => inPulse(...q)) }, // Pulse, from the square to the road behind it
+  ...WAYS.map(w => ({ id: w.id, w: 2, line: w.line.map(q => inBK(...q)) })), // BK City: along its street, and through the model hall
 ];
 
 export function buildLandmarks(records, heightAt, coarse = false) {

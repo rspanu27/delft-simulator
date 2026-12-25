@@ -79,7 +79,8 @@ export const PLACES = {
     name: 'BK City', full: 'Faculty of Architecture and the Built Environment, Julianalaan 134',
     lines: [
       'The old chemistry building of the 1920s. Architecture moved in after its own building burned down in 2008.',
-      'Look for the orange grandstand in the glass hall at the back, and for the tall brick tower with its green dome.',
+      'Walk in: a long street ties both glass halls, the coffee bar and the restaurant together. The library is upstairs, over the entrance.',
+      'Climb the orange grandstand in the glass hall at the back, and look for the tall brick tower with its green dome.',
     ],
   },
   pulse: {

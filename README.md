@@ -67,6 +67,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   first floor and "0+" follow the architects' plan; the other floors come from the section, the room pages and
   photographs, and `src/landmarks/pulseplan.js` says which parts are a guess. The long box outside (`src/landmarks/pulse.js`) juts out
   11 m over the square and spans the service road. Check: `smoke('pulse')`.
+- **Inside BK City** (`src/landmarks/bkhall.js`): in by the oak doors, along the street with its shops to the orange hall
+  and the coffee bar, or through the model hall with its work decks to the restaurant; up either stair to the corridor
+  with the chair collection and the library over the entrance. The three flights and four rooms of the orange grandstand
+  are all open. Walls, windows, doors, stairs and railings stand once, in `src/landmarks/bkplan.js`, measured from the
+  architects' ground plan, their long section and the drawings of the grandstand; the outside (`bkcity.js`), the inside
+  and the walking all use that list. Lecture rooms, studios and offices stay closed. Check: `smoke('bk')`.
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.

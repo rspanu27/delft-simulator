@@ -6,6 +6,7 @@
 // through a door, sink through a floor (lowest: the lowest floor there is), or stay in one spot for good.
 export function walker(T, R, lowest) {
   const P = T.player, st = P.state, bad = [], key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c })), step = () => { T.setState('play'); P.update(1 / 30); }, here = () => R.uv(P.pos.x, P.pos.z).map(q => +q.toFixed(1));
+  for (const p of T.people.pool) T.people.retire(p); // a student standing in a doorway is not a wall
   const put = ([u, v, y]) => { if (P.mode === 'bike') P.dismount(); const [x, z] = R.at(u, v); P.go(x, z); P.pos.y = R.floor + y; st.vy = 0; step(); };
   function walk(name, from, pts) {
     put(from); key('keydown', 'KeyW');
