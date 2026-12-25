@@ -42,11 +42,11 @@ export default function skybridge({ building, solidMat }) {
 }
 
 // The covered footbridge from Applied Sciences to the first floor of the Aula, over the road, the cycle path and the path
-// (OSM w910108086: 4 m up, 7 m high). The map ends it at the outline of the Aula's upper floor; the first floor lies 2 m
-// further back, so it runs on until it meets that. A concrete trough with a band of glass between brown posts and a flat roof.
+// (OSM w910108086: 4 m up, 7 m high). The map ends it at the outline of the Aula's upper floor; the heavy wall of the first
+// floor lies 2 m further back, so it runs on until it meets that; its floor lies level with the foyer. A concrete trough with a band of glass between brown posts and a flat roof.
 export const aulaBridge = ctx => {
   const a = [14.95, -294.75], b = [4.2, -319.55], k = 1 + 2.35 / Math.hypot(b[0] - a[0], b[1] - a[1]);
-  return footbridge(ctx, a, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], { W: 1.25, LO: 3.75, TOP: 6.42, side: '#aba294', roof: '#b9b1a3', post: ['#8f4a30', '#a4583a'] });
+  return footbridge(ctx, a, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], { W: 1.25, LO: 4.45, TOP: 7.12, side: '#aba294', roof: '#b9b1a3', post: ['#8f4a30', '#a4583a'] });
 };
 // The footbridge between Applied Sciences and the Van Leeuwenhoek Laboratory over Van der Waalsweg (OSM w404284711: from 4 to
 // 7 m). The map also lets the laboratory itself reach over the road there; campus.js leaves that piece off.

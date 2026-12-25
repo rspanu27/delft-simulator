@@ -11,7 +11,8 @@ import { solidMaterial } from '../look.js';
 import { hollow } from '../geom.js';
 import eemcs from './eemcs.js';
 import library from './library.js';
-import aula from './aula.js';
+import aula, { WALKWAY as AULA_WAY } from './aula.js';
+import { at as aulaAt } from './aulaplan.js';
 import echo, { at, WALKWAY } from './echo.js';
 import x, { culture } from './x.js';
 import ide from './ide.js';
@@ -75,6 +76,7 @@ export const LANDMARKS = {
 // The ways through buildings you can walk into: students take them like any other path. Points lie more than 2.5 m apart
 // (route.js skips one that is closer), with a straight run up to each door.
 export const HALLWAYS = [
+  { id: 'aula-hall', w: 3, line: AULA_WAY.map(q => aulaAt(...q)) }, // the Aula: in under the auditorium, through the hall and the restaurant, out toward the Library
   { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo,
 ];
 

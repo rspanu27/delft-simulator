@@ -2,11 +2,12 @@
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
 // Parts: counts, steps, library, echo, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'echo', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
+export const PARTS = ['counts', 'steps', 'library', 'echo', 'aulahall', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
 
 // the buildings you can walk into. key: the landmark; walk: its routes; box and shut: see inside() in walk.js
 const INSIDE = {
   echo: { key: 'echo', walk: './echo_walk.js', box: [-4, 94, -4, 40], shut: [[60, 20], [10, 20]] },
+  aulahall: { key: 'aula', walk: './aula_walk.js', box: [-4, 114, -34, 34], shut: [[50, 10], [30, 12], [20, -8], [73, 5]] },
 };
 
 export async function smoke(part) {

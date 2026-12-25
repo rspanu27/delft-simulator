@@ -34,8 +34,8 @@ export const X_PAVING = [[[-1.6, 26], [-1.6, 96], [0.6, 96], [0.6, 26]], [[39.9,
 // the square between Industrial Design and Pulse (photos): cobbles all the way, round the grass mound that is on the map
 export const IDE_SQUARE = [[-198, -285, -200, -289.6, -207.7, -310, -214.5, -316.6, -243.5, -310.8, -256.5, -305.3, -263.7, -309.5, -283, -301, -276, -281, -267, -258, -242.6, -268.7, -231.5, -243, -224, -267, -226, -272],
   [-223.1, -300.7, -220.1, -298.1, -219.8, -294.4, -222.3, -289.8, -231.1, -279.4, -240.1, -279.9, -242.6, -283.1, -242.1, -288.2, -227.7, -300.3]];
-// tiles under the raised auditorium of the Aula, up to the glass of the entrance hall (no lawn grows there)
-export const AULA_FLOOR = [-57.5, -353.6, -74.3, -346.3, -94.7, -329.4, -80.2, -296.0, -53.9, -299.4, -37.1, -306.7];
+// tiles under the raised auditorium of the Aula, under its wings and under the overhang on the Library side (no lawn grows there)
+export const AULA_FLOOR = [1.1, -379.4, -33.7, -364.3, -35.4, -368.2, -63.3, -356.1, -61.4, -351.9, -74.3, -346.3, -94.7, -329.4, -80.2, -296.0, -53.9, -299.4, -41.1, -304.9, -39.2, -300.7, -11.3, -312.8, -13.1, -316.8, 21.7, -331.8];
 // the same under the raised end of EEMCS, the way in; its bikes stand along the tower, not across that way in
 export const EWI_FLOOR = [1.0, 21.4, 9.8, 41.5, -3.1, 47.1, -11.8, 26.9], EWI_RACK = [-2.9, 35.1, -36.8, 6.1];
 export const X_WALK = [[-9, 48.4], [-0.5, 48.9], [6, 48.6], [30, 48.5], [54, 48.6], [60, 48.9], [67.5, 48.4]];
