@@ -61,6 +61,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   (walls, glass, chairs, floors, the material) is in `src/landmarks/inside.js`; `bag.js` puts thousands of small parts
   into one mesh quickly; `lightRoom` in `src/look.js` gives a room its own light. Check: `smoke('echo')` walks every
   route and then wanders about (`tools/walk.js`).
+- **Inside BK City** (`src/landmarks/bkhall.js`): in by the oak doors, along the street with its shops to the orange hall
+  and the coffee bar, or through the model hall with its work decks to the restaurant; up either stair to the corridor
+  with the chair collection and the library over the entrance. The three flights and four rooms of the orange grandstand
+  are all open. Walls, windows, doors, stairs and railings stand once, in `src/landmarks/bkplan.js`, measured from the
+  architects' ground plan, their long section and the drawings of the grandstand; the outside (`bkcity.js`), the inside
+  and the walking all use that list. Lecture rooms, studios and offices stay closed. Check: `smoke('bk')`.
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.

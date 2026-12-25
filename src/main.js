@@ -107,6 +107,7 @@ async function main() {
   for (const p of data.props) if (p[0] === 'rack' && Math.hypot(p[1] - EWI_RACK[0], p[2] - EWI_RACK[1]) < 0.5) [p[1], p[2], p[3]] = [EWI_RACK[2], EWI_RACK[3], 24];
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
   data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
+  for (const p of data.paths) if (p.id === 1530896364) p.p = [...p.p.slice(0, 4), -271.8, -688.8]; // the path to the west door of BK City stops on its landing: it was drawn into the doorway, where people cut the corner and stuck
   data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) }, ...HALLWAYS.map(h => ({ k: 'hall', w: h.w, id: h.id, p: h.line.flat() })));
   data.props = data.props.filter(p => !(p[0] === 'rack' && p[3] >= 600 && Math.hypot(p[1] - 251.7, p[2] + 42.4) < 1)); // the bicycles of Echo stand in its cellar
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];

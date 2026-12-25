@@ -18,7 +18,8 @@ import ide from './ide.js';
 import citg from './citg.js';
 import skybridge, { aulaBridge, labBridge } from './skybridge.js';
 import threeme from './threeme.js';
-import bkcity, { eastHall, southHall, boilerHouse } from './bkcity.js';
+import bkcity, { at as inBK, eastHall, southHall, boilerHouse } from './bkcity.js';
+import { WAYS } from './bkplan.js';
 import pulse from './pulse.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
@@ -76,6 +77,7 @@ export const LANDMARKS = {
 // (route.js skips one that is closer), with a straight run up to each door.
 export const HALLWAYS = [
   { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo,
+  ...WAYS.map(w => ({ id: w.id, w: 2, line: w.line.map(q => inBK(...q)) })), // BK City: along its street, and through the model hall
 ];
 
 export function buildLandmarks(records, heightAt, coarse = false) {
