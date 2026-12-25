@@ -7,6 +7,7 @@
 //           direction of travel in the body's own frame when it is not straight ahead (side steps on a court)
 //   crank   turns of the pedals; lean; vy (vertical speed in the air); land (1 just landed .. 0)
 //   wave 0..1; look: turn of the head; stance 0..1: knees bent, ready to play; act { name, u 0..1 }: a stroke or kick
+//   emote { k, t }: gesture k of EMOTES, t seconds in
 // Joint signs: +x swings a limb forward, a knee bends with -x, an elbow with +x; +z lifts the RIGHT arm sideways
 // (left-hand poses are mirrored).
 import * as THREE from 'three';
@@ -24,6 +25,16 @@ export const strideOf = v => (v < 2 ? 0.95 + 0.47 * v : 1.89 + (v - 2) * 0.42);
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
+
+// ---- gestures to make at others (emotes.js): how long they take; body: the whole body joins in, so only while you stand
+// still; hand: one hand is enough, so on a bike too. The order is what players tell each other: add new ones at the end
+export const EMOTES = [
+  { name: 'Wave', time: 2.2, hand: true }, { name: 'Cheer', time: 2.6 }, { name: 'Clap', time: 3 }, { name: 'Dance', time: 10, body: true }, { name: 'Laugh', time: 3 },
+  { name: 'Shrug', time: 2 }, { name: 'Facepalm', time: 2.8 }, { name: 'Point', time: 2.4, hand: true }, { name: 'Bow', time: 2.4, body: true },
+];
+const FREE = new Set(['walk', 'air', 'sit', 'sitGround', 'sign', 'ride']); // the hands have nothing else to do
+export const emoteFits = (k, mode, v = 0) => { const E = EMOTES[k]; return !!E && (E.body ? mode === 'walk' && v < 0.6 : FREE.has(mode) || (!!E.hand && mode === 'bike')); };
+export const EMOTE_END = 0.35; // the last part, in which the body goes back to what it was doing
 
 // ---- strokes and kicks: keys are [moment, x, y, z]; `legs` ones replace the walk while they last; y: height offset
 const R = (...k) => k;
@@ -177,6 +188,51 @@ export function makeRig() {
     fore.addScaledVector(upper, -fore.dot(upper)).normalize().negate(); upper.negate();
     v5.crossVectors(upper, fore); q1.setFromRotationMatrix(m4.makeBasis(v5, upper, fore)); q2.setFromAxisAngle(X, flex);
   }
+  // the gestures: the back and head turn along, then the hands go to a place in front of the body, measured for somebody
+  // of 1.82 m. w fades each in and out over whatever the body was doing
+  const turn = (b, x, y = 0, z = 0) => T[b].multiply(q1.setFromEuler(e.set(x, y, z))), arms = Array.from({ length: 6 }, () => new THREE.Quaternion());
+  const reach = (s, x, y, z, px, py, pz) => { const S = rig.scale; arm(s, x * S, y * S, z * S, px, py, pz); }, feet = (w, wide = 0.114) => { for (const s of [-1, 1]) leg(s, s * mix(0.114, wide, w), REST.ankle, 0.012 * s); };
+  const DO = [null,
+    (t, w, up) => { // cheer: both fists up, with little jumps
+      const j = Math.abs(Math.sin(t * 6.6)), p = Math.sin(t * 13.2) * 0.05; if (up) pos.y += 0.13 * j * w; turn(B.chest, 0.1 * w); turn(B.head, 0.16 * w);
+      for (const s of [-1, 1]) reach(s, s * 0.31, 1.86 + p, -0.1, s * 0.9, 0.1, 0.2);
+    },
+    (t, w) => { // clap
+      const g = 0.5 + 0.5 * Math.cos(t * 17), y = 1.27 + 0.015 * Math.sin(t * 3); turn(B.chest, -0.03 * w, 0, 0.02 * Math.sin(t * 3) * w); turn(B.head, 0.05 * Math.sin(t * 4) * w);
+      for (const s of [-1, 1]) { reach(s, s * (0.04 + 0.12 * g), y, -0.33, s * 0.55, -1, 0.35); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(0.1, 0, s * 0.3 * g)); }
+    },
+    (t, w) => { // dance: from foot to foot, first with the fists, then with an arm in the air
+      const a = t * TAU, b = Math.sin(a), d = Math.cos(2 * a), hi = sm(3.8, 4.4, t) * (1 - sm(7.8, 8.4, t));
+      pos.x += 0.055 * b * w; pos.y -= (0.035 + 0.022 * d) * w; turn(B.pelvis, -0.05 * w, 0.2 * b * w, 0.1 * b * w); turn(B.spine, -0.03 * w, -0.12 * b * w, -0.07 * b * w); turn(B.chest, 0.04 * d * w, -0.2 * b * w, -0.08 * b * w); turn(B.head, (0.1 * d - 0.03) * w, 0.12 * b * w, 0.06 * b * w);
+      for (const s of [-1, 1]) {
+        const lift = Math.max(0, -s * b); leg(s, s * mix(0.114, 0.15, w), REST.ankle + 0.075 * lift * w, 0.012 * s - 0.05 * lift * w, -0.35 * lift * w);
+        const beat = Math.sin(a * 2 + s * 0.9), up = s > 0 ? hi : hi * 0.35; reach(s, s * mix(0.25 + 0.03 * beat, 0.24 + 0.13 * b * s, up), mix(1.2 + 0.09 * beat, 1.9 + 0.04 * beat, up), mix(-0.32 + 0.05 * beat, -0.12, up), s * 0.9, -0.45, 0.3);
+      }
+    },
+    (t, w) => { // laugh: head back, then doubled up with the hands on the belly
+      const q = Math.sin(t * 21) * 0.028 * w, back = 1 - sm(0.5, 1, t) * (1 - sm(1.9, 2.4, t)); turn(B.spine, (mix(-0.2, 0.05, back) + q) * w); turn(B.chest, (mix(-0.2, 0.08, back) + q) * w); turn(B.neck, mix(-0.05, 0.2, back) * w); turn(B.head, (mix(-0.1, 0.24, back) + q * 1.5) * w, 0, 0.05 * Math.sin(t * 5) * w);
+      const lean = 1 - back; for (const s of [-1, 1]) { reach(s, s * 0.075, 1.09 - 0.03 * lean + (s < 0 ? -0.05 : 0.02), -0.185 - 0.07 * lean, s * 0.9, -0.3, -0.05); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(0.2, 0, 0)); }
+    },
+    (t, w) => { // shrug
+      const u = sm(0.05, 0.4, t), y = 1.15 + 0.05 * u; turn(B.chest, 0.05 * w); turn(B.neck, -0.04 * w, 0, 0.05 * w); turn(B.head, 0.06 * w, 0.06 * Math.sin(t * 5) * w, 0.17 * w);
+      for (const s of [-1, 1]) { reach(s, s * 0.44, y, -0.24, s * 0.55, -0.85, 0.35); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(-0.5, s * 1.1, 0)); }
+    },
+    (t, w) => { // a hand over the face, the head shaking slowly
+      const n = Math.sin(t * 4.2) * 0.13 * sm(0.5, 0.9, t); turn(B.spine, -0.05 * w); turn(B.chest, -0.08 * w); turn(B.neck, -0.16 * w, n * 0.5 * w); turn(B.head, -0.24 * w, n * w);
+      reach(1, 0.055, 1.545, -0.205, 0.75, -1, -0.2); T[B.haR].setFromEuler(e.set(0.35, 0, 0.12));
+    },
+    (t, w) => { // point straight ahead
+      const k = 0.03 * Math.sin(Math.min(t, 1.4) * 9) * (1 - sm(0.9, 1.4, t)); turn(B.chest, 0, 0.12 * w); turn(B.head, 0.02 * w, -0.1 * w);
+      reach(1, 0.13, 1.45, -0.62 - k, 0.7, -0.6, 0.2); T[B.haR].setFromEuler(e.set(0, 0, 0));
+    },
+    (t, w) => { // a deep bow, one arm in front, one behind
+      const d = sm(0.1, 0.75, t) * (1 - sm(1.5, 2.1, t)) * w; pos.z += 0.1 * d; pos.y -= 0.02 * d; turn(B.pelvis, -0.5 * d); turn(B.spine, -0.28 * d); turn(B.chest, -0.2 * d); turn(B.neck, -0.12 * d); turn(B.head, -0.1 * d); feet(w, 0.1);
+      reach(1, -0.03, mix(1.1, 1, d), mix(-0.19, -0.27, d), 0.85, -0.4, 0.1); reach(-1, -0.1, 1.02, 0.2, -0.8, 0.1, 0.45);
+    }];
+  function emote(k, t, m) {
+    const E = EMOTES[k], w = sm(0, 0.24, t) * (1 - sm(E.time - EMOTE_END, E.time, t)); if (!DO[k] || w <= 0) return;
+    for (let i = 0; i < 6; i++) arms[i].copy(T[6 + i]); DO[k](t, w, m === 'walk'); for (let i = 0; i < 6; i++) T[6 + i].copy(arms[i].slerp(T[6 + i], w));
+  }
   function sitOn(h, t, knees = 0.42) { // on a seat h metres up
     pos.set(0, h + 0.1, 0.06); set(B.pelvis, 0.12); set(B.spine, -0.06); set(B.chest, 0.01 * Math.sin(t * 1.6) - 0.03);
     leg(-1, -0.13, REST.ankle, -knees + 0.03, 0, 0.12); leg(1, 0.12, REST.ankle, -knees - 0.05, 0.02, 0.15);
@@ -240,6 +296,7 @@ export function makeRig() {
     T[B.lids].identity();
     poses[m](p);
     if (p.talk) talk((p.t ?? 0) + seed);
+    if (p.emote && EMOTES[p.emote.k]) emote(p.emote.k, p.emote.t, m);
     wave(Math.min(1, p.wave || 0), dt);
     const A = p.act && ACTS[p.act.name];
     if (A) {

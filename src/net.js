@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createCharacter, CLOTHES, SKINS, HAIRS, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, HEIGHTS, BEARDS, EXTRAS, defaultLook } from './character.js';
 import { rideBike } from './bike.js';
-import { strideOf } from './rig.js';
+import { strideOf, EMOTES, EMOTE_END, emoteFits } from './rig.js';
 import { solidMaterial, paint, prep } from './look.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clock } from './world.js';
@@ -51,6 +51,7 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
     else if (m.t === 'out') { roster.delete(m.id); far.delete(m.id); gone(m.id); on.status?.('online'); }
     else if (m.t === 'look') { roster.set(m.id, { ...roster.get(m.id), ...m }); const p = peers.get(m.id); if (p) { p.name = m.name; p.label.firstChild.textContent = m.name; p.look = dress(m.look); p.char?.setLook(p.look); } }
     else if (m.t === 'wave') { const p = peers.get(m.id); if (p) p.wave = 2.2; }
+    else if (m.t === 'emote') { const p = peers.get(m.id); if (p && emoteFits(m.k, p.mode, p.v)) p.emote = { k: m.k, t: 0 }; }
     else if (m.t === 'say') { if (m.id === id) bubble(self, m.m); else { const p = peers.get(m.id); if (p) bubble(p, m.m); } }
     else if (m.t === 'rate') rate = m.r;
     else if (m.t === 'closed' || m.t === 'old') { over = true; on[m.t]?.(m); if (m.t === 'closed' && m.until > Date.now()) timer = setTimeout(connect, Math.min(864e5, m.until - Date.now()) + Math.random() * 12e4); } // open again after midnight, not everybody in the same second
@@ -100,7 +101,7 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   function peer(i) {
     let p = peers.get(i); if (p) return p; const r = roster.get(i); if (!r) return null;
     const label = document.createElement('div'); label.className = 'name-tag'; label.append(document.createElement('span')); label.firstChild.textContent = r.name; label.style.display = 'none'; labels.appendChild(label);
-    p = { id: i, name: r.name, look: dress(r.look), label, rig: new THREE.Group(), char: null, buf: [], x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, dist: 0, phase: 0, wave: 0, waveK: 0, t: Math.random() * 9, d: 999, mode: 'walk', stance: 0, act: null, seen: 1, body: crowd?.body({ kind: 'peer', on: false, r: 0.33 }) };
+    p = { id: i, name: r.name, look: dress(r.look), label, rig: new THREE.Group(), char: null, buf: [], x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, dist: 0, phase: 0, wave: 0, waveK: 0, t: Math.random() * 9, d: 999, mode: 'walk', stance: 0, act: null, emote: null, seen: 1, body: crowd?.body({ kind: 'peer', on: false, r: 0.33 }) };
     p.rig.visible = false; scene.add(p.rig); peers.set(i, p); return p;
   }
   function gone(i) { const p = peers.get(i); if (p) { drop(p); peers.delete(i); } }
@@ -152,10 +153,11 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
       const drawn = full && !!p.char; p.rig.visible = drawn; if (!drawn) rest.push(p); p.t += dt;
       if (p.body) Object.assign(p.body, { on: p.mode !== 'ride', x: p.x, y: p.y, z: p.z, vx: p.v * -Math.sin(p.yaw), vz: p.v * -Math.cos(p.yaw), r: p.mode === 'bike' ? 0.42 : 0.33 });
       p.wave = Math.max(0, p.wave - dt); p.waveK += ((p.waving || p.wave > 0 ? 1 : 0) - p.waveK) * Math.min(1, dt * 8); if (p.act) { p.act.u += dt / p.act.time; if (p.act.u >= 1) p.act = null; }
+      if (p.emote) { const E = EMOTES[p.emote.k]; if (p.act || p.wave > 0 || !emoteFits(p.emote.k, p.mode, p.v)) p.emote.t = Math.max(p.emote.t, E.time - EMOTE_END); p.emote.t += dt; if (p.emote.t >= E.time) p.emote = null; }
       if (drawn) {
         p.rig.position.set(p.x, p.y, p.z); p.rig.rotation.y = p.yaw; const bike = p.mode === 'bike' ? p.bike : -1; if (bike !== (p.has ?? -1)) { if (p.wheels) p.rig.remove(p.wheels.group); p.wheels = bike >= 0 ? rideBike(unpack(bike)) : null; if (p.wheels) p.rig.add(p.wheels.group); p.has = bike; }
         p.wheels?.spin(p.dist); p.char.mesh.castShadow = p.dc < 45; const slow = p.dc > 60 ? 4 : p.dc > 28 ? 2 : 1; p.owed = (p.owed || 0) + dt;
-        if ((turnOf + p.id) % slow === 0) { const mode = p.mode === 'sign' ? 'sitHigh' : p.mode === 'ride' ? 'sit' : p.mode, f = p.v > 0.4 && p.stance ? p.dir : null; p.char.pose({ mode, phase: p.phase, speed: p.v, move: f, t: p.t, wave: p.waveK, halt: p.mode === 'bike' && p.v < 0.4 ? 1 : 0, vy: p.vy, act: p.act, stance: p.stance, carry: !!p.tool, crank: p.dist / 0.34 / 2.4 / (Math.PI * 2), talk: p.say ? 1 : 0 }, p.owed); p.owed = 0; }
+        if ((turnOf + p.id) % slow === 0) { const mode = p.mode === 'sign' ? 'sitHigh' : p.mode === 'ride' ? 'sit' : p.mode, f = p.v > 0.4 && p.stance ? p.dir : null; p.char.pose({ mode, phase: p.phase, speed: p.v, move: f, t: p.t, wave: p.waveK, halt: p.mode === 'bike' && p.v < 0.4 ? 1 : 0, vy: p.vy, act: p.act, emote: p.emote, stance: p.stance, carry: !!p.tool, crank: p.dist / 0.34 / 2.4 / (Math.PI * 2), talk: p.say ? 1 : 0 }, p.owed); p.owed = 0; }
       }
       if ((turnOf + p.id) % 12 === 0) p.seen = p.dc < 4 || sees(viewer, p) ? 1 : 0;
       tag(p, p.x, p.y + (HIGH[p.mode] || 2.02), p.z, dt, names && i < 20 && p.dc < TAG && !!p.seen, w, h); if (p.shown === 'flex') p.label.style.opacity = clamp((TAG - p.dc) / 15, 0, 1);
@@ -166,7 +168,7 @@ export function createNet({ url, scene, camera, labels, me, crowd, tram, mobile 
   return {
     connect, close, update, peers, roster, far, send,
     say(text) { if (id && roster.size) send({ t: 'say', m: text }); else bubble(self, text); }, // alone: talk to yourself
-    wave() { send({ t: 'wave' }); }, rename(name, look) { if (id) send({ t: 'look', name, look }); }, hide(i, h, again = false) { send({ t: 'hide', id: i, on: h ? 1 : 0, again: again ? 1 : 0 }); }, // again: hidden earlier, not a new vote
+    wave() { send({ t: 'wave' }); }, emote(k) { send({ t: 'emote', k }); }, rename(name, look) { if (id) send({ t: 'look', name, look }); }, hide(i, h, again = false) { send({ t: 'hide', id: i, on: h ? 1 : 0, again: again ? 1 : 0 }); }, // again: hidden earlier, not a new vote
     sitting: (x, z, r = 0.5) => [...peers.values()].some(p => /sit|lie|sign/.test(p.mode) && Math.hypot(p.x - x, p.z - z) < r), // is that seat taken?
     seated: (k, i, n) => { const s = (k * 100 + i) * 1000 + n; for (const p of peers.values()) if (p.seatOf === s) return true; return false; },
     clash, where: i => { const p = peers.get(i); return p ? [p.x, p.z] : far.get(i) || null; },

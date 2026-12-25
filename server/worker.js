@@ -96,7 +96,7 @@ export class Campus {
     if (m.t === 'hello') return this.hello(p, m, now); if (!p.ready) return;
     if (m.t === 'look') { if (now - p.dressed < 500) return; p.dressed = now; /* everybody near has to draw it */ this.dress(p, m); this.save(p); this.all({ t: 'look', id: p.id, name: p.name, look: p.look }, p); }
     else if (m.t === 'say') this.say(p, m.m, now);
-    else if (m.t === 'wave') this.near(p, { t: 'wave', id: p.id }); else if (m.t === 'time') this.tell(p, { t: 'time', now, echo: m.now });
+    else if (m.t === 'wave') this.near(p, { t: 'wave', id: p.id }); else if (m.t === 'emote' && whole(m.k, 32)) this.near(p, { t: 'emote', id: p.id, k: m.k }); else if (m.t === 'time') this.tell(p, { t: 'time', now, echo: m.now });
     else if (m.t === 'hide') this.hide(p, this.byId.get(m.id), !!m.on, now, !!m.again);
     else if (m.t === 'court') this.court(p, m);
     else if (m.t === 'sp' && p.court && m.d && typeof m.d === 'object') { const s = json({ t: 'sp', id: p.id, c: p.court.c, d: m.d }), mates = this.courts.get(p.court.c)?.s || []; for (const q of this.players.values()) if (q !== p && q.ready && (q.see.has(p.id) || mates.includes(q.id))) this.tell(q, s); }

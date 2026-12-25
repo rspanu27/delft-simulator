@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { createCharacter } from './character.js';
 import { rideBike } from './bike.js';
 import { inside, closest, passageAt } from './geom.js';
-import { strideOf, ACTS } from './rig.js';
+import { strideOf, ACTS, EMOTES, EMOTE_END, emoteFits } from './rig.js';
 
 const R = 0.35, WALK = 2.9, RUN = 6.2, BIKE = 7.2, BIKE_FAST = 10.8, EYE = 1.5, STEP = 0.65;
 
@@ -20,7 +20,7 @@ export function createPlayer({ camera, dom, world, look }) {
   const pos = new THREE.Vector3(0, 0, 0);
   const st = {
     yaw: 0, camYaw: 0, camPitch: -0.12, vy: 0, ground: true, phase: 0, camDist: 5, zoom: 5, mode: 'walk',
-    speed: 0, bikeV: 0, bikeDist: 0, lean: 0, wave: 0, waveT: 0, t: 0, idleMouse: 0, seat: null, climb: null, photo: null, sprint: false,
+    speed: 0, bikeV: 0, bikeDist: 0, lean: 0, wave: 0, waveT: 0, emote: null, t: 0, idleMouse: 0, seat: null, climb: null, photo: null, sprint: false,
     down: false, held: 0, // the key that jumps, or plays the ball: is it down, and for how long already
     vx: 0, vz: 0, v: 0, land: 0, halt: 0, act: null, face: null, stance: 0, carry: false, pace: 1, look: 0,
   };
@@ -132,7 +132,10 @@ export function createPlayer({ camera, dom, world, look }) {
     const s = st.seat; st.photo = null; st.seat = null; st.mode = 'walk';
     if (s) { const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw); pos.set(s.x + fx * 1.4, 0, s.z + fz * 1.4); pos.y = groundAt(pos.x, pos.z, 0.5); st.vy = 0; }
   }
-  function wave() { st.waveT = 2.2; }
+  const settle = () => { if (st.emote) st.emote.t = Math.max(st.emote.t, EMOTES[st.emote.k].time - EMOTE_END); }; // a gesture ends early, but not with a jolt
+  const poseOf = () => (st.mode === 'walk' && !st.ground ? 'air' : st.mode);
+  function wave() { settle(); st.waveT = EMOTES[0].time; }
+  function emote(k) { if (!emoteFits(k, poseOf(), st.v)) return false; if (!k) wave(); else { st.waveT = 0; st.emote = { k, t: 0 }; } return true; }
   // a stroke, a kick: plays over whatever the legs are doing; onHit runs at the moment of contact
   function act(name, onHit = null, from = 0) { if (!ACTS[name]) return false; st.act = { name, u: from, onHit }; return true; }
 
@@ -221,12 +224,13 @@ export function createPlayer({ camera, dom, world, look }) {
     st.phase = (st.phase + moved / strideOf(Math.max(0.4, st.v))) % 1;
     st.land = Math.max(0, st.land - dt * 4.5); st.halt += ((st.mode === 'bike' && st.v < 0.4 ? 1 : 0) - st.halt) * Math.min(1, dt * 6);
     if (st.act) { const A = ACTS[st.act.name], u0 = st.act.u; st.act.u += dt / A.time; if (u0 < A.hit && st.act.u >= A.hit) st.act.onHit?.(); if (st.act?.u >= 1) st.act = null; }
+    if (st.emote) { if (st.act || !emoteFits(st.emote.k, poseOf(), st.v)) settle(); st.emote.t += dt; if (st.emote.t >= EMOTES[st.emote.k].time) st.emote = null; }
     // your head turns a little to where the camera looks
     { const a = Math.atan2(Math.sin(st.camYaw - st.yaw), Math.cos(st.camYaw - st.yaw)); st.look += ((Math.abs(a) < 1.9 ? THREE.MathUtils.clamp(a, -0.8, 0.8) : 0) - st.look) * Math.min(1, dt * 5); }
     // which way the feet go when the body faces somewhere else (side steps on a court)
     let dirIn = null; if (st.face !== null && moved > 1e-4) { const c = Math.cos(st.yaw), s = Math.sin(st.yaw), dx = (pos.x - x0) / moved, dz = (pos.z - z0) / moved; dirIn = [dx * c - dz * s, dx * s + dz * c]; }
     const poseMode = st.mode === 'walk' ? (st.ground ? 'walk' : 'air') : st.mode === 'sign' ? 'sitHigh' : st.mode === 'ride' ? 'sit' : st.mode;
-    char.pose({ mode: poseMode, phase: st.phase, speed: st.v, move: dirIn, t: st.t, wave: st.wave, crank: st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), vy: st.vy, land: st.land, halt: st.halt, look: st.look, stance: st.stance, carry: st.carry, act: st.act }, dt);
+    char.pose({ mode: poseMode, phase: st.phase, speed: st.v, move: dirIn, t: st.t, wave: st.wave, crank: st.bikeDist / 0.34 / 2.4 / (Math.PI * 2), vy: st.vy, land: st.land, halt: st.halt, look: st.look, stance: st.stance, carry: st.carry, act: st.act, emote: st.emote }, dt);
     if (body) { body.vx = (pos.x - x0) / Math.max(dt, 1e-3); body.vz = (pos.z - z0) / Math.max(dt, 1e-3); if (Math.hypot(body.vx, body.vz) > 15) body.vx = body.vz = 0; body.x = pos.x; body.z = pos.z; body.y = pos.y; body.r = st.mode === 'bike' ? 0.42 : 0.33; body.parts = st.mode === 'lie' ? [-0.7, -0.2, 0.3, 0.7].map(d => [-Math.sin(st.yaw) * d, -Math.cos(st.yaw) * d]) : null; }
     rig.position.copy(pos);
     rig.rotation.set(0, st.yaw, 0);
@@ -286,7 +290,7 @@ export function createPlayer({ camera, dom, world, look }) {
     rig, pos, state: st, input, character: char, update, addLook, keys,
     get mode() { return st.mode; }, get speed() { return st.speed; }, get yaw() { return st.yaw; },
     get busy() { return st.mode !== 'walk'; }, get bikeColor() { return bikeColor; },
-    ride, endRide, mount, dismount, sitAt, sitGround, stand, climbTo, wave, jump, hold, act, body,
+    ride, endRide, mount, dismount, sitAt, sitGround, stand, climbTo, wave, emote, jump, hold, act, body,
     go(x, z) { endRide(); pos.set(x, world.heightAt(x, z), z); st.vy = 0; st.vx = st.vz = 0; st.mode = 'walk'; loosen(); },
     // travel (the map, the journal): get up first if seated or on the letters, keep the bike if riding, and land on
     // the highest walkable surface there (a roof you can walk on, not the ground under it)

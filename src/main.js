@@ -43,6 +43,7 @@ import { EDGE } from './edgeline.js';
 import { solidMaterial, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
+import { createEmotes } from './emotes.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
 import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, EWI_FLOOR, EWI_RACK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
@@ -319,10 +320,11 @@ async function main() {
 
   // ---- UI helpers
   function toast(html, onTap) {
-    const el = document.createElement('div'); el.className = 'toast chip'; el.innerHTML = html;
+    for (const q of [...$('toasts').children]) if (q.text === html) q.remove(); // the same again: once is enough
+    const el = document.createElement('div'); el.className = 'toast chip'; el.innerHTML = html; el.text = html;
     if (onTap) { el.classList.add('tappable'); el.addEventListener('click', () => { el.remove(); onTap(); }); }
     $('toasts').appendChild(el); setTimeout(() => el.remove(), 5200);
-    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+    while ($('toasts').children.length > (MOBILE ? 2 : 3)) $('toasts').firstChild.remove();
   }
   let bannerT = 0;
   function banner(name) { $('banner').querySelector('.n').textContent = name; $('banner').classList.add('on'); bannerT = 3.2; }
@@ -488,7 +490,7 @@ async function main() {
   }
   const interact = () => { if (state !== 'play' || anyPanel()) return; const it = findInteraction(); if (it) it.act(); };
   const sit = () => { if (state !== 'play' || sports.playing) return; if (player.mode === 'ride') { player.state.rideOut = !player.state.rideOut; return; } if (player.mode === 'walk' && player.speed < 0.5 && !ground.water(player.pos.x, player.pos.z)) player.sitGround(); else if (player.mode === 'sitGround') player.sitGround(); else if (player.mode === 'lie') player.stand(); };
-  const wave = () => { if (state !== 'play') return; player.wave(); net.wave(); };
+  const emotes = createEmotes({ mobile: MOBILE, player, net, ready: () => state === 'play' && !anyPanel() });
   let photoReq = false;
   addEventListener('keydown', e => {
     if (e.target?.tagName === 'INPUT') return;
@@ -499,12 +501,14 @@ async function main() {
     if (e.code === 'KeyO') return anyPanel() ? closePanels() : openPanel('panel-online');
     if (e.code === 'KeyE') interact();
     else if (e.code === 'KeyC') sit();
-    else if (e.code === 'KeyG') wave();
+    else if (e.code === 'KeyG') emotes.wave();
+    else if (emotes.key(e.code)) return;
     else if (e.code === 'KeyB' && player.mode === 'bike') audio.call('bell');
     else if (e.code === 'KeyB' && player.mode === 'walk') sharedBike();
     else if (e.code === 'KeyF') photoReq = true;
     else if (e.code === 'KeyM') anyPanel() ? closePanels() : openPanel('panel-map');
     else if (e.code === 'KeyJ') anyPanel() ? closePanels() : openPanel('panel-journal');
+    else if (e.code === 'KeyH' && sports.playing && !anyPanel()) sports.explain();
     else if (e.code === 'KeyH') anyPanel() ? closePanels() : openPanel('panel-help');
     else if (e.code === 'KeyR' && challenges.running) { challenges.cancel(); toast(_t('Time trial cancelled.')); }
   });
@@ -512,14 +516,14 @@ async function main() {
   canvas.addEventListener('mousedown', e => { if (state === 'play' && e.button === 0 && !MOBILE && document.pointerLockElement === canvas && sports.playing) { player.hold(true); sports.press(); } });
   addEventListener('mouseup', e => { if (e.button === 0) player.hold(false); });
   canvas.addEventListener('click', () => { if (state === 'play' && !MOBILE && !anyPanel()) lock(); });
-  const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else wave(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
+  const touch = MOBILE ? installTouch({ player, dom: canvas, actions: { interact, sit, wave: () => { if (player.mode === 'sign') photoReq = true; else emotes.toggle(); }, map: () => openPanel('panel-map'), menu: () => pause() } }) : null;
   sports.onHint = h => touch?.setJump(_t(h), h !== 'Jump');
   $('prompt').addEventListener('click', () => { if (MOBILE) interact(); });     // phones: the prompt itself is a button
   if (MOBILE) document.body.classList.add('touch');
 
   // ---- title, play, pause
   let state = 'title';
-  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>wave &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help<span class="net"><br><span class="key">Enter</span>talk &nbsp;<span class="key">O</span>players</span>';
+  const KEYS = '<span class="key">E</span>interact &nbsp;<span class="key">C</span>sit &nbsp;<span class="key">G</span>emotes &nbsp;<span class="key">F</span>photo &nbsp;<span class="key">B</span>bike<br><span class="key">M</span>map &nbsp;<span class="key">J</span>journal &nbsp;<span class="key">H</span>help<span class="net"><br><span class="key">Enter</span>talk &nbsp;<span class="key">O</span>players</span>';
   let shownAt = -1; const playLabel = () => { const l = k => $(k).querySelector('.l'); l('m-play').textContent = _t(ui.played ? 'Resume' : 'Explore'); l('m-tour').textContent = _t(guide.begun ? 'Go on with the tour' : 'Guided tour'); shownAt = -1; $('m-lang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === document.documentElement.lang)); };
   $('m-lang').addEventListener('click', e => { const l = e.target.dataset?.l; if (l) { settings.lang = l; save(); applyLang(); } });
   function applyLang() { // every text that is on the screen right now
@@ -533,7 +537,7 @@ async function main() {
     ui.played = true; playLabel();
     if (!MOBILE) lock();
     $('touch').classList.toggle('hidden', !MOBILE);
-    if (!ui.welcomed) { ui.welcomed = true; setTimeout(() => { toast(`<b>${_t('Welcome to campus.')}</b><br>${_t(MOBILE ? 'Stick to walk, drag to look, {E} to interact. The {Esc} menu has your journal and help.' : 'Click to look around. {WASD} to walk, {E} to interact, {H} for help.')}`); guide.invite(); }, 600); }
+    if (!ui.welcomed) { ui.welcomed = true; ui.arrived = performance.now(); setTimeout(() => { if (!guide.invite()) toast(`<b>${_t('Welcome to campus.')}</b><br>${_t(MOBILE ? 'Stick to walk, drag to look, {E} to interact. The {Esc} menu has your journal and help.' : 'Click to look around. {WASD} to walk, {E} to interact, {H} for help.')}`); }, 600); } // one message, not two
   }
   function pause() { playLabel(); state = 'title'; $('credit').classList.add('hidden'); setTimeout(() => { if (!MOBILE && state === 'title') $('m-play').focus({ preventScroll: true }); }, 60); document.exitPointerLock?.(); $('touch').classList.add('hidden'); $('title').classList.remove('gone'); $('hud').classList.add('hidden'); flyT = 0; }
   let created = !firstVisit;
@@ -602,10 +606,11 @@ async function main() {
       placeAt = t;
       $('place').textContent = aboard ? _t(MOBILE ? 'Line 19' : 'Line 19 to {name}', { name: aboard.T.to }) : placeName(p.x, p.z);
       inter = findInteraction();
-      const quiet = inter && inter.act === sharedBike && player.speed > 0.3; // the bike offer only while standing still
+      const quiet = inter && inter.act === sharedBike && (player.speed > 0.3 || guide.offering); // the bike offer only while standing still, and not on top of the welcome
       $('prompt').innerHTML = inter && player.mode !== 'sign' && !quiet ? (MOBILE ? `<span class="tap">${_t('Tap')}</span>${inter.label}` : `<span class="key">E</span>${inter.label}`) : '';
       if (!sports.playing) touch?.setJump(_t('Jump'), false);
-      touch?.setWave(_t(player.mode === 'sign' ? 'Photo' : 'Wave'));   // on the letters the Wave button takes the photo
+      touch?.setWave(_t(player.mode === 'sign' ? 'Photo' : 'Emote'));   // on the letters this button takes the photo
+      touch?.setUse(_t(sports.playing ? 'Stop' : 'Use'));
       $('time').textContent = hhmm(env.state.hour);
       $('weather').textContent = _t({ clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', mist: 'Mist' }[env.state.weather]);
       $('photo').classList.toggle('hidden', player.mode !== 'sign');
@@ -613,9 +618,11 @@ async function main() {
     }
     if (t - discAt > 400) {
       discAt = t;
-      for (const pl of places) if (!seen.has(pl.key) && distTo(pl, p.x, p.z) < (pl.area ? 1 : 28)) {
-        seen.add(pl.key); challenges.prog.seen = [...seen]; keep('campusDelft.progress.v1', challenges.prog);
-        banner(_t(pl.info.name)); audio.call('ding'); toast(_t(MOBILE ? '<b>{name}</b> added to your journal. Tap to open it.' : '<b>{name}</b> added to your journal. {J}', { name: _t(pl.info.name) }), () => openPanel('panel-journal'));
+      const found = places.filter(pl => !seen.has(pl.key) && distTo(pl, p.x, p.z) < (pl.area ? 1 : 28));
+      if (found.length) {
+        for (const pl of found) seen.add(pl.key); challenges.prog.seen = [...seen]; keep('campusDelft.progress.v1', challenges.prog);
+        const names = found.map(pl => _t(pl.info.name)).join(', '); // where you start is written down without a word: you did not go and find it
+        if (t - ui.arrived > 2500) { banner(names); audio.call('ding'); if (seen.size < 6) toast(_t(MOBILE ? '<b>{name}</b> added to your journal. Tap to open it.' : '<b>{name}</b> added to your journal. {J}', { name: names }), () => openPanel('panel-journal')); } // after a few you know where they go
       }
     }
     if (t - miniAt > 66) { miniAt = t; map.drawMini({ x: p.x, z: p.z, yawPlayer: player.yaw }, player.state.camYaw, markers()); }
@@ -641,7 +648,7 @@ async function main() {
     const trial = challenges.update(dt, player);
     $('timer').classList.toggle('hidden', !trial);
     if (trial) $('timer').innerHTML = `${trial.time}<small>${_t(trial.name)} &middot; ${_t('gate {n}', { n: trial.gate })} &middot; ${Math.round(trial.dist)} m</small>`;
-    if (state === 'play') guide.update(dt);
+    if (state === 'play') guide.update(dt); emotes.update(dt);
     if (state === 'title' && !customising) flyover(dt);
     if (customising) { // customise: the camera turns to face you
       player.rig.visible = true; // also when the game's own camera was right behind your eyes

@@ -32,6 +32,7 @@ const crowd = async (c, ...names) => { const L = []; for (const n of names) L.pu
   const d = room({}, 'campus-1', c.store, c.sockets); await d.ready; for (const p of [a, b, x]) { p.ws.out.length = 0; p.say = m => d.webSocketMessage(p.ws, typeof m === 'number' ? moveTo(m) : JSON.stringify(m)); }
   const left = p => p.ws.out.filter(m => typeof m !== 'string' && m[0] === 3).flatMap(m => Array.from({ length: (m.length - 1) / 2 }, (_, i) => m[1 + i * 2] + m[2 + i * 2] * 256));
   a.say({ t: 'wave' }); x.say({ t: 'wave' }); ok('after a nap: a wave is seen', b.all('wave').some(m => m.id === a.id)); ok('but not from somebody you have hidden', !b.all('wave').some(m => m.id === x.id));
+  a.say({ t: 'emote', k: 3 }); x.say({ t: 'emote', k: 3 }); for (const k of [-1, 1.5, '3', null, 99, undefined]) a.say({ t: 'emote', k }); { const L = b.all('emote'); ok('other gestures too, one each, and no nonsense', L.length === 1 && L[0].id === a.id && L[0].k === 3, JSON.stringify(L)); }
   a.say(3000); run(d); ok('who travels away is gone for the others', left(b).includes(a.id) && left(x).includes(a.id), [left(b), left(x)]); { const e = room({}, 'campus-1', d.store, d.sockets); await e.ready; ok('and after the next nap the server still knows where', e.byId.get(a.id).x === 3000 && e.byId.get(b.id).x === 10, [e.byId.get(a.id).x, e.byId.get(b.id).x]); } ok('and who stays, stays', !left(x).includes(b.id) && d.byId.get(x.id).see.has(b.id)); ok('everybody hears how often to send', b.last('rate')?.r === 250, b.last('rate'));
 }
 { // ---- silencing

@@ -21,6 +21,7 @@ python tools/serve.py 5391          # http://127.0.0.1:5391/  (no-cache dev serv
 
 WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mouse look (click first), wheel zoom,
 **E** interact (bikes, benches, the letters, landmark info), **C** sit on the grass (again: lie back), **G** wave,
+**1** to **9** emotes (`src/emotes.js`; in a game **H** explains the rules),
 **B** bike bell, **Enter** talk, **O** who is online, **F** photo, **M** map, **J** journal, **H** help, **Esc** menu. Phones: stick, drag to look, buttons.
 
 ## What is in the world

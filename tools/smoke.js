@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map'];
+// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -105,6 +105,28 @@ export async function smoke(part) {
       }
       info.edge = { tried, out }; check(tried > 8, 'too few places tried'); check(!out, `left the map in ${out} places`); void told;
     }
+  }
+  // every gesture: in every way you can stand, sit or ride it either plays and ends in the pose it began with, or does nothing (the neck, head and eyelids move by themselves)
+  if (part === 'emotes') {
+    const key = code => dispatchEvent(new KeyboardEvent('keydown', { code })), strip = document.getElementById('emotes'), bones = P.character.mesh.skeleton.bones, pose = () => bones.filter((b, i) => i < 3 || i > 5).flatMap(b => b.quaternion.toArray()).concat(bones[0].position.toArray()), names = [...strip.querySelectorAll('.l')].map(e => e.textContent);
+    const lowest = () => { P.rig.updateMatrixWorld(true); return Math.min(...[14, 17].map(i => bones[i].matrixWorld.elements[13])) - P.pos.y; }, off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    check(names.length === 9 && names.every(Boolean), 'not nine gestures in the strip'); T.freeCam = null; let at = [4, -14]; for (let k = 0; k < 4000; k++) { const r = 20 + Math.sqrt(k) * 3, x = Math.cos(k * 2.4) * r, z = Math.sin(k * 2.4) * r; if (T.ground.grass(x, z) && T.crowd.open(x, z, 1) && T.crowd.trackDist(x, z) > 15 && !T.roads.on(x, z, 6)) { at = [x, z]; break; } } place(...at); // a quiet lawn: a tram or a bus would make you stand up
+    for (const [mode, enter] of [['walk', () => {}], ['sitGround', () => P.sitGround()], ['bike', () => P.mount()]]) for (let k = 1; k < 9; k++) {
+      P.go(...at); if (P.mode === 'bike') P.dismount(); T.step(30); enter(); T.step(30); const can = P.emote(k); st.emote = null; if (can) key(`Digit${k + 1}`); check(!!st.emote === can, `${names[k]}: key ${k + 1} does ${can ? 'nothing' : 'something'} (${mode})`); info[mode] = (info[mode] || 0) + (can ? 1 : 0); if (!can) continue;
+      let far = 0, low = 9, n = 0; const p0 = pose(); for (; st.emote && n < 330; n++) { T.step(1); const q = pose(); check(q.every(Number.isFinite), `${names[k]}: broken (${mode})`); far = Math.max(far, off(p0, q)); low = Math.min(low, lowest()); }
+      check(!st.emote, `${names[k]} never ends (${mode})`); check(far > 0.15, `${names[k]} does not show (${mode})`); if (mode === 'walk') check(low > 0.05, `${names[k]}: a foot ${(low * 100).toFixed(0)} cm from the ground`); T.step(20); check(off(p0, pose()) < 0.12, `${names[k]} leaves the body bent (${mode}, ${off(p0, pose()).toFixed(2)})`);
+    }
+    if (P.mode === 'bike') P.dismount(); P.go(...at); T.step(20); key('Digit4'); T.step(20); check(st.emote?.k === 3, 'no dance'); hold(0, 10); check(!st.emote, 'dances on while walking'); key('KeyG'); check(st.waveT > 1 && !strip.classList.contains('hidden'), 'G does not wave and show the strip'); T.step(240); check(strip.classList.contains('hidden'), 'the strip stays');
+    check(!window.__errors?.length, `errors: ${window.__errors}`);
+  }
+  // in a game: the controls stay on the screen, the card explains, goes by itself and comes back with H
+  if (part === 'sports') {
+    const key = code => dispatchEvent(new KeyboardEvent('keydown', { code })), $ = i => document.getElementById(i), open = i => !$(i).classList.contains('hidden'); localStorage.removeItem('campusDelft.sports.v1');
+    for (const i of [0, 1, 2]) { const p = T.sports.plans[i], [x, z] = p.f.world(0, -9); place(x, z); T.step(30); for (let n = 0; n < 60 && !p.game; n++) T.step(2); T.sports.join(p); T.step(5); const k = T.sports.playing; check(k, `cannot join game ${i}`); if (!k) continue;
+      check(open('sport-keys') && $('sport-keys').innerText.length > 20, `${k}: no controls`); if (window.__explained?.has(k)) T.sports.explain(true); (window.__explained ||= new Set()).add(k); /* it comes by itself the first times only */ check(open('sport-how') && $('sport-how').querySelectorAll('li').length === 3, `${k}: no explanation`); T.step(200); check(open('sport-how'), `${k}: the explanation went by itself before you played`);
+      for (let n = 0; n < 4; n++) { T.sports.press(); T.step(25); } check(!open('sport-how'), `${k}: the explanation stays`); if (T.sports.playing) { key('KeyH'); check(open('sport-how') && !open('panel-help'), `${k}: H does not explain`); key('KeyH'); check(!open('sport-how'), `${k}: H does not close it`); }
+      T.sports.leave(); T.step(3); check(!open('sport-keys') && !open('sport-how') && !document.body.classList.contains('explaining'), `${k}: controls left behind`); }
+    check(!window.__errors?.length, `errors: ${window.__errors}`);
   }
   // the big map: the whole campus is on it, it zooms and moves under the hand, a click lands where you point, and nothing else in the game zooms along
   if (part === 'map') {

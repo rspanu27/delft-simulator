@@ -6,7 +6,7 @@ import NL from './nl.js';
 
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const KEYS = new Set(['E', 'C', 'G', 'B', 'F', 'M', 'J', 'H', 'R', 'T', 'N', 'X', 'Space', 'Shift', 'WASD', 'Esc']);
-const BUTTON = { E: 'Use', C: 'Sit', G: 'Wave', B: 'Use', F: 'Photo', M: 'Map', Space: 'Jump', Shift: 'Run', J: '&#9776;', Esc: '&#9776;' };
+const BUTTON = { E: 'Use', C: 'Sit', G: 'Emote', B: 'Use', F: 'Photo', M: 'Map', Space: 'Jump', Shift: 'Run', J: '&#9776;', Esc: '&#9776;' };
 export const missing = new Set();
 let lang = 'en';
 export const current = () => lang;

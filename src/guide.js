@@ -17,7 +17,7 @@ export function createGuide({ mobile, player, env, settings, sports, challenges,
     { t: 'Look around', d: M('Click the picture, then move the mouse. The wheel brings the camera closer or further away.', 'Drag anywhere on the screen to look around.'), done: () => (m.turn = (m.turn || 0) + Math.abs(st.camYaw - (m.last ?? st.camYaw)), m.last = st.camYaw, m.turn > 1.2) },
     { t: 'Walk', d: M('Walk with {WASD} or the arrow keys. You go where the camera looks.', 'Push the stick at the bottom left. You go where the camera looks.'), done: () => m.dist > 10 },
     { t: 'Run', d: M('Hold {Shift} while you walk.', 'Push the stick past its edge, or tap {Shift}.'), done: () => (m.run = (m.run || 0) + (player.speed > 5 && player.mode === 'walk' ? m.dt : 0)) > 1.2 },
-    { t: 'Jump and wave', d: 'Jump with {Space} and wave with {G}. Other people can see you wave.', done: () => { if (st.vy > 2) m.jumped = true; if (st.waveT > 1.5) m.waved = true; return m.jumped && m.waved; } },
+    { t: 'Jump and wave', d: M('Jump with {Space} and wave with {G}. The number keys do other things, like a dance. Other people can see you.', 'Jump with {Space}. Then tap {G} and choose one. Other people can see you.'), done: () => { if (st.vy > 2) m.jumped = true; if (st.waveT > 1.5 || st.emote) m.waved = true; return m.jumped && m.waved; } },
     { t: 'Sit down', d: 'Find some grass and sit with {C}. Once more and you lie back. {Space} gets you up again. Benches work too, with {E}.', done: () => { if (['sitGround', 'lie', 'sit'].includes(player.mode)) m.sat = true; return m.sat && player.mode === 'walk'; } },
     { t: 'Get a bike', d: M('Press {B} outdoors and a shared bike appears. You can also take a parked one with {E}. Ride a little way.', 'With nothing else nearby, {E} gives you a shared bike. You can also take a parked one. Ride a little way.'), done: () => (m.ride = (m.ride || 0) + (player.mode === 'bike' ? m.moved : 0)) > 40 },
     { t: 'Off the bike', d: M('{B} rings the bell. Get off with {E}.', 'Get off with {E}.'), done: () => player.mode === 'walk', skipIf: () => player.mode !== 'bike' },
@@ -43,8 +43,8 @@ export function createGuide({ mobile, player, env, settings, sports, challenges,
 
   const btn = (act, label, key, ghost) => `<button data-g="${act}" class="gb${ghost ? ' ghost' : ''}">${mobile ? '' : `<span class="key">${key}</span>`}${_t(label)}</button>`;
   function draw() {
-    document.body.classList.toggle('guiding', on || offer); el.classList.toggle('hidden', !(on || offer)); if (!on && !offer) return;
-    if (offer) el.innerHTML = `<h4>${_t('New here?')}</h4><p>${_t('A short tour shows you everything you can do on campus. You can stop at any time.')}</p><div class="gr">${btn('go', 'Start the tour', 'T')}${btn('no', 'No, thank you', 'N', 1)}</div>`;
+    document.body.classList.toggle('guiding', on); document.body.classList.toggle('offering', offer); el.classList.toggle('hidden', !(on || offer)); if (!on && !offer) return;
+    if (offer) el.innerHTML = `<h4>${_t('Welcome to campus.')}</h4><p>${_t(mobile ? 'Stick to walk, drag to look, {E} to interact. The {Esc} menu has your journal and help.' : 'Click to look around. {WASD} to walk, {E} to interact, {H} for help.')}</p><p>${_t('A short tour shows you the rest. You can stop at any time.')}</p><div class="gr">${btn('go', 'Start the tour', 'T')}${btn('no', 'No, thank you', 'N', 1)}</div>`;
     else if (!step) el.innerHTML = `<h4>${_t('That was the tour')}</h4><p>${_t('You have seen it all. The rest of campus is yours: wander, and mind the geese.')}</p><div class="gr">${btn('end', 'Close', 'X')}</div>`;
     else { const a = m.at; el.classList.toggle('won', won > 0); el.innerHTML = `<div class="gp"><i style="width:${Math.round(prog.i / STEPS.length * 100)}%"></i></div><small>${prog.i + 1} / ${STEPS.length}${a ? '<span class="gd"></span>' : ''}</small><h4>${won > 0 ? '&#10003; ' : ''}${_t(step.t)}</h4><p>${_t(step.d)}</p><div class="gr">${a ? btn('take', 'Take me there', 'T') : step.panel ? btn('take', step.panel[1], 'T') : ''}${btn('skip', 'Skip', 'N', 1)}${btn('end', 'Stop the tour', 'X', 1)}</div>`; }
   }
@@ -73,7 +73,7 @@ export function createGuide({ mobile, player, env, settings, sports, challenges,
     update, act, redraw: draw, note(k) { clicks[k] = (clicks[k] || 0) + 1; }, STEPS,
     // keys: T take me there (or start), N skip (or no), X stop. True when the key was for the tour
     key(code) { if (!on && !offer) return false; const a = offer ? { KeyT: 'go', KeyN: 'no' }[code] : { KeyT: step && (m.at || step.panel) ? 'take' : null, KeyN: step ? 'skip' : null, KeyX: 'end' }[code]; if (!a) return false; act(a); return true; },
-    start() { offer = false; on = true; begin(prog.i >= STEPS.length ? 0 : prog.i); }, invite() { if (!prog.asked && !on) { offer = true; draw(); } },
+    start() { offer = false; on = true; begin(prog.i >= STEPS.length ? 0 : prog.i); }, invite() { if (prog.asked || on) return false; offer = true; draw(); return true; }, get offering() { return offer; }, // the first time: a welcome with the tour in it
     markers: () => (on && step && m.at && won <= 0 ? [{ kind: 'target', x: m.at.x, z: m.at.z }] : []), get on() { return on; }, get step() { return on ? prog.i : -1; }, get begun() { return prog.i > 0 && !prog.done; },
   };
 }
