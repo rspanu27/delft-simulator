@@ -1,12 +1,13 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, echo, pulse, bk, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'echo', 'pulse', 'bk', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
+// Parts: counts, steps, library, echo, pulse, bk, aulahall, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'echo', 'pulse', 'bk', 'aulahall', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
 
 // the buildings you can walk into. key: the landmark; walk: its routes; box and shut: see inside() in walk.js
 const INSIDE = {
   echo: { key: 'echo', walk: './echo_walk.js', box: [-4, 94, -4, 40], shut: [[60, 20], [10, 20]] },
+  aulahall: { key: 'aula', walk: './aula_walk.js', box: [-4, 114, -34, 34], shut: [[50, 10], [30, 12], [20, -8], [73, 5]] },
   pulse: { key: 'pulse', walk: './pulse_walk.js', box: [-4, 56, -20, 48], shut: [[30, 13], [30, -6], [16, 34], [43.4, 20]] },
   bk: { key: 'bk', walk: './bk_walk.js', box: [-38.8, 95, 4.6, 82], shut: [[60, 0], [20, 8], [15, 40], [4, 70], [88, 0]] }, // its porch and ramps lie outside the box: bk_walk.js looks at those
 };

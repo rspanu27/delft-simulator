@@ -11,7 +11,8 @@ import { solidMaterial } from '../look.js';
 import { hollow } from '../geom.js';
 import eemcs from './eemcs.js';
 import library from './library.js';
-import aula from './aula.js';
+import aula, { WALKWAY as AULA_WAY } from './aula.js';
+import { at as aulaAt } from './aulaplan.js';
 import echo, { at, WALKWAY } from './echo.js';
 import x, { culture } from './x.js';
 import ide from './ide.js';
@@ -78,6 +79,7 @@ export const LANDMARKS = {
 // (route.js skips one that is closer), with a straight run up to each door.
 export const HALLWAYS = [
   { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo
+  { id: 'aula-hall', w: 3, line: AULA_WAY.map(q => aulaAt(...q)) }, // the Aula: in under the auditorium, through the hall and the restaurant, out toward the Library
   { id: 'pulse-hall', w: 3, line: PULSEWAY.map(q => inPulse(...q)) }, // Pulse, from the square to the road behind it
   ...WAYS.map(w => ({ id: w.id, w: 2, line: w.line.map(q => inBK(...q)) })), // BK City: along its street, and through the model hall
 ];

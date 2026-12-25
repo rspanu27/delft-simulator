@@ -412,6 +412,7 @@ export default {
   "Aula Conference Centre, Mekelweg 5": "Aula Congrescentrum, Mekelweg 5",
   "Designed by Van den Broek en Bakema and finished in 1966: a concrete auditorium cantilevered off one V-shaped pier.": "Ontworpen door Van den Broek en Bakema en klaar in 1966: een betonnen zaal die uitsteekt vanaf één V-vormige poot.",
   "PhD defences and graduation ceremonies happen inside. It is a national monument (Rijksmonument).": "Hier zijn promoties en diploma-uitreikingen. Het gebouw is een rijksmonument.",
+  "Walk in: a wide hall and foyer, four lecture halls, the Senate Hall and the great auditorium. The stairs outside lead up to the terrace.": "Loop naar binnen: een ruime hal en foyer, vier collegezalen, de Senaatszaal en de grote zaal. De trappen buiten leiden naar het terras.",
   "The TU Delft letters stand in front of it: the classic graduation photo spot.": "Ervoor staan de TU Delft-letters: dé plek voor de afstudeerfoto.",
   "Echo": "Echo",
   "Echo, Van Mourik Broekmanweg 5": "Echo, Van Mourik Broekmanweg 5",

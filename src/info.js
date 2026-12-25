@@ -42,6 +42,7 @@ export const PLACES = {
     lines: [
       'Designed by Van den Broek en Bakema and finished in 1966: a concrete auditorium cantilevered off one V-shaped pier.',
       'PhD defences and graduation ceremonies happen inside. It is a national monument (Rijksmonument).',
+      'Walk in: a wide hall and foyer, four lecture halls, the Senate Hall and the great auditorium. The stairs outside lead up to the terrace.',
       'The TU Delft letters stand in front of it: the classic graduation photo spot.',
     ],
   },

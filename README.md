@@ -61,6 +61,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   (walls, glass, chairs, floors, the material) is in `src/landmarks/inside.js`; `bag.js` puts thousands of small parts
   into one mesh quickly; `lightRoom` in `src/look.js` gives a room its own light. Check: `smoke('echo')` walks every
   route and then wanders about (`tools/walk.js`).
+- **Inside the Aula** (`src/landmarks/aulahall.js`): in by the glass front under the auditorium, through the hall with
+  its two double stairs to the restaurant and out toward the Library; up to the foyer, the four lecture halls, the
+  Senate Hall, the committee rooms, the gallery and the auditorium with its stage. The stairs outside climb from the
+  square to the terrace, and you can get in and out there too. Walls, doors, floors and stairs come from the drawings
+  in the building's conservation plan (`src/landmarks/aulaplan.js`); what you see and what stops you are made from the
+  same lists. Check: `smoke('aulahall')`.
 - **Inside Pulse** (`src/landmarks/pulsehall.js`): in from the square by the revolving door, past the food market to the
   lounge under the sloping belly of the big lecture hall and out again on the service road; or up the stair beside the
   glowing blue wall to the half floor "0+", the coffee corners, the timber seats of the Square and eleven halls. The

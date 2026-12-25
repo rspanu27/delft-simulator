@@ -227,7 +227,7 @@ async function main() {
   // inside a building you can walk into: the corridor of X, the Library, Echo... No bikes and no rain there
   const libraryRes = landmarks.byKey.library?.res, halls = landmarks.halls, inHalls = (x, y, z) => halls.some(h => h.indoors(x, y, z)), indoors = (x, z, y) => { const [w, v] = toX(x, z); return (y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || inHalls(x, y, z); };
   const noBikes = () => { const t = performance.now(); if (t - doorToastAt > 6000) { doorToastAt = t; toast(_t(player.mode === 'bike' ? '<b>No bikes indoors.</b> {E} to get off.' : '<b>No bikes indoors.</b> They wait for you outside.')); } };
-  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: cover.wet, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z), onDoor: () => noBikes(),
+  const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: cover.wet, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => (indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z)) || halls.some(h => h.noBikes?.(x, y, z)), /* noBikes: the outside stairs of the Aula */ onDoor: () => noBikes(),
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
   const player = createPlayer({ camera, dom: canvas, world, look });
   scene.add(player.rig);
