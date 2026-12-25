@@ -188,10 +188,17 @@ export function makeRig() {
     fore.addScaledVector(upper, -fore.dot(upper)).normalize().negate(); upper.negate();
     v5.crossVectors(upper, fore); q1.setFromRotationMatrix(m4.makeBasis(v5, upper, fore)); q2.setFromAxisAngle(X, flex);
   }
-  // the gestures: the back and head turn along, then the hands go to a place in front of the body, measured for somebody
-  // of 1.82 m. w fades each in and out over whatever the body was doing
-  const turn = (b, x, y = 0, z = 0) => T[b].multiply(q1.setFromEuler(e.set(x, y, z))), arms = Array.from({ length: 6 }, () => new THREE.Quaternion());
-  const reach = (s, x, y, z, px, py, pz) => { const S = rig.scale; arm(s, x * S, y * S, z * S, px, py, pz); }, feet = (w, wide = 0.114) => { for (const s of [-1, 1]) leg(s, s * mix(0.114, wide, w), REST.ankle, 0.012 * s); };
+  // the gestures: the back and head turn along, then the hands go to a place given for somebody of 1.82 m who stands up
+  // straight. That place moves along with the chest, so it is right in every pose: sitting, leaning back, on a bike.
+  // w fades each in and out over whatever the body was doing
+  const arms = Array.from({ length: 6 }, () => new THREE.Quaternion()), bent = [0, 1, 2].map(() => new THREE.Quaternion()), was = new THREE.Vector3(), g1 = new THREE.Vector3(), g2 = new THREE.Vector3(), g3 = new THREE.Vector3(), r1 = new THREE.Quaternion(), r2 = new THREE.Quaternion(), LOW = REST.spine[1] - REST.pelvis[1], HIGH = REST.chest[1] - REST.spine[1];
+  const turn = (b, x, y = 0, z = 0) => { q1.setFromEuler(e.set(x, y, z)); T[b].multiply(q1); if (b < 3) bent[b].multiply(q1); };
+  const chestOf = (Q, at, turned) => { at.add(g3.set(0, LOW, 0).applyQuaternion(Q[0])); turned.copy(Q[0]).multiply(Q[1]); at.add(g3.set(0, HIGH, 0).applyQuaternion(turned)); turned.multiply(Q[2]); return at; };
+  function reach(s, x, y, z, px, py, pz, level = false) { // level: the height goes along with the chest, the direction does not
+    chestOf(bent, g1.copy(pos).sub(was).add(g2.set(...REST.pelvis)), r1); g2.set(x, y, z).sub(g1); chestOf(T, g1.copy(pos), r2); r2.multiply(r1.invert()); const pole = v4.set(px, py, pz); if (!level) { g2.applyQuaternion(r2); pole.applyQuaternion(r2); }
+    g2.add(g1).multiplyScalar(rig.scale); arm(s, g2.x, g2.y, g2.z, pole.x, pole.y, pole.z);
+  }
+  const feet = (w, wide = 0.114) => { for (const s of [-1, 1]) leg(s, s * mix(0.114, wide, w), REST.ankle, 0.012 * s); };
   const DO = [null,
     (t, w, up) => { // cheer: both fists up, with little jumps
       const j = Math.abs(Math.sin(t * 6.6)), p = Math.sin(t * 13.2) * 0.05; if (up) pos.y += 0.13 * j * w; turn(B.chest, 0.1 * w); turn(B.head, 0.16 * w);
@@ -209,21 +216,21 @@ export function makeRig() {
         const beat = Math.sin(a * 2 + s * 0.9), up = s > 0 ? hi : hi * 0.35; reach(s, s * mix(0.25 + 0.03 * beat, 0.24 + 0.13 * b * s, up), mix(1.2 + 0.09 * beat, 1.9 + 0.04 * beat, up), mix(-0.32 + 0.05 * beat, -0.12, up), s * 0.9, -0.45, 0.3);
       }
     },
-    (t, w) => { // laugh: head back, then doubled up with the hands on the belly
-      const q = Math.sin(t * 21) * 0.028 * w, back = 1 - sm(0.5, 1, t) * (1 - sm(1.9, 2.4, t)); turn(B.spine, (mix(-0.2, 0.05, back) + q) * w); turn(B.chest, (mix(-0.2, 0.08, back) + q) * w); turn(B.neck, mix(-0.05, 0.2, back) * w); turn(B.head, (mix(-0.1, 0.24, back) + q * 1.5) * w, 0, 0.05 * Math.sin(t * 5) * w);
-      const lean = 1 - back; for (const s of [-1, 1]) { reach(s, s * 0.075, 1.09 - 0.03 * lean + (s < 0 ? -0.05 : 0.02), -0.185 - 0.07 * lean, s * 0.9, -0.3, -0.05); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(0.2, 0, 0)); }
+    (t, w, up) => { // laugh: head back, then doubled up with the hands on the belly; less deep when the knees are in the way
+      const q = Math.sin(t * 21) * 0.028 * w, back = 1 - sm(0.5, 1, t) * (1 - sm(1.9, 2.4, t)), deep = up ? 0.2 : 0.09, high = up ? 0 : 0.075; turn(B.spine, (mix(-deep, 0.05, back) + q) * w); turn(B.chest, (mix(-deep, 0.08, back) + q) * w); turn(B.neck, mix(-0.05, 0.2, back) * w); turn(B.head, (mix(-0.1, 0.24, back) + q * 1.5) * w, 0, 0.05 * Math.sin(t * 5) * w);
+      const lean = (1 - back) * deep / 0.2; for (const s of [-1, 1]) { reach(s, s * 0.075, 1.09 + high - 0.03 * lean + (s < 0 ? -0.05 : 0.02), -0.185 - 0.07 * lean, s * 0.9, -0.3, -0.05); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(0.2, 0, 0)); }
     },
     (t, w) => { // shrug
       const u = sm(0.05, 0.4, t), y = 1.15 + 0.05 * u; turn(B.chest, 0.05 * w); turn(B.neck, -0.04 * w, 0, 0.05 * w); turn(B.head, 0.06 * w, 0.06 * Math.sin(t * 5) * w, 0.17 * w);
-      for (const s of [-1, 1]) { reach(s, s * 0.44, y, -0.24, s * 0.55, -0.85, 0.35); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(-0.5, s * 1.1, 0)); }
+      for (const s of [-1, 1]) { reach(s, s * 0.44, y, -0.24, s * 0.55, -0.85, 0.35); T[s < 0 ? B.haL : B.haR].setFromEuler(e.set(0.5, -s * 1.7, 0)); }
     },
-    (t, w) => { // a hand over the face, the head shaking slowly
-      const n = Math.sin(t * 4.2) * 0.13 * sm(0.5, 0.9, t); turn(B.spine, -0.05 * w); turn(B.chest, -0.08 * w); turn(B.neck, -0.16 * w, n * 0.5 * w); turn(B.head, -0.24 * w, n * w);
+    (t, w) => { // a hand over the face, the head shaking slowly; wherever you were looking, the face comes to the hand
+      const n = Math.sin(t * 4.2) * 0.13 * sm(0.5, 0.9, t); for (const b of [B.neck, B.head]) T[b].slerp(r1.identity(), w); turn(B.spine, -0.05 * w); turn(B.chest, -0.08 * w); turn(B.neck, -0.16 * w, n * 0.5 * w); turn(B.head, -0.24 * w, n * w);
       reach(1, 0.055, 1.545, -0.205, 0.75, -1, -0.2); T[B.haR].setFromEuler(e.set(0.35, 0, 0.12));
     },
     (t, w) => { // point straight ahead
       const k = 0.03 * Math.sin(Math.min(t, 1.4) * 9) * (1 - sm(0.9, 1.4, t)); turn(B.chest, 0, 0.12 * w); turn(B.head, 0.02 * w, -0.1 * w);
-      reach(1, 0.13, 1.45, -0.62 - k, 0.7, -0.6, 0.2); T[B.haR].setFromEuler(e.set(0, 0, 0));
+      reach(1, 0.13, 1.45, -0.62 - k, 0.7, -0.6, 0.2, true); T[B.haR].setFromEuler(e.set(0, 0, 0));
     },
     (t, w) => { // a deep bow, one arm in front, one behind
       const d = sm(0.1, 0.75, t) * (1 - sm(1.5, 2.1, t)) * w; pos.z += 0.1 * d; pos.y -= 0.02 * d; turn(B.pelvis, -0.5 * d); turn(B.spine, -0.28 * d); turn(B.chest, -0.2 * d); turn(B.neck, -0.12 * d); turn(B.head, -0.1 * d); feet(w, 0.1);
@@ -231,7 +238,7 @@ export function makeRig() {
     }];
   function emote(k, t, m) {
     const E = EMOTES[k], w = sm(0, 0.24, t) * (1 - sm(E.time - EMOTE_END, E.time, t)); if (!DO[k] || w <= 0) return;
-    for (let i = 0; i < 6; i++) arms[i].copy(T[6 + i]); DO[k](t, w, m === 'walk'); for (let i = 0; i < 6; i++) T[6 + i].copy(arms[i].slerp(T[6 + i], w));
+    for (let i = 0; i < 6; i++) arms[i].copy(T[6 + i]); for (const q of bent) q.identity(); was.copy(pos); DO[k](t, w, m === 'walk'); for (let i = 0; i < 6; i++) T[6 + i].copy(arms[i].slerp(T[6 + i], w));
   }
   function sitOn(h, t, knees = 0.42) { // on a seat h metres up
     pos.set(0, h + 0.1, 0.06); set(B.pelvis, 0.12); set(B.spine, -0.06); set(B.chest, 0.01 * Math.sin(t * 1.6) - 0.03);
