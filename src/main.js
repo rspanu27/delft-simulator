@@ -40,7 +40,7 @@ import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, 
 import { toPts, inside, area, closest, passageAt, Grid, pathIndex } from './geom.js';
 import { findJunctions } from './junctions.js';
 import { EDGE } from './edgeline.js';
-import { solidMaterial, U } from './look.js';
+import { solidMaterial, nearRooms, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { createEmotes } from './emotes.js';
@@ -662,7 +662,7 @@ async function main() {
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
-    for (const h of halls) h.update?.(camera.position, state === 'play' ? player.pos : null, dt); if (state === 'play') readers.update(dt, player.pos, camera.position);
+    nearRooms(camera.position.x, camera.position.z); for (const h of halls) h.update?.(camera.position, state === 'play' ? player.pos : null, dt); if (state === 'play') readers.update(dt, player.pos, camera.position);
     if (env.rain.visible && indoors(camera.position.x, camera.position.z, camera.position.y)) env.rain.visible = false;
     let company = 0; for (const p of net.peers.values()) if (p.d < 150) company++; // with players around there are fewer students
     people.update(dt, focus, hour, player.pos, Math.max(MOBILE ? 1 : 3, (MOBILE ? 6 : 14) - company));
