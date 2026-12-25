@@ -49,6 +49,7 @@ export const PLACES = {
     name: 'Echo', full: 'Echo, Van Mourik Broekmanweg 5',
     lines: [
       'An inter-faculty teaching building by UNStudio, opened in 2022 and designed to be energy-positive.',
+      'Walk in: three lecture halls, a debate room and study places on three floors, with a round stair in the middle.',
       'Its roof is covered in solar panels; inside, timber fins line the lecture halls.',
     ],
   },

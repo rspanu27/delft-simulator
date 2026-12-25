@@ -22,7 +22,7 @@ const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, isFree, indoors = () => false, count, fine = true }) {
   const group = new THREE.Group(), pool = [], nearTram = (x, z, r) => crowd.trackDist(x, z) < r;
-  const throughHall = l => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k <= n; k++) if (indoors(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, 0.2)) return true; } return false; }; // nobody cycles through the corridor of X
+  const throughHall = l => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k <= n; k++) if (indoors(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, 0.2)) return true; } return false; }; // nobody cycles through the corridor of X or through Echo
   const groundY = (x, z, y) => { let g = heightAt(x, z); for (const f of surfaces) { const h = f(x, z); if (h !== null && h <= y + 0.6 && h > g) g = h; } return g; };
   for (let i = 0; i < count; i++) {
     const char = createCharacter(randomLook(), { fine }), rig = new THREE.Group(); rig.add(char.root); rig.visible = false; group.add(rig);
@@ -94,7 +94,7 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
     for (const to of [goal, p.home, far]) {
       if (!to || Math.hypot(to[0] - b.x, to[1] - b.z) < 6) continue;
       let l = router.route([b.x, b.z], to, p.avoid, straight); if (!l) continue; l = l.filter((q, i) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05);
-      if (l.length > 1 && measure(l).at(-1) < 450 && clear(l) && !passes(l)) return follow(p, l);
+      if (l.length > 1 && measure(l).at(-1) < 450 && clear(l) && !passes(l) && !(p.kind === 'bike' && throughHall(l))) return follow(p, l);
     }
   }
 
@@ -117,7 +117,7 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
         p.think -= dt;
         if (p.think <= 0) {
           p.think = 0.1 + Math.random() * 0.05;
-          const [tx, tz, ux, uz] = at(p, p.s + (ride ? 5 : 2.2)), side = ride ? 0.9 : 0.7;
+          const beside = !ride && p.stuck > 0.8, [tx, tz, ux, uz] = at(p, p.s + (ride ? 5 : beside ? 0.3 : 2.2)), side = ride ? 0.9 : beside ? 0 : 0.7; // beside a door and not getting on: first back to the middle of the way
           let gx = tx - uz * side, gz = tz + ux * side; if (!isFree(gx, gz) || crowd.hit(gx, gz, 0.35)) { gx = tx; gz = tz; }   // keep right; along a wall, the middle
           const L = Math.hypot(gx - b.x, gz - b.z) || 1; let v = p.speed;
           if (ride) { const [, , vx, vz] = at(p, p.s + 7); v *= 0.45 + 0.55 * Math.max(0, vx * ux + vz * uz); }                     // ease off into corners
@@ -127,7 +127,10 @@ export function buildPeople({ router, heightAt, surfaces, props, ground, crowd, 
         const ex = b.tx - b.vx, ez = b.tz - b.vz, e = Math.hypot(ex, ez), a = (ride ? 3.2 : 3.6) * dt, k = e > a ? a / e : 1;
         b.vx += ex * k; b.vz += ez * k;
         const px = b.x, pz = b.z, pos = { x: b.x + b.vx * dt, y: b.y, z: b.z + b.vz * dt };
-        crowd.pushOut(pos, b.r * 0.94, b); if (!isFree(pos.x, pos.z)) { pos.x = b.x; pos.z = b.z; b.vx *= 0.5; b.vz *= 0.5; }
+        crowd.pushOut(pos, b.r * 0.94, b); if (!isFree(pos.x, pos.z)) { // caught on a wall or a door post: a small step sideways to the middle of the way, if there is room
+          const [qx, qz] = at(p, p.s), L = Math.hypot(qx - b.x, qz - b.z) || 1, w = ride ? 0 : Math.min(L, 0.6 * dt); b.vx *= 0.5; b.vz *= 0.5;
+          pos.x = b.x + (qx - b.x) / L * w; pos.z = b.z + (qz - b.z) / L * w; if (!isFree(pos.x, pos.z) || crowd.bodies.some(o => o !== b && o.on && Math.hypot(o.x - pos.x, o.z - pos.z) < b.r + o.r)) { pos.x = b.x; pos.z = b.z; }
+        }
         b.x = pos.x; b.z = pos.z; b.y = groundY(b.x, b.z, b.y);
         const moved = Math.hypot(b.x - px, b.z - pz), v = moved / Math.max(dt, 1e-4);
         if (v > 0.25) { const dy = turn(p.yaw, Math.atan2(-b.vx, -b.vz)), r = (ride ? 2.6 : 5.5) * dt; p.yaw += Math.max(-r, Math.min(r, dy * Math.min(1, dt * 9))); }

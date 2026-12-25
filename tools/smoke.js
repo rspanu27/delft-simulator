@@ -1,8 +1,8 @@
 // tools/smoke.js: a regression check to run in the browser console of a loaded page (after ?play). Each part takes
 // a few seconds (a frame is simulated and drawn every step), so run them one by one:
 //   const S = await import('/tools/smoke.js'); await S.smoke('counts'); await S.smoke('steps'); ...
-// Parts: counts, steps, library, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
-export const PARTS = ['counts', 'steps', 'library', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
+// Parts: counts, steps, library, echo, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
+export const PARTS = ['counts', 'steps', 'library', 'echo', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
 
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
@@ -73,14 +73,20 @@ export async function smoke(part) {
       check(low > -0.3, `fell ${low.toFixed(2)} m through the lawn by the cone`); T.step(5);
     }
   }
-  if (part === 'bikes') { // a bike stops at the doors of the Library and of X, can turn round there, and does not appear indoors
-    const X = await import('/src/landmarks/x.js'), res = T.landmarks.byKey.library.res, fr = res.spots.frame, down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c })), inX = () => { const [w, v] = X.local(P.pos.x, P.pos.z); return w > 0 && w < X.HALL.w1 && v > X.HALL.v0 && v < X.HALL.v1; };
+  if (part === 'echo') { // through every room, up and down every stair of Echo (tools/echo_walk.js); the students' way through its hall is free, and time trials stay outside
+    const r = await (await import('./echo_walk.js')).run(T); info.sank = r.deep; for (const b of r.bad) check(false, b);
+    const R = T.landmarks.byKey.echo.res, W = (await import('/src/landmarks/echo.js')).WALKWAY, E = await import('/src/landmarks/echoplan.js'); let shut = 0; for (let i = 1; i < W.length; i++) for (let k = 0; k <= 10; k++) if (!T.isFree(...R.at(W[i - 1][0] + (W[i][0] - W[i - 1][0]) * k / 10, W[i - 1][1] + (W[i][1] - W[i - 1][1]) * k / 10))) shut++; check(!shut, `the way through the hall is blocked at ${shut} spots`);
+    check(!T.trials.some(t => t.points.some(([x, z]) => R.indoors(x, R.floor + 1, z))), 'a time trial leads through Echo'); check(!T.isFree(...R.at(60, 20)) && !T.isFree(...R.at(10, 20)), 'things may be put down inside Echo');
+    let high = 0, spot = null; for (let u = -4; u < E.LEN + 14; u += 0.25) for (let v = -4; v < E.WID + 4; v += 0.25) { const [x, z] = R.at(u, v); if (!T.isFree(x, z)) continue; P.travel(x, z); if (P.pos.y > Math.max(T.heightAt(x, z), R.floor + E.F0) + 0.15) { high++; spot = [u, v]; } } check(!high, `the map puts you on top of something at ${high} spots, such as ${spot}`); T.step(5);
+  }
+  if (part === 'bikes') { // a bike stops at the doors of the Library, of Echo and of X, can turn round there, and does not appear indoors
+    const X = await import('/src/landmarks/x.js'), res = T.landmarks.byKey.library.res, fr = res.spots.frame, echo = T.landmarks.byKey.echo.res, inEcho = () => echo.indoors(P.pos.x, P.pos.y, P.pos.z), down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c })), inX = () => { const [w, v] = X.local(P.pos.x, P.pos.z); return w > 0 && w < X.HALL.w1 && v > X.HALL.v0 && v < X.HALL.v1; };
     const ride = to => { down('keydown', 'KeyW'); for (const [x, z] of to) for (let n = 0; n < 260 && Math.hypot(P.pos.x - x, P.pos.z - z) > 0.6; n++) { st.camYaw = Math.atan2(-(x - P.pos.x), -(z - P.pos.z)); T.setState('play'); if (n % 15) P.update(1 / 30); else T.step(1); } down('keyup', 'KeyW'); };
-    for (const [name, from, to, back, inside] of [['Library', lib.from, [lib.to, fr.at(68, 39.5), fr.at(50, 37)], fr.at(80, 37), () => res.indoors(P.pos.x, P.pos.y, P.pos.z)], ['X front', X.at(-9, 50.7), [X.at(30, 50.7)], X.at(-9, 50.7), inX], ['X back', X.at(68, 50.7), [X.at(30, 50.7)], X.at(68, 50.7), inX]]) {
+    for (const [name, from, to, back, inside] of [['Library', lib.from, [lib.to, fr.at(68, 39.5), fr.at(50, 37)], fr.at(80, 37), () => res.indoors(P.pos.x, P.pos.y, P.pos.z)], ['X front', X.at(-9, 50.7), [X.at(30, 50.7)], X.at(-9, 50.7), inX], ['X back', X.at(68, 50.7), [X.at(30, 50.7)], X.at(68, 50.7), inX], ['Echo', echo.at(33.45, -6), [echo.at(33.45, 0.5), echo.at(35.5, 8)], echo.at(33.45, -9), inEcho], ['Echo, east', echo.at(34.6, 42), [echo.at(34.6, 35), echo.at(35.8, 25)], echo.at(34.6, 44), inEcho]]) {
       if (P.mode === 'bike') P.dismount(); P.go(...from); P.mount(); T.step(2); ride(to); check(!inside() && P.mode === 'bike', `rode a bike into ${name}`); const a = P.pos.clone(); ride([back]); check(P.pos.distanceTo(a) > 3, `cannot ride away from ${name}`); P.dismount();
     }
     const press = (x, z, y) => { P.go(x, z); if (y) P.pos.y = y; T.step(3); down('keydown', 'KeyB'); down('keyup', 'KeyB'); T.step(2); const m = P.mode; if (m === 'bike') P.dismount(); return m; };
-    check(press(...X.at(20, 50.7)) === 'walk', 'got a bike inside X'); check(press(...fr.at(50, 38), res.floor) === 'walk', 'got a bike inside the Library'); check(press(...X.at(-12, 50.7)) === 'bike', 'no bike outside X');
+    check(press(...X.at(20, 50.7)) === 'walk', 'got a bike inside X'); check(press(...fr.at(50, 38), res.floor) === 'walk', 'got a bike inside the Library'); check(press(...echo.at(35.5, 10)) === 'walk', 'got a bike inside Echo'); check(press(...X.at(-12, 50.7)) === 'bike', 'no bike outside X');
     P.go(...X.at(-12, 50.7)); P.mount(); P.travel(...X.at(20, 50.7)); T.step(3); check(P.mode === 'walk', 'travelled into X on a bike');
   }
   if (part === 'crossings') { // over every bridge and ditch on foot and by bike, and never onto the water (tools/crossings.js)
@@ -118,7 +124,7 @@ export async function smoke(part) {
         if (n === 26) { const [l, r] = hands(); check([null, l[0] > 0.05 && r[0] > 0.05, l[0] < -0.05 && r[0] < -0.05, true, l[0] < -0.2 && r[0] < -0.2, l[0] < -0.1 && r[0] < -0.1, r[1] < 0.3, r[0] < 0.05 && r[0] > -0.35, true][k], `${names[k]}: the hands are in the wrong place (${mode}, ${l[0].toFixed(2)} ${r[0].toFixed(2)} ${r[1].toFixed(2)})`); } }
       check(!st.emote, `${names[k]} never ends (${mode})`); check(far > 0.15, `${names[k]} does not show (${mode})`); if (mode === 'walk') check(low > 0.05, `${names[k]}: a foot ${(low * 100).toFixed(0)} cm from the ground`); T.step(20); check(off(p0, pose()) < 0.12, `${names[k]} leaves the body bent (${mode}, ${off(p0, pose()).toFixed(2)})`);
     }
-    if (P.mode === 'bike') P.dismount(); P.go(...at); T.step(20); key('Digit4'); T.step(20); check(st.emote?.k === 3, 'no dance'); hold(0, 10); check(!st.emote, 'dances on while walking'); key('KeyG'); check(st.waveT > 1 && !strip.classList.contains('hidden'), 'G does not wave and show the strip'); T.step(240); check(strip.classList.contains('hidden'), 'the strip stays');
+    if (P.mode === 'bike') P.dismount(); P.go(...at); T.step(20); key('Digit4'); T.step(20); check(st.emote?.k === 3, 'no dance'); hold(0, 10); check(!st.emote, 'dances on while walking'); key('KeyG'); check(st.waveT > 1 && !strip.classList.contains('hidden'), 'G does not wave and show the strip'); T.step(400); check(strip.classList.contains('hidden'), 'the strip stays'); // 6 s, on a phone 12 s
     check(!window.__errors?.length, `errors: ${window.__errors}`);
   }
   // in a game: the controls stay on the screen, the card explains, goes by itself and comes back with H

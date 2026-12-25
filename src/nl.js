@@ -416,6 +416,7 @@ export default {
   "Echo": "Echo",
   "Echo, Van Mourik Broekmanweg 5": "Echo, Van Mourik Broekmanweg 5",
   "An inter-faculty teaching building by UNStudio, opened in 2022 and designed to be energy-positive.": "Een onderwijsgebouw voor alle faculteiten van UNStudio, geopend in 2022 en ontworpen om meer energie op te wekken dan het gebruikt.",
+  "Walk in: three lecture halls, a debate room and study places on three floors, with a round stair in the middle.": "Loop naar binnen: drie collegezalen, een debatzaal en studieplekken op drie verdiepingen, met een ronde trap in het midden.",
   "Its roof is covered in solar panels; inside, timber fins line the lecture halls.": "Het dak ligt vol zonnepanelen; binnen zijn de collegezalen bekleed met houten lamellen.",
   "X": "X",
   "X, sports and culture centre": "X, centrum voor sport en cultuur",

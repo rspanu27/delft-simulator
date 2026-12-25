@@ -54,6 +54,11 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   two bridges. The layout follows the architects' floor plan, the heights their section drawing
   (`src/landmarks/librarysize.js`). `src/readers.js` puts a few students at the desks. Bikes stay outside. Check:
   `smoke('library')`.
+- **Inside Echo** (`src/landmarks/echohall.js`): in by the revolving doors or the ones beside them, past the reception to
+  the restaurant, the debate room and three lecture halls, up the broad stair to the study rooms and up the round stair
+  to the classrooms. Walls, stairs and tables stand where the architects drew them: `src/landmarks/echoplan.js` holds
+  the measures, the floors and what is closed, for the drawing, the walking and the light. `src/landmarks/bag.js` puts
+  thousands of small parts into one mesh quickly. Check: `smoke('echo')` walks every route and then wanders about.
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.

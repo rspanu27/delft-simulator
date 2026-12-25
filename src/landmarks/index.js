@@ -70,13 +70,13 @@ export const LANDMARKS = {
   w44384223: { key: 'ridge', build: ridge },
 };
 
-export function buildLandmarks(records, heightAt) {
+export function buildLandmarks(records, heightAt, coarse = false) {
   const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], stairs = [], byKey = {};
   for (const rec of records) {
     const L = LANDMARKS[rec.id];
     if (!L) continue;
     try {
-      const res = L.build({ building: rec, heightAt, solidMat });
+      const res = L.build({ building: rec, heightAt, solidMat, coarse });
       res.object.name = `landmark:${L.key}`;
       res.object.traverse(o => { if (o.isMesh) o.geometry.computeBoundingSphere(); });
       group.add(res.object);

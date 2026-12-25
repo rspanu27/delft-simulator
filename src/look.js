@@ -6,6 +6,7 @@
 // the uniforms in U once per frame; no material owns its own light.
 import * as THREE from 'three';
 import { HMAX, U0, TILE, F, CONE, RINGS, SLAB } from './landmarks/librarysize.js';
+import { LEN, WID, F1, F2, LINK } from './landmarks/echoplan.js';
 
 const n3 = v => v.toFixed(4); // a number for a shader
 
@@ -72,6 +73,7 @@ export const U = {
   uLampMap: { value: null }, uLampRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamps: { value: 0 }, // street light (lights.js)
   uHall: { value: new THREE.Vector4(0, 0, 1, 0) }, uHallBox: { value: new THREE.Vector4(1e6, 1e6, 0, 0) }, // the corridor of X (landmarks/x.js): origin and axis, and w0, w1, v0, v1
   uLib: { value: new THREE.Vector4(1e6, 1e6, 1, 0) }, uLibY: { value: 0 }, // the hall of the Library (landmarks/libraryhall.js): its corner and axis, and the ground there
+  uEcho: { value: new THREE.Vector4(1e6, 1e6, 1, 0) }, uEchoY: { value: 0 }, // Echo (landmarks/echoplan.js): its north-west corner and long axis, and the ground there
   uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the mapped city (x0, z0, x1, z1): it ends in haze
 };
 
@@ -123,7 +125,7 @@ vec3 lampLight(vec3 albedo, vec3 n, vec3 wp) {
 }
 // everything together: sun or shade, plus the lamps
 // Indoors (one box, the corridor of X): an even light from above, day and night, plus the sun that falls through the roof.
-uniform vec4 uHall, uHallBox, uLib; uniform float uLibY;
+uniform vec4 uHall, uHallBox, uLib, uEcho; uniform float uLibY, uEchoY;
 // The Library: under the sloping roof or inside the cone. Light from the ceiling lamps, warm light back from the orange
 // floor, daylight falling in round the cone and through the glass of the north side.
 vec3 libLight(vec3 albedo, vec3 n, vec3 wp, float u, float v, float r) {
@@ -136,7 +138,17 @@ vec3 libLight(vec3 albedo, vec3 n, vec3 wp, float u, float v, float r) {
   if (skin > 0.5) l *= mix(0.74, 1.0, smoothstep(${n3(RINGS[0] - SLAB)}, 10.6, y) + step(y, ${n3(RINGS[0] - SLAB - 0.1)})); // the skin of the cone: darker toward its lower edge
   return albedo * (l * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.45, y - ${n3(F)})) * (1.0 - max(n.y, 0.0))) + uSunTint * 0.35 * day * (1.0 - skin) * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
 }
+// Echo: glass all round, so daylight reaches in from every front and falls off toward the middle; lamps in the ceilings,
+// and on the top floor the strip of roof lights along the middle.
+vec3 echoLight(vec3 albedo, vec3 n, vec3 wp, float u, float v) {
+  float day = 1.0 - uNight, y = wp.y - uEchoY, edge = max(min(min(u, ${n3(LEN)} - u), min(v, ${n3(WID)} - v)), 0.0);
+  vec3 l = mix(vec3(0.5, 0.485, 0.465), vec3(0.79, 0.77, 0.74), clamp(0.5 + 0.5 * n.y, 0.0, 1.0)) * mix(vec3(0.94, 0.85, 0.72), vec3(1.0), day) * mix(0.93, 1.0, abs(dot(n.xz, uEcho.zw)));
+  l += day * vec3(0.27, 0.3, 0.33) * exp(-edge * 0.15) * (0.7 + 0.3 * abs(n.y)) + day * vec3(0.17, 0.18, 0.19) * step(${n3(F2 - 0.3)}, y) * smoothstep(9.0, 2.0, abs(v - 18.3));
+  return albedo * (l + uSunTint * 0.42 * day * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
+}
 vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) {
+  vec2 eq = wp.xz - uEcho.xy; float eu = dot(eq, uEcho.zw), ev = dot(eq, vec2(uEcho.w, -uEcho.z));
+  if (eu > 0.03 && ev > 0.03 && ev < ${n3(WID - 0.03)} && eu < ${n3(LINK[1][0])} && wp.y > uEchoY + 0.05 && wp.y < uEchoY + (eu < ${n3(LEN - 0.03)} ? 15.2 : ${n3(F1 - 0.2)}) && (eu < ${n3(LEN - 0.03)} || (ev > 1.1 + (eu - ${n3(LEN)}) * 0.147 && ev < 21.32))) return echoLight(albedo, n, wp, eu, ev);
   vec2 lq = wp.xz - uLib.xy; float lu = dot(lq, uLib.zw);
   if (lu > 13.2 && lu < 66.4) {
     float lv = dot(lq, vec2(-uLib.w, uLib.z)), r = length(vec2(lu - ${n3(CONE.u)}, lv - ${n3(CONE.v)})), y = wp.y - uLibY;
