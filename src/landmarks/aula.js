@@ -218,6 +218,7 @@ export default function aula({ building, solidMat, coarse = false }) {
     // the canted ends: toward the cleft in the middle, and the outer flank running down to the wing
     const inner = (first - 0.75) * k, outer = (first + step * 5 + 0.75) * k;
     box(C, S0, 1.05, Math.min(0.35 * k, inner), Math.max(0.35 * k, inner), FB, FC, FIN); box(C, S0, 1.05, Math.min(outer, 25.8 * k), Math.max(outer, 25.8 * k), FB, FC, FIN);
+    box(C, 0.93, 1.4, Math.min(25.7 * k, 25.99 * k), Math.max(25.7 * k, 25.99 * k), 10.45, 12.95, CONC); // and up to the end wall
     for (const [s0, s1, y1, y2, o1, o2] of [[S0, KN, FT, FT, 0, 0.45], [KN, END, FT, yb, 0.45, 0.6]]) {
       block(C, [[s0, 0.35 * k, FC], [s1, 0.35 * k, FC], [s1, inner, FC], [s0, inner, FC]], [[s0, inner - (0.02 + o1) * k, y1], [s1, inner - o2 * k, y2], [s1, inner, y2], [s0, inner, y1]], FIN, { top: SLATE });
       block(C, [[s0, outer, FC], [s1, outer, FC], [s1, 25.9 * k, FC], [s0 + (s0 > 1 ? 0 : 0.4), 25.75 * k, FC]], [[s0, outer, y1], [s1, outer, y2], [s1, outer + 0.5 * k, y2], [s0, outer + 0.02 * k, y1]], FIN, { top: SLATE });
