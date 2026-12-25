@@ -261,7 +261,7 @@ async function main() {
   addDuck('eemcs', freeNear(-70, 0, 30), 'In the shadow of the EEMCS tower.');
   if (echoRec) { const r = echoRec.rings[0]; addDuck('echo', freeNear((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2 - 1.5, 20), 'Sheltering under the roof of Echo.'); }
   addDuck('x', nearPlace('x', -60, 0), 'Doing laps around X.');
-  addDuck('ide', nearPlace('ide', 80, 0), 'By the pond in front of Industrial Design.');
+  addDuck('ide', nearPlace('ide', 80, -92), 'By the pond in front of Industrial Design.');
   addDuck('citg', nearPlace('citg', -40, -90), 'At the north end of Civil Engineering.');
   addDuck('park', freeNear(-120, -160, 50), 'Hiding out by the long pond.');
   const rugby = data.areas.find(a => a.name === 'Rugbyveld TU');
