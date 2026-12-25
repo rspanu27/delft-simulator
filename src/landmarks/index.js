@@ -20,6 +20,7 @@ import skybridge, { aulaBridge, labBridge } from './skybridge.js';
 import threeme from './threeme.js';
 import bkcity, { eastHall, southHall, boilerHouse } from './bkcity.js';
 import pulse from './pulse.js';
+import { at as inPulse, WALKWAY as PULSEWAY } from './pulseplan.js';
 import appsci from './appsci.js';
 import aerospace from './aerospace.js';
 import { fellowship, hangar, simona, speedlab, catalysis, physicsSouth, reactor, proton, garage } from './south.js';
@@ -76,6 +77,7 @@ export const LANDMARKS = {
 // (route.js skips one that is closer), with a straight run up to each door.
 export const HALLWAYS = [
   { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo,
+  { id: 'pulse-hall', w: 3, line: PULSEWAY.map(q => inPulse(...q)) }, // Pulse, from the square to the road behind it
 ];
 
 export function buildLandmarks(records, heightAt, coarse = false) {

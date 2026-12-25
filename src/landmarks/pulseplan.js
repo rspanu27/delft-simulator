@@ -19,7 +19,7 @@ export const FRAME = { o: [-228.6, -277.4], u: [0.3953, 0.91855], v: [0.91855, -
 export const at = (u, v) => [FRAME.o[0] + FRAME.u[0] * u + FRAME.v[0] * v, FRAME.o[1] + FRAME.u[1] * u + FRAME.v[1] * v];
 export const F0 = 0.08, FM = 5.2, F1 = 8.3, F2 = 12.58, ROOF = 16.86, TOP = 17.9; // the floors ("0", "0+", "1", "2"), the roof, the edge of the fronts round it
 export const S0 = 7.3, SM = 4.5, S1 = 12.0, C2 = 16.3, HC = 11.0;       // undersides: of the block over the square, of 0+ over the road, of the second floor, of the roof; the ceiling of hall 3
-export const WING = { v0: -16.2, v1: 44.8, u0: 10.95, u1: 42.0, notch: [30.5, -12.65], top: 7.9 }; // the ground floor; the corner cut out by Industrial Design
+export const WING = { v0: -16.2, v1: 44.65, u0: 10.95, u1: 42.0, notch: [30.5, -12.65], glass: 39.15, roof: 7.6, top: 7.9 }; // the ground floor; the corner cut out by Industrial Design; where a tower of 3mE stands against the north front; its roof and the edge round it
 const RISE = (F2 - F1) / 29;                                           // one step of the stairs
 
 // ---- the three stairs. Lines read off the plan; every one starts with a riser
@@ -56,14 +56,14 @@ export function tier(H, u, v) {
 }
 export const under3 = u => (u < 26.2 ? S0 : u > 35.6 ? SM : S0 + (SM - S0) * (u - 26.2) / 9.4); // the black sloping ceiling over the lounge: the underside of hall 3
 
-// ---- rooms: [u from, to, v from, to], floor, ceiling, doors as [side of the room, from, to] and the side they face
+// ---- rooms: [u from, to, v from, to], floor, ceiling, doors as [side of the room, from, to, floor there if it is another one] and the side they face
 const V = [19.35, 31.0], N0 = 22.2;                                    // the rooms in the east; the front of the halls on the ground floor
 export const ROOMS = {
   hall1: { r: [HALL1.u[0], HALL1.u[1], ...HALL1.v], y: F0, top: 5.5, face: 'n', doors: [['n', 31.8, 33.6], ['n', 42.3, 44.1]] },
   tech: { r: [22.4, 37.95, 21.3, 30.1], y: F0, top: 6.1, face: 's', doors: [['n', 21.5, 23.3], ['n', 28.1, 29.9]] },
   hall2: { r: [22.4, 41.8, -12.45, -0.45], y: F0, top: 5.6, face: 's', doors: [['n', -12.3, -10.5], ['n', -7.05, -5.25], ['n', -2.4, -0.6]] },
   hall4: { r: [39.65, 51.0, ...V], y: FM, top: 9.9, face: 'n', doors: [['w', 41.0, 42.2], ['w', 48.6, 49.8]] },
-  hall3: { r: [HALL3.u[0], HALL3.u[1], ...HALL3.v], y: FM, top: HC, face: 's', doors: [['n', 3.8, 4.62], ['n', 14.46, 15.28], ['w', 42.0, 43.4]] },
+  hall3: { r: [HALL3.u[0], HALL3.u[1], ...HALL3.v], y: FM, top: HC, face: 's', doors: [['n', 3.8, 5.0, F1], ['n', 14.08, 15.28, F1], ['w', 42.0, 43.4]] },
   hall6: { r: [0.43, 16.75, ...V], y: F1, top: S1, face: 'n', doors: [['w', 0.98, 2.43], ['s', 29.35, 30.3]] },
   hall5: { r: [25.3, 39.5, ...V], y: F1, top: S1, face: 's', doors: [['w', 27.3, 28.77], ['n', 29.35, 30.3]] },
   hall9: { r: [0.43, 11.1, ...V], y: F2, top: C2, face: 'n', doors: [['w', 1.0, 2.4]] },
@@ -74,37 +74,38 @@ export const ROOMS = {
 };
 
 // ---- the ways in and out, and the way through from the square to the road behind: for students on their way
-export const DOORS = { round: [21.5, 1.6], side: [23.9, 25.2], terrace: [[-9.0, -6.8], [-6.3, -4.1]], south: [7.1, 8.9], h: 2.5 }; // the first three in the north front, the last in the glass at the end of the lounge
-export const WALKWAY = [[5.0, 24.6], [9.6, 24.6], [12.6, 24.6], [17.5, 20.5], [20.6, 13.5], [27, 8.4], [38, 8.0], [40.6, 8.0], [43.4, 8.0], [47.0, 8.0]];
+export const DOORS = { round: [21.5, 1.6], side: [23.8, 25.4], terrace: [[-9.0, -6.8], [-6.3, -4.1]], south: [8.6, 10.4], h: 2.5 }; // the first three in the north front, the last in the glass at the end of the lounge
+export const WALKWAY = [[-25.2, 31.4], [-12, 28.4], [4.0, 24.6], [9.4, 24.6], [12.6, 24.6], [16.6, 19.6], [19.6, 12.4], [26, 9.5], [33, 9.5], [40.2, 9.5], [43.6, 9.5], [47.0, 9.5]];
 
 // ---- walls: { way it runs, where, from, to, foot, head, thick, kind, gaps }. 'u': along u at this v; 'v': along v at this u. A gap: [from, to, head]
 const PORTAL = [22.45, 22.95, STAIR0.foot], W = [], wall = (way, c, a, b, lo, hi, t = 0.2, kind = 'wall', gaps = []) => { if (b - a > 0.02) W.push({ way, c, a, b, lo, hi, t, kind, gaps }); };
-const DH = 2.45, doorsOf = (keys, side) => keys.flatMap(k => ROOMS[k].doors.filter(d => d[0] === side).map(([, a, b]) => [a, b, ROOMS[k].y + DH]));
+const SILL = 8.2, DH = 2.45, doorsOf = (keys, side) => keys.flatMap(k => ROOMS[k].doors.filter(d => d[0] === side).map(([, a, b, y = ROOMS[k].y]) => [a, b, y + DH]));
 { const { v0, v1, u0, u1, notch: [un, vn] } = WING, D = DOORS, g = (a, b, y, h = DH) => [a, b, y + h];
   // the ground floor: glass in the north and at the end of the lounge, closed walls where the neighbours stand against it
-  wall('v', u0, v0, v1, F0, S0, 0.16, 'glass', [g(D.round[0] - D.round[1], D.round[0] + D.round[1], F0, D.h), g(...D.side, F0, D.h), ...D.terrace.map(d => g(...d, F0, D.h))]);
-  wall('u', v0, u0, un, F0, S0); wall('v', un, v0, vn, F0, S0); wall('u', vn, un, u1, F0, S0); wall('u', v1, u0, u1, F0, S0);
+  wall('v', u0, v0, WING.glass, F0, S0, 0.16, 'glass', [g(D.round[0] - D.round[1], D.round[0] + D.round[1], F0, D.h), g(...D.side, F0, D.h), ...D.terrace.map(d => g(...d, F0, D.h))]);
+  wall('v', u0, WING.glass, v1, F0, S0, 0.3); wall('u', v0, u0, un, F0, S0); wall('v', un, v0, vn, F0, S0); wall('u', vn, un, u1, F0, S0); wall('u', v1, u0, u1, F0, S0);
   wall('v', u1, vn, 0, F0, S0); wall('v', u1, 0, 3.75, F0, SM); wall('v', u1, 3.75, 15.35, F0, SM, 0.16, 'glass', [g(...D.south, F0, D.h)]); wall('v', u1, 15.35, WID, F0, SM); wall('v', u1, WID, v1, F0, S0);
-  wall('v', N0, v0, -12.45, F0, S0); wall('v', N0, -12.45, 0.1, F0, S0, 0.3, 'front', doorsOf(['hall2'], 'n')); wall('v', N0, 15.35, 21.3, F0, S0); wall('v', N0, 21.3, 30.1, F0, S0, 0.3, 'front', doorsOf(['tech'], 'n')); wall('v', N0, 30.1, 31.55, F0, S0); wall('v', N0, 31.55, 44.8, F0, S0, 0.3, 'front', doorsOf(['hall1'], 'n'));
-  wall('u', -0.3, N0, u1, F0, S0, 0.3); wall('u', 0.1, STAIR0.plat[0], 39.3, F0, S0, 0.4); wall('u', 3.52, PORTAL[0], 39.3, F0, S0, 0.46, 'pulse', [[PORTAL[1], PORTAL[2], F0 + 3.45]]); wall('u', 3.52, 39.3, u1, F0, SM, 0.46, 'pulse'); wall('u', 15.45, N0, 39.3, F0, S0); wall('u', 15.45, 39.3, u1, F0, SM); // hall 2; the two sides of the first stair, the east one glows blue; the lounge
+  wall('v', N0, v0, -12.45, F0, S0); wall('v', N0, -12.45, 0.1, F0, S0, 0.3, 'front', doorsOf(['hall2'], 'n')); wall('v', N0, 15.35, 21.3, F0, S0); wall('v', N0, 21.3, 30.1, F0, S0, 0.3, 'front', doorsOf(['tech'], 'n')); wall('v', N0, 30.1, 31.55, F0, S0); wall('v', N0, 31.55, v1, F0, S0, 0.3, 'front', doorsOf(['hall1'], 'n'));
+  wall('u', -0.3, N0, u1, F0, S0, 0.3); wall('u', -12.55, N0, un, F0, S0); wall('u', 0.1, STAIR0.plat[0], 28.8, F0, S0, 0.4); wall('u', 0.1, 28.8, 39.3, F0, F1 + 0.05, 0.4); wall('u', 3.52, PORTAL[0], 39.3, F0, S0, 0.46, 'pulse', [[PORTAL[1], PORTAL[2], F0 + 3.45]]); wall('u', 3.52, 39.3, u1, F0, SM, 0.46, 'pulse'); wall('u', 15.45, N0, 39.3, F0, S0); wall('u', 15.45, 39.3, u1, F0, SM); // hall 2; the two sides of the first stair, the east one glows blue; the lounge
   wall('u', 21.2, N0, 38, F0, S0); wall('u', 30.82, N0, 38, F0, S0, 1.4); wall('v', 38.02, 21.3, WID, F0, S0); wall('v', 38.02, WID, v1, F0, S0);
   // the upper block: fronts
   const y1 = [F1, S1], y2 = [F2, C2], strip = 18.775, T = 1.15; // strip: the thick wall with the shafts, between the way along the stairs and the rooms in the east
   for (const [lo, hi] of [y1, y2]) { wall('v', 0.21, 0, 3.44, lo, hi, 0.42); wall('v', 0.21, 15.33, WID, lo, hi, 0.42); } wall('v', 0.21, 3.44, 15.33, F1, 14.1, 0.16, 'glass');
-  wall('u', 0.06, 0, 28.8, F1, S1, 0.12, 'glass'); wall('u', 0.06, 28.8, 51, SM, S1, 0.12, 'glass'); wall('u', 0.06, 0, 51, F2, C2, 0.12, 'glass'); wall('u', 31.05, 0, 39.5, F1, S1, 0.12, 'glass'); wall('u', 31.05, 39.5, 51, FM, S1, 0.12, 'glass'); wall('u', 31.05, 0, 51, F2, C2, 0.12, 'glass'); wall('v', 51.3, 0, WID, SM, C2, 0.6);
+  wall('u', 0.06, 0, 28.8, F1, S1, 0.12, 'glass'); wall('u', 0.06, 28.8, 51, F1, S1, 0.12, 'glass'); wall('u', 0.1, 39.3, 51, SM, F1 + 0.05, 0.4); wall('u', 0.06, 0, 51, F2, C2, 0.12, 'glass'); wall('u', 31.05, 0, 39.5, F1, S1, 0.12, 'glass'); wall('u', 31.05, 39.5, 51, FM, S1, 0.12, 'glass'); wall('u', 31.05, 0, 51, F2, C2, 0.12, 'glass'); wall('v', 51.3, 0, WID, SM, C2, 0.6);
   // 0+
-  wall('v', 45.0, 3.27, 15.85, FM, S1, 1.2, 'stone'); wall('u', 3.51, 28.8, 45.6, FM - 0.7, S1, 0.48, 'stone', doorsOf(['hall3'], 'w')); wall('u', 15.59, 28.8, 45.6, FM - 0.7, S1, 0.52); wall('u', strip, 32.48, 51, FM, F1, T, 'wall', doorsOf(['hall4'], 'w')); wall('u', strip, 39.58, 51, F1, S1, T); wall('v', 39.58, 19.35, WID, FM, S1, 0.12);
+  wall('v', 45.0, 3.27, 15.85, FM - 0.7, S1, 1.2, 'stone'); wall('u', 3.51, 28.8, 45.6, FM - 0.7, SILL, 0.48, 'stone', doorsOf(['hall3'], 'w')); wall('u', 15.59, 28.8, 45.6, FM - 0.7, SILL, 0.52, 'stone'); wall('u', 3.51, 28.8, 44.5, SILL, S1, 0.12, 'glass'); wall('u', 15.59, 28.8, 44.5, SILL, S1, 0.12, 'glass'); wall('u', strip, 32.48, 51, FM, F1, T, 'wall', doorsOf(['hall4'], 'w')); wall('u', strip, 39.58, 51, F1, S1, T); wall('v', 39.58, 19.35, WID, FM, S1, 0.12);
   // the first floor
   wall('u', strip, 0.4, 39.6, F1, S1, T, 'wall', [...doorsOf(['hall6', 'hall5'], 'w'), [21.7, 22.85, F1 + DH]]); wall('v', 16.85, 19.35, WID, F1, S1, 0.2, 'wall', doorsOf(['hall6'], 's')); wall('v', 25.25, 19.35, WID, F1, S1, 0.1, 'wall', doorsOf(['hall5'], 'n'));
-  wall('v', 29.0, 0, 3.27, F1, S1, 0.4); wall('v', 28.9, 3.27, 15.85, F1, S1, 0.16, 'frost', doorsOf(['hall3'], 'n'));
-  wall('u', 15.59, 5.7, 20.4, F1, C2, 0.52, 'square'); // east side of the Square: black, and milky glass above
+  wall('v', 28.9, 3.27, 15.85, F1, S1, 0.16, 'frost', doorsOf(['hall3'], 'n'));
+  wall('v', 6.15, 15.85, 18.2, F1, S1, 0.16); wall('u', 15.59, 5.7, 20.4, F1, C2, 0.52, 'square'); // east side of the Square: black, and milky glass above
   // the second floor
   wall('u', strip, 0.4, 51, F2, C2, T, 'wall', [...doorsOf(['hall9', 'hall11', 'hall7', 'hall10'], 'w'), [21.7, 22.85, F2 + DH]]); wall('v', 11.18, 19.35, WID, F2, C2, 0.15); wall('v', 21.62, 19.35, WID, F2, C2, 0.15); wall('v', 25.25, 19.35, WID, F2, C2, 0.1); wall('v', 35.55, 19.35, WID, F2, C2, 0.1);
-  wall('v', 28.88, 3.3, 15.85, F2, C2, 0.16, 'green'); wall('v', 44.45, 3.3, 15.85, F2, C2, 0.12, 'frost'); wall('u', 3.4, 28.8, 44.5, F2, C2, 0.12, 'frost', doorsOf(['hall8'], 'w')); wall('u', 15.82, 28.8, 44.5, F2, C2, 0.12, 'frost', doorsOf(['hall8'], 'e')); }
+  wall('v', 28.88, 3.3, 15.85, F2, C2, 0.16, 'green'); wall('v', 44.45, 3.3, 15.85, F2, C2, 0.12, 'frost'); wall('u', 3.4, 28.84, 44.5, F2, C2, 0.12, 'frost', doorsOf(['hall8'], 'w')); wall('u', 15.82, 28.84, 44.5, F2, C2, 0.12, 'frost', doorsOf(['hall8'], 'e')); }
 export const WALLS = W;
 
 // ---- glass rails, 1.1 m high: [from, to, floor]
 export const RAILS = [
+  [[28.86, 0.12], [28.86, 3.27], F1],                                                                                   // over the first stair
   [[2.6, 3.6], [2.6, 15.35], F2], [[0.43, 3.6], [2.6, 3.6], F2], [[0.43, 15.35], [2.6, 15.35], F2],                   // the void behind the great window
   [[5.7, 3.6], [5.7, 15.35], F2], [[5.7, 3.6], [20.4, 3.6], F2], [[20.4, 3.6], [20.4, 5.23], F2],                   // over the Square
   [[17.42, 15.85], [17.42, 18.2], F2],                                                                                   // the third stair
@@ -119,7 +120,7 @@ export const BOARDS = [HALL3, HALL1].flatMap(H => H.edge.flatMap((e, i) => { con
 // ---- what stands closed: [u from, to, v from, to, foot, head]
 export const CLOSED = {
   lab: [N0, 30.5, -16.2, -12.45, F0, S0], stair: [39.3, 42, 0.3, 3.3, F0, SM], core: [N0, 32.4, 15.35, 21.2, F0, S0], plant: [38, 42, 21.2, 44.8, F0, SM], back: [32.4, 42, 15.35, 21.2, F0, SM], // ground floor: way to the Teaching Lab, room behind the desk, lift and toilets, plant and kitchen
-  mass: [6.07, 11.09, 15.33, 19.35, F1, S1 - 0.6], toilets: [16.95, 21.7, 18.2, 29.3, F1, S1], lift1: [22.85, 25.2, 18.2, 23.1, F1, S1], flight1: [23.7, 25.2, 24.2, 29.3, F1, S1], lift2: [22.85, 25.2, 18.2, 23.1, F2, C2], flight2: [23.7, 25.2, 24.2, 29.3, F2, C2],
+  mass: [6.07, 11.09, 15.6, 18.3, F1, 10.5], toilets: [16.95, 21.7, 18.2, 29.3, F1, S1], lift1: [22.85, 25.2, 18.2, 23.1, F1, S1], flight1: [23.7, 25.2, 24.2, 29.3, F1, S1], lift2: [22.85, 25.2, 18.2, 23.1, F2, C2], flight2: [23.7, 25.2, 24.2, 29.3, F2, C2],
   seats: [SEATS.line[0], SEATS.back, 5.0, 15.33, F1 - 0.2, F1 + 0.1],
 };
 
@@ -135,7 +136,7 @@ export const inR = (r, u, v) => u >= r[0] && u <= r[1] && v >= r[2] && v <= r[3]
 const any = (list, u, v) => { for (const r of list) if (inR(r, u, v)) return true; return false; };
 export const inWing = (u, v) => { const w = WING; return u > w.u0 && u < w.u1 && v > w.v0 && v < w.v1 && !(u > w.notch[0] && v < w.notch[1]); }; // on the ground floor
 export const inBlock = (u, v) => u > 0 && u < LEN && v > 0 && v < WID;
-export const OUTLINE = [[10.95, -16.2], [10.95, 0], [0, 0], [0, WID], [10.95, WID], [10.95, 44.8], [42, 44.8], [42, WID], [LEN, WID], [LEN, 0], [42, 0], [42, -12.65], [30.5, -12.65], [30.5, -16.2]];
+export const OUTLINE = [[10.95, -16.2], [10.95, 0], [0, 0], [0, WID], [10.95, WID], [10.95, 44.65], [42, 44.65], [42, WID], [LEN, WID], [LEN, 0], [42, 0], [42, -12.65], [30.5, -12.65], [30.5, -16.2]];
 
 // ---- every floor at a spot, from low to high, as [height, underside]. The first is the ground: indoors the ground floor, under the jutting ends the square and the road
 export function levels(u, v, out) {

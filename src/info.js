@@ -85,7 +85,8 @@ export const PLACES = {
   pulse: {
     name: 'Pulse', full: 'Pulse, education building',
     lines: [
-      'Opened in 2018 as an energy-neutral teaching building, wrapped in timber slats.',
+      'Opened in 2018 as an energy-neutral teaching building: a long metal box that rests on a glass ground floor and juts out over the square.',
+      'Walk in: food and a lounge behind the glass, a glowing blue stair, timber seats to sit on up to the second floor, and eleven halls.',
     ],
   },
   appsci: {
