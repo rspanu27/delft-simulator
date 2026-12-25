@@ -8,6 +8,7 @@ import { walker } from './walk.js';
 export async function run(T, { wander = 1200 } = {}) {
   const { HALL, MAIN, PLUS, FIRST, MEZZ, DECK, TRIB, WAYS } = K, R = T.landmarks.byKey.bk.res, W = walker(T, R, HALL - MAIN), { bad } = W, H = HALL, M = MAIN, F = FIRST, L = TRIB.lv, down = p => (p[2] === undefined ? p : [p[0], p[1], p[2] - MAIN]);
   const walk = (name, from, pts) => W.walk(name, down(from), pts.map(down)), there = (name, from, pts) => { walk(name, from, pts); const back = [from, ...pts].reverse(); walk(`${name}, back`, back[0], back.slice(1)); }, o = [], low = (a, b) => K.levels(a, b, o)[0]?.[0];
+  for (const p of T.people.pool) T.people.retire(p); // a student standing in a doorway is not a wall
   for (const w of WAYS) { const at = ([a, b]) => [a, b, a > 94 || b < 4 || b > 49 ? undefined : low(a, b)]; walk(`the students' way ${w.id}`, [...w.line[0], low(...w.line[0]) ?? 0], w.line.slice(1).map(at)); const l = [...w.line].reverse(); walk(`the students' way ${w.id}, back`, [...l[0], low(...l[0]) ?? 0], l.slice(1).map(at)); }
   // the street and its shops, the corridors round the orange hall
   there('bookshop', [16.1, 14.4, M], [[16.1, 11.6, M], [14.4, 10.4, M], [14.2, 7.6, M], [18, 5.6, M], [18, 7.9, M], [22.2, 7.6, M], [23.6, 8.6, M], [23.6, 11.4, M], [21.9, 11.7, M], [21.9, 14.4, M]]);
