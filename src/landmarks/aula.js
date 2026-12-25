@@ -25,7 +25,7 @@ const { at, H0, LOW: L0, M1, F1, M2, F2, G2 } = Q;
 const CONC = '#aba294', CONC_L = '#b9b1a3', CONC_D = '#9a9184', FIN = '#959790', RUST = '#8f4a30', RUST_L = '#a4583a', RUST_D = '#7c3f2a', SLATE = '#3d4147', DARK = '#26292c', GLOW = '#ffe2ac';
 const A = Q.FRAME.u, T = Q.FRAME.v; // the s axis (toward Mekelweg), the t axis
 // the students' way through the hall and the restaurant, as [s, t]: in under the auditorium, out toward the Library
-export const WALKWAY = [[81, -0.55], [77.4, -0.3], [73.3, -0.2], [70, 0.4], [66, 1.2], [62, 1.6], [56, 3], [50, 4], [44, 4.1], [40.2, 4.1], [37.2, 3.8], [33.6, 3.7], [30, 3.6], [26.4, 0.2], [20, 0], [16.6, 0], [12.4, 0], [8.4, 0], [3.4, 0.1]];
+export const WALKWAY = [[81, -0.55], [77.4, -0.3], [73.3, -0.2], [70, 0.4], [66, 1.2], [62, 1.6], [56, 3], [50, 4], [44, 4.1], [40.2, 4.1], [37.2, 3.8], [33.6, 3.7], [30, 3.6], [26.4, 0.2], [20, 0], [16.6, 0], [12.4, 0], [8.4, 0], [4.4, 0.1], [0.5, 0.2]];
 
 export default function aula({ building, solidMat, coarse = false }) {
   const y0 = building.base, C = [], S = [], G = [], O = [], GL = [], M = []; // concrete, plain, glass seen from far away, windows you never look through, clear glass from near by, signs
