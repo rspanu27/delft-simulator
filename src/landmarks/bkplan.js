@@ -11,6 +11,7 @@ export const FRAME = { o: [-250, -725], u: [0.6402, -0.7682], v: [0.7682, 0.6402
 export const HALL = 0.06, MAIN = 0.9, PLUS = 3.875, FIRST = 6.85, MEZZ = 10.2; // the glass halls, the street, the landing between, the first floor, the gallery in the library
 export const C0 = 6.3, C1 = 13.4, CM = 9.85;            // the ceilings under the first floor, above it, and under that gallery
 export const DECK = 3.92, DECK_LOW = 3.35;             // the work decks in the model hall, and the underside of their beams
+export const HOUSE = { low: 4.7, high: 7 };            // the old boiler house: its low parts and the big room
 export const ROOF = { frame: 10.9, deck: 12.75, top: 13.6 }; // the glass halls: the underside of the steel frame, of the roof on it, the top edge of the glass
 // the outside, from the same section: two metres taller than bkcity.js had it. Windows below and above, frieze, cornice, the strip of windows, the edge of the roof
 export const FRONT = { G0: 2.2, G1: 6.25, U0: 8.2, U1: 12.3, FRIEZE: 13.45, CORNICE: 14.1, STRIP: 15.6, EAVE: 15.77, RISE: 5.95, PYRAMID: 9.2, BAY: 15.7, CUPOLA: 26.5 };
@@ -24,8 +25,8 @@ export const ROOMS = {
   lobbyE: [36.85, 48.05, 13.35, 22.15], sideE: [45.15, 48.05, -15.45, 12.85], front: [45.15, 94.3, -15.45, -12.5], expo: [82.5, 94.1, -12.5, 22.0],
   lobbyW: [-34.3, -26.65, 13.15, 22.05], sideW: [-38.0, -34.6, 13.15, 22.05], berlage: [-42.1, -38.9, 13.95, 27.6],
 };
-export const SOUTH = [-19.4, 29.7, 17.1, 49.6], EAST = [48.7, 81.8, -11.75, 16.75]; // the model hall and the orange hall
-export const NECK = [-1.9, 12.4, 49.1, 53.4], KETEL = [-11.7, 22.4, 53.4, 78.6];     // the restaurant in the old boiler house, and its front part that reaches into the model hall
+export const SOUTH = [-19.4, 29.7, 17.1, 49.6], EAST = [48.7, 81.8, -11.6, 16.75]; // the model hall and the orange hall
+export const NECK = [-2, 12.7, 49.1, 53.4], KETEL = [-11.7, 22.4, 53.4, 78.6];     // the restaurant in the old boiler house, and its front part that reaches into the model hall
 export const BAY = [-3.2, 12.9, 0.8, 18.3];
 
 // ---- stairs: a box, the way up along 'a' or 'b' from one end to the other, the height it starts at, how many steps, how
@@ -41,7 +42,7 @@ export const STAIRS = {
   w1: st([...W.l, ...W.b], 'b', 16.4, 20.0, MAIN, MAIN + R12, 12), w2: st([-32.0, -28.7, ...W.back], 'a', -28.7, -32.0, MAIN + R12, MAIN + 2 * R12, 12, true), w3: st([...W.r, ...W.b], 'b', 20.0, 16.4, MAIN + 2 * R12, FIRST, 12, true),
   deckE1: st([19.6, 25.6, 21.05, 22.35], 'a', 19.6, 25.6, HALL, DECK, 21, true), deckE2: st([19.6, 25.6, 44.2, 45.5], 'a', 19.6, 25.6, HALL, DECK, 21, true),
   deckW1: st([-15.4, -9.4, 21.05, 22.35], 'a', -9.4, -15.4, HALL, DECK, 21, true), deckW2: st([-15.4, -9.4, 44.2, 45.5], 'a', -9.4, -15.4, HALL, DECK, 21, true),
-  corridor: st([68.4, 69.45, -11.75, -10.35], 'b', -10.35, -11.75, HALL, MAIN, 5),   // from the orange hall up to the front corridor
+  corridor: st([68.3, 69.6, -11.6, -10.2], 'b', -10.2, -11.6, HALL, MAIN, 5),   // from the orange hall up to the front corridor
   coffee: st([84.2, 86.6, 14.35, 15.6], 'b', 14.35, 15.6, MAIN, MAIN + 0.8, 5),       // onto the raised floor of the coffee bar
   lib1: st([7.7, 8.9, 2.6, 3.9], 'b', 3.9, 2.6, FIRST, FIRST + 1.15, 7), lib2: st([9.0, 10.2, 2.6, 5.0], 'b', 2.6, 5.0, FIRST + 1.15, MEZZ, 13, true), // GUESS: how far along the library it stands
 };
@@ -80,51 +81,57 @@ export const tribuneAt = (a, b, out) => { // every floor there, from low to high
   return true;
 };
 
-// ---- walls: [along 'a' or 'b', where, from, to, thickness, low, high, look, openings]. An opening: [from, to, low, high, kind];
-// kinds: door (open, you walk through), glass (you look through), shut (a closed door)
+// ---- walls. w(along 'a' or 'b', where its middle runs, from, to, thickness, low, high, [the side toward the smaller number, the
+// other side], openings). A side: what you see of it from indoors, or null where bkcity.js draws the outside (brick, stone).
+// An opening: [from, to, low, high, kind, lights]. Kinds: door (open, you walk through), glass (you look through; lights: so
+// many panes with posts between), blind (a window that is only seen from outside), shut (a closed door)
+export const PANE = 1.02, POST = 0.37, ONE = 1.3, span = k => (k > 1 ? k * PANE + (k - 1) * POST : ONE); // the windows: one light among more, the post between them, a single one
 const w = (axis, at, from, to, t, lo, hi, look, holes = []) => ({ axis, at, from, to, t, lo, hi, look, holes });
-const win = (m, wide = 2.3, lo = FRONT.G0, hi = FRONT.G1) => [m - wide / 2, m + wide / 2, lo, hi, 'glass'], win1 = (m, wide = 2.3) => win(m, wide, FRONT.U0, FRONT.U1);
-const door = (p, q, h = 2.4, y = MAIN) => [p, q, y, y + h, 'door'], shut = (p, q, h = 2.4, y = MAIN) => [p, q, y, y + h, 'shut'], look = (p, q, lo = MAIN + 0.9, hi = MAIN + 2.5) => [p, q, lo, hi, 'glass'];
-const STREET_E = [33.6, 27.95, 21.95, 16.05], STREET_W = [-5.55, -11.55, -17.45, -23.35], HALL_E = [11.5, 4.88, -1.9, -8.7], HALL_F = [78.95, 72.3, 65.5, 58.8, 52.05]; // the middles of the windows between the corridors and the halls
+const F = FRONT, win = (m, k = 2, kind = 'glass') => [m - span(k) / 2, m + span(k) / 2, F.G0, F.G1, kind, k], win1 = (m, k = 2, kind = 'glass') => [m - span(k) / 2, m + span(k) / 2, F.U0, F.U1, kind, k];
+const door = (p, q, h = 2.4, y = MAIN) => [p, q, y, y + h, 'door', 0], shut = (p, q, h = 2.4, y = MAIN) => [p, q, y, y + h, 'shut', 0], look = (p, q, lo = MAIN + 0.9, hi = MAIN + 2.5, k = 1) => [p, q, lo, hi, 'glass', k];
+const both = (list, k, kind = 'glass') => list.flatMap(m => [win(m, k, kind), win1(m, k, 'blind')]);
+const STREET_E = [27.95, 21.95, 16.05], STREET_W = [-5.6, -11.55, -17.45], HALL_E = [11.0, 4.9, -1.9, -8.7], HALL_F = [78.95, 72.3, 65.4, 58.8, 52.05], SMALL = [11.0, 8.2, 5.2, 2.2, -0.8, -3.8, -6.7, -9.6]; // the middles of the windows between the corridors and the halls, and of the small ones round the exhibition
+const P = 'plaster', PLY = 'ply', ST = 'steel', HI = F.U1 + 0.1;
 export const WALLS = [
   // the entrance bay: the front with the oak doors, the glass screen, the way into the street on both sides, the doors to the model hall
-  w('a', 4.25, -3.2, 12.9, 0.5, 0, C0, 'plaster', [door(3.85, 5.85, 2.65), look(-1.2, 1.5, 2.9, 4.65), look(8.2, 10.9, 2.9, 4.65)]),
-  w('a', 8.0, -2.82, 12.52, 0.12, MAIN, C0, 'steel', [look(-1.4, 1.5, MAIN + 0.1, 5.6), look(1.9, 3.7, MAIN + 0.1, 5.6), door(3.8, 5.9, 2.4), look(6.0, 8.3, MAIN + 0.1, 5.6), look(8.7, 11.0, MAIN + 0.1, 5.6)]),
-  w('b', 12.7, 4.5, 18.3, 0.36, 0, C0, 'plaster', [door(13.75, 15.85, 3.0), look(11.1, 12.2)]), w('b', -3.0, 4.5, 18.3, 0.36, 0, C0, 'plaster', [door(13.75, 15.85, 3.0), shut(11.1, 12.2), shut(6.5, 7.6)]),
-  w('a', 17.98, -3.2, 12.9, 0.65, 0, FIRST, 'brick', [door(-2.1, 0, 2.6), look(2.0, 7.6, 1.75, 5.9), door(9.8, 11.9, 2.6)]),
+  w('a', 4.25, -3.2, 12.9, 0.5, 0, C0, [null, P], [door(3.85, 5.85, 2.65), look(-1.2, 1.5, 2.0, 3.95, 3), look(8.2, 10.9, 2.0, 3.95, 3)]),
+  w('a', 8.0, -2.82, 12.52, 0.12, MAIN, C0, [ST, ST], [look(-2.7, 0.2, MAIN + 0.1, 5.6, 2), look(0.3, 3.6, MAIN + 0.1, 5.6, 3), door(3.75, 5.95, 2.45), look(3.75, 5.95, MAIN + 2.6, 5.6, 2), look(6.1, 9.4, MAIN + 0.1, 5.6, 3), look(9.5, 12.4, MAIN + 0.1, 5.6, 2)]),
+  w('b', 12.71, 4.5, 18.3, 0.38, 0, C0, [P, P], [door(13.75, 15.85, 3.0)]), w('b', -3.01, 4.5, 18.3, 0.38, 0, C0, [P, P], [door(13.75, 15.85, 3.0)]),
+  w('a', 17.98, -3.2, 12.9, 0.65, 0, FIRST, [P, null], [door(-2.1, 0, 2.6), look(2.0, 7.6, 1.75, 5.9, 5), door(9.8, 11.9, 2.6)]),
   // the street: windows to the model hall on one side, the shops behind plywood on the other
-  w('a', 16.78, 12.9, 36.0, 0.65, 0, FIRST, 'brick', STREET_E.map(m => win(m))), w('a', 16.78, -26.0, -3.2, 0.65, 0, FIRST, 'brick', STREET_W.map(m => win(m))),
-  w('a', 13.05, 12.88, 36.55, 0.2, MAIN, C0, 'ply', [door(15.6, 16.6, 2.3), look(17.7, 18.6, 1.6, 3.3), look(19.4, 20.5), door(21.4, 22.4, 2.3), look(23.2, 24.1), look(25.8, 28.0), shut(28.8, 29.8), look(31.8, 33.0), shut(34.0, 35.0)]),
-  w('a', 13.05, -26.0, -3.18, 0.2, MAIN, C0, 'ply', [shut(-6.0, -4.9), look(-8.1, -7.1), look(-12.7, -9.5, MAIN + 1.0, 3.6), shut(-16.0, -15.0), look(-19.6, -17.0), shut(-22.6, -21.6), look(-25.4, -23.4)]),
-  w('b', 24.7, 4.5, 12.95, 0.3, MAIN, C0, 'plaster'), w('a', 4.25, 12.9, 36.0, 0.5, 0, C0, 'plaster', [15.4, 21.6].map(m => win(m, 4.4))), w('a', 4.25, -26.0, -3.2, 0.5, 0, C0, 'plaster'),
+  w('a', 16.78, 12.9, 36.0, 0.64, 0, FIRST, [P, null], [33.6, ...STREET_E].map(m => win(m))), w('a', 16.78, -26.0, -3.2, 0.64, 0, FIRST, [P, null], [...STREET_W, -23.35].map(m => win(m))),
+  w('a', 13.05, 12.88, 36.55, 0.2, MAIN, C0, [P, PLY], [door(15.5, 16.7, 2.4), look(17.7, 18.6, 1.6, 3.3), look(19.4, 20.5), door(21.3, 22.5, 2.4), look(23.2, 24.1), look(25.8, 28.0), shut(28.8, 29.8), look(31.8, 33.0), shut(34.0, 35.0)]),
+  w('a', 13.05, -26.0, -3.18, 0.2, MAIN, C0, [P, PLY], [shut(-6.0, -4.9), look(-8.1, -7.1), look(-12.7, -9.5, MAIN + 1.0, 3.6), shut(-16.0, -15.0), look(-19.6, -17.0), shut(-22.6, -21.6), look(-25.4, -23.4)]),
+  w('b', 24.7, 4.5, 12.95, 0.3, MAIN, C0, [P, P]), w('a', 4.25, 12.9, 36.0, 0.5, 0, C0, [null, P], [...both([16.2, 22.1], 3), ...both([28.0, 33.6], 3, 'blind')].filter(h => h[2] < C0)), w('a', 4.25, -26.0, -3.2, 0.5, 0, C0, [null, null], [-6.2, -11.9, -17.6, -23.3].map(m => win(m, 3, 'blind'))),
   // the lobby in the east with the free-standing stair, the lift; the corridors round the orange hall
-  w('b', 36.7, 4.5, 17.1, 0.3, 0, C0, 'plaster', [door(14.05, 15.65, 3.4)]), w('b', 36.33, 17.1, 22.4, 0.66, 0, C1, 'brick', [win(19.6, 3.4), win1(19.6, 3.4)]),
-  w('a', 13.1, 36.85, 48.05, 0.5, 0, C0, 'plaster', [door(45.7, 47.5), shut(37.4, 39.3)]), w('a', 22.4, 36.66, 48.05, 0.5, 0, C0, 'plaster', [shut(45.6, 47.3)]),
-  w('b', 48.4, -12.5, 22.4, 0.7, 0, FIRST, 'brick', [door(14.35, 15.5), win(18.25), ...HALL_E.map(m => win(m))]),
-  w('b', 45.0, -15.7, 12.85, 0.3, MAIN, C0, 'plaster', [shut(-8.7, -7.6), shut(-3.8, -2.7), shut(-0.1, 0.9), look(5.0, 7.0), shut(9.4, 10.6)]),
-  w('a', -12.12, 48.05, 82.5, 0.75, 0, FIRST, 'brick', [door(68.4, 69.45), shut(75.1, 76.2), ...HALL_F.map(m => win(m))]), w('a', -15.6, 45.15, 94.6, 0.3, MAIN, C0, 'plaster', [47.6, 56, 62, 69, 74, 81, 86, 92].map(m => shut(m - 0.5, m + 0.5))),
-  w('b', 94.45, -15.45, -12.5, 0.3, MAIN, C0, 'plaster', [shut(-14.9, -13.1)]),
+  w('b', 36.7, 4.5, 17.1, 0.3, 0, C0, [P, P], [door(14.05, 15.65, 3.4)]), w('b', 36.33, 17.1, 22.4, 0.66, 0, C1, [null, P], [win(19.6, 3), win1(19.6, 3)]),
+  w('a', 13.1, 36.85, 48.05, 0.5, 0, C0, [P, P], [door(45.7, 47.5), shut(37.4, 39.3)]), w('a', 22.4, 36.66, 48.05, 0.5, 0, C0, [P, null], [shut(45.6, 47.3)]),
+  w('b', 48.375, -11.6, 22.4, 0.65, 0, FIRST, [P, null], [door(14.3, 15.6), win(18.6), ...HALL_E.map(m => win(m))]),
+  w('b', 45.0, -15.75, 12.85, 0.3, MAIN, C0, [null, P], [shut(-8.7, -7.6), shut(-3.8, -2.7), shut(-0.1, 0.9), shut(5.4, 6.5), shut(9.4, 10.6)]),
+  w('a', -12.05, 48.05, 82.5, 0.9, 0, FIRST, [P, null], [door(68.3, 69.6), shut(75.1, 76.2), ...HALL_F.map(m => win(m))]), w('a', -15.6, 45.15, 94.3, 0.3, MAIN, C0, [null, P], [47.6, 56, 62, 69, 74, 81, 86, 92].map(m => shut(m - 0.5, m + 0.5))),
+  w('b', 94.45, -15.45, -12.5, 0.3, MAIN, C0, [P, null], [shut(-14.9, -13.1)]),
   // the coffee bar and the exhibition
-  w('b', 82.15, -11.75, 22.5, 0.7, 0, FIRST, 'brick', [door(13.05, 14.8, 2.6), ...[18.9, 10.3, 4.6, -1.2, -7.0].map(m => win(m, m > 18 ? 3 : 2.3))]),
-  w('b', 94.6, -12.5, 22.5, 1.0, 0, C0, 'plaster', [door(13.2, 14.85, 2.6), win(19.5, 4.4), win(10.9), win(5.0), win(-0.8), win(-6.6)]), w('a', 22.25, 81.8, 95.1, 0.5, 0, C0, 'plaster', [win(85.3, 4.4), win(91.5, 4.4)]), w('a', -12.3, 94.1, 95.1, 0.5, 0, C0, 'plaster'),
+  w('b', 82.15, -11.6, 22.5, 0.7, 0, FIRST, [null, P], [door(13.0, 14.9, 2.6), win(19.4, 3), ...SMALL.map(m => win(m, 1))]),
+  w('b', 94.6, -12.5, 22.5, 1.0, 0, C0, [P, null], [door(13.1, 14.9, 2.6), win(19.4, 3), ...SMALL.map(m => win(m, 1))]), w('a', 22.25, 81.8, 95.1, 0.5, 0, C0, [P, null], [win(85.3, 3), win(91.5, 3)]), w('a', -12.05, 94.1, 95.1, 0.9, 0, C0, [P, P]),
   // the lobby in the west with the stone stair, the corridor beside it, the foyer of the conference rooms and its door outside
-  w('b', -26.33, 4.5, 22.4, 0.66, 0, C0, 'plaster', [door(13.75, 15.85, 3.0), win(19.4, 2.6)]), w('b', -34.45, 13.15, 22.2, 0.3, MAIN, C0, 'plaster', [door(13.3, 15.9, 3.0)]), w('b', -38.45, 13.0, 28.4, 0.9, 0, C0, 'plaster', [door(13.95, 15.6, 2.6)]),
-  w('a', 13.0, -38.0, -26.65, 0.3, MAIN, C0, 'plaster', [shut(-29.4, -28.0), shut(-33.6, -32.6), shut(-37.1, -35.4)]), w('a', 22.25, -38.0, -26.65, 0.4, MAIN, C0, 'plaster', [shut(-37.1, -35.4)]),
-  w('a', 13.72, -42.4, -38.9, 0.45, 0, C0, 'brick', [door(-41.3, -39.2, 2.6)]), w('b', -42.3, 13.95, 27.6, 0.4, MAIN, C0, 'plaster', [shut(14.0, 15.9), look(18.5, 24.5, MAIN + 0.9, MAIN + 2.6)]), w('a', 27.85, -42.4, -38.9, 0.5, 0, C0, 'brick', [win(-40.5)]),
+  w('b', -26.33, 4.5, 22.4, 0.66, 0, C0, [P, null], [door(13.75, 15.85, 3.0), win(19.5, 3)]), w('b', -34.45, 13.15, 22.2, 0.3, MAIN, C0, [P, P], [door(13.3, 15.9, 3.0)]), w('b', -38.45, 13.0, 28.4, 0.9, 0, C0, [P, P], [door(13.95, 15.6, 2.6)]),
+  w('a', 13.0, -38.0, -26.65, 0.3, MAIN, C0, [null, P], [shut(-29.4, -28.0), shut(-33.6, -32.6), shut(-37.1, -35.4)]), w('a', 22.25, -38.0, -26.65, 0.4, MAIN, C0, [P, null], [shut(-37.1, -35.4)]),
+  w('a', 13.72, -42.5, -38.9, 0.44, 0, C0, [null, P], [door(-41.3, -39.2, 2.6)]), w('b', -42.3, 13.95, 27.6, 0.4, MAIN, C0, [null, P], [shut(14.0, 15.9), look(18.5, 24.5, MAIN + 0.9, MAIN + 2.6, 4)]), w('a', 28.1, -42.5, -38.9, 1.0, 0, C0, [P, null], [win(-40.5)]),
   // the first floor: the corridor over the street with the chairs, the two lobbies, the library
-  w('a', 16.78, 12.9, 36.0, 0.65, FIRST, C1, 'brick', STREET_E.map(m => win1(m))), w('a', 16.78, -26.0, -3.2, 0.65, FIRST, C1, 'brick', STREET_W.map(m => win1(m))), w('a', 17.98, -3.2, 12.9, 0.65, FIRST, C1, 'brick', [0.6, 4.85, 9.1].map(m => win1(m, 3.0))),
-  w('a', 12.8, 12.88, 36.55, 0.2, FIRST, C1, 'plaster'), w('a', 12.8, -26.0, -3.18, 0.2, FIRST, C1, 'plaster', [shut(-14.5, -13.5, 2.4, FIRST)]), w('a', 12.8, -2.82, 12.52, 0.4, FIRST, C1, 'plaster', [door(3.7, 6.0, 2.5, FIRST), look(-2.0, 1.0, FIRST + 0.9, 9.6), look(8.6, 11.6, FIRST + 0.9, 9.6)]),
-  w('b', 12.7, 0.8, 13.0, 0.36, FIRST, C1, 'plaster', [shut(9.0, 10.2, 2.4, FIRST)]), w('b', -3.0, 0.8, 13.0, 0.36, FIRST, C1, 'plaster', [shut(4.6, 6.0, 2.4, FIRST)]), w('a', 1.05, -3.2, 12.9, 0.5, FIRST, C1, 'plaster', [0.15, 4.85, 9.55].map(m => win1(m, 3.0))),
-  w('b', 36.7, 4.5, 17.1, 0.3, FIRST, C1, 'plaster', [door(14.05, 15.65, 2.6, FIRST)]), w('b', -26.33, 4.5, 22.4, 0.66, FIRST, C1, 'plaster', [door(13.75, 15.85, 2.6, FIRST), win1(19.4, 2.6)]),
-  w('a', 13.1, 36.85, 48.05, 0.5, FIRST, C1, 'plaster', [shut(45.7, 47.5, 2.4, FIRST), shut(37.4, 39.3, 2.4, FIRST)]), w('a', 22.4, 36.66, 48.05, 0.5, FIRST, C1, 'plaster', [shut(45.6, 47.3, 2.4, FIRST)]), w('b', 48.4, 12.85, 22.4, 0.7, FIRST, C1, 'brick', [win1(18.25)]),
-  w('b', -34.45, 13.15, 22.2, 0.3, FIRST, C1, 'plaster', [shut(13.9, 15.7, 2.4, FIRST)]), w('a', 13.0, -34.3, -26.65, 0.3, FIRST, C1, 'plaster', [shut(-31.2, -30.2, 2.4, FIRST)]), w('a', 22.25, -34.3, -26.65, 0.4, FIRST, C1, 'plaster'),
+  w('a', 16.78, 12.9, 36.0, 0.64, FIRST, C1, [P, null], [33.6, ...STREET_E].map(m => win1(m))), w('a', 16.78, -26.0, -3.2, 0.64, FIRST, C1, [P, null], [...STREET_W, -23.35].map(m => win1(m))), w('a', 17.98, -3.2, 12.9, 0.65, FIRST, C1, [P, null], [2.95, 4.8, 6.65].map(m => [m - 0.72, m + 0.72, FIRST + 0.75, HI, 'glass', 1])),
+  w('a', 12.8, 12.88, 36.55, 0.2, FIRST, C1, [null, P]), w('a', 12.8, -26.0, -3.18, 0.2, FIRST, C1, [null, P], [shut(-14.5, -13.5, 2.4, FIRST)]), w('a', 12.8, -2.82, 12.52, 0.4, FIRST, C1, [P, P], [door(3.7, 6.0, 2.5, FIRST), look(-2.0, 1.0, FIRST + 0.9, 9.6, 2), look(8.6, 11.6, FIRST + 0.9, 9.6, 2)]),
+  w('b', 12.71, 0.8, 13.0, 0.38, FIRST, C1, [P, null], [shut(9.0, 10.2, 2.4, FIRST)]), w('b', -3.01, 0.8, 13.0, 0.38, FIRST, C1, [null, P], [shut(4.6, 6.0, 2.4, FIRST)]), w('a', 1.05, -3.2, 12.9, 0.5, FIRST, C1, [null, P], [0.15, 4.85, 9.55].map(m => [m - 1.5, m + 1.5, 8.1, 13.2, 'glass', 3])),
+  w('b', 12.71, 17.1, 18.3, 0.38, FIRST, C1, [P, null]), w('b', -3.01, 17.1, 18.3, 0.38, FIRST, C1, [null, P]), // the corner of the bay that stands out into the model hall
+  w('b', 36.7, 4.5, 17.1, 0.3, FIRST, C1, [P, P], [door(14.05, 15.65, 2.6, FIRST)]), w('b', -26.33, 4.5, 22.4, 0.66, FIRST, C1, [P, null], [door(13.75, 15.85, 2.6, FIRST), win1(19.5, 3)]),
+  w('a', 13.1, 36.85, 48.05, 0.5, FIRST, C1, [null, P], [shut(45.7, 47.5, 2.4, FIRST), shut(37.4, 39.3, 2.4, FIRST)]), w('a', 22.4, 36.66, 48.05, 0.5, FIRST, C1, [P, null], [shut(45.6, 47.3, 2.4, FIRST)]), w('b', 48.375, 12.85, 22.4, 0.65, FIRST, C1, [P, null], [win1(18.6)]),
+  w('b', -34.45, 13.15, 22.2, 0.3, FIRST, C1, [null, P], [shut(13.9, 15.7, 2.4, FIRST)]), w('a', 13.0, -34.3, -26.65, 0.3, FIRST, C1, [null, P], [shut(-31.2, -30.2, 2.4, FIRST)]), w('a', 22.25, -34.3, -26.65, 0.4, FIRST, C1, [P, null]),
   // the glass of the halls; two pairs of doors in the orange one, one in the model hall on each side of the restaurant
-  w('a', 16.75, 48.75, 81.8, 0.14, 0, ROOF.top, 'curtain', [door(58.6, 61.2, 2.5, HALL), door(69.2, 71.8, 2.5, HALL)]),
-  w('b', 29.7, 17.1, 49.6, 0.14, 0, ROOF.top, 'curtain'), w('b', -19.4, 17.1, 49.6, 0.14, 0, ROOF.top, 'curtain'), w('a', 49.6, 12.4, 29.7, 0.14, 0, ROOF.top, 'curtain', [door(24.1, 26.3, 2.5, HALL)]), w('a', 49.6, -19.4, -1.9, 0.14, 0, ROOF.top, 'curtain', [door(-16.1, -13.9, 2.5, HALL)]),
+  w('a', 16.75, 48.7, 81.8, 0.14, 0, ROOF.top, 'curtain', [door(58.6, 61.2, 2.5, HALL), door(69.2, 71.8, 2.5, HALL)]),
+  w('b', 29.7, 17.1, 49.6, 0.14, 0, ROOF.top, 'curtain'), w('b', -19.4, 17.1, 49.6, 0.14, 0, ROOF.top, 'curtain'), w('a', 49.6, 12.7, 29.7, 0.14, 0, ROOF.top, 'curtain', [door(24.1, 26.3, 2.5, HALL)]), w('a', 49.6, -19.4, -2, 0.14, 0, ROOF.top, 'curtain', [door(-16.1, -13.9, 2.5, HALL)]), w('a', 49.6, -2, 12.7, 0.14, HOUSE.low - 0.1, ROOF.top, 'curtain'),
   // the restaurant: three openings from the model hall into its green front room, from there into the big room
-  w('a', 49.3, -2.2, 12.7, 0.4, 0, 4.6, 'brick', [door(5.4, 6.8, 2.6, HALL), door(7.2, 8.6, 2.6, HALL), door(9.0, 10.4, 2.6, HALL)]), w('b', 12.55, 49.1, 58.9, 0.3, 0, 4.6, 'brick'), w('b', -2.05, 49.1, 53.6, 0.3, 0, 4.6, 'brick'), w('a', 53.4, -11.9, -2.05, 0.3, 0, 4.6, 'brick', [shut(-10.8, -9.9, 2.4, HALL)]),
-  w('a', 59.0, -11.9, 12.7, 0.3, 0, 6.6, 'plaster', [door(8.9, 10.8, 2.8, HALL), door(3.0, 4.9, 2.8, HALL), look(-3.8, -2.5, HALL + 0.9, HALL + 2.6)]), w('b', -11.75, 53.4, 59.0, 0.3, 0, 4.6, 'brick'),
-  w('b', 14.95, 58.9, 78.8, 0.3, 0, 6.6, 'plaster', [shut(60.9, 62.0, 2.4, HALL), shut(63.2, 64.2, 2.4, HALL)]), w('b', -4.5, 58.9, 78.8, 0.3, 0, 6.6, 'plaster', [look(61.6, 63.4, HALL + 1.0, HALL + 2.6), shut(67.0, 68.0, 2.4, HALL)]), w('a', 78.7, -4.6, 15.1, 0.4, 0, 6.6, 'plaster'), w('a', 59.0, 12.7, 15.1, 0.3, 0, 6.6, 'plaster'),
+  w('a', 49.3, -2, 12.7, 0.4, 0, HOUSE.low - 0.3, [null, P], [door(5.3, 6.8, 2.6, HALL), door(7.15, 8.65, 2.6, HALL), door(9.0, 10.5, 2.6, HALL)]), w('b', 12.55, 49.1, 58.9, 0.3, 0, HOUSE.low - 0.3, [P, null]), w('b', -1.85, 49.1, 53.6, 0.3, 0, HOUSE.low - 0.3, [null, P]), w('a', 53.25, -11.9, -2, 0.3, 0, HOUSE.low - 0.3, [null, P], [shut(-10.8, -9.9, 2.4, HALL)]),
+  w('a', 59.0, -11.6, 12.7, 0.3, 0, HOUSE.low - 0.3, [P, P], [door(8.9, 10.8, 2.8, HALL), door(3.0, 4.9, 2.8, HALL), look(-3.8, -2.5, HALL + 0.9, HALL + 2.6)]), w('b', -11.75, 53.1, 59.0, 0.3, 0, HOUSE.low - 0.3, [null, P], [look(54.6, 57.6, HALL + 1.1, HALL + 3.2, 2)]),
+  w('b', 14.95, 58.9, 78.8, 0.3, 0, HOUSE.high - 0.4, [P, null], [shut(60.9, 62.0, 2.4, HALL), shut(63.2, 64.2, 2.4, HALL)]), w('b', -4.45, 58.9, 78.8, 0.3, 0, HOUSE.high - 0.4, [null, P], [look(61.6, 63.4, HALL + 1.0, HALL + 2.6), shut(67.0, 68.0, 2.4, HALL)]), w('a', 78.8, -4.6, 15.1, 0.6, 0, HOUSE.high - 0.4, [P, null], [1.0, 5.25, 9.5].map(m => look(m - 1.5, m + 1.5, HALL + 1.4, HALL + 3.6, 3))), w('a', 59.0, 12.7, 15.1, 0.3, 0, HOUSE.high - 0.4, [null, P]),
 ];
 // ---- railings and low walls: [a, b, a, b, low, high]
 const box = ([a0, a1, b0, b1], y, h, skip = '') => [['f', a0, b0, a1, b0], ['r', a1, b0, a1, b1], ['b', a0, b1, a1, b1], ['l', a0, b0, a0, b1]].filter(q => !skip.includes(q[0])).map(q => [...q.slice(1), y, y + h]);
@@ -139,13 +146,13 @@ export const RAILS = [
   // the coffee bar's raised floor
   [82.5, 15.6, 84.2, 15.6, MAIN + 0.8, MAIN + 1.8], [86.6, 15.6, 94.1, 15.6, MAIN + 0.8, MAIN + 1.8],
   // the ramps in the orange hall
-  [73.2, 13.0, 81.8, 13.0, HALL, MAIN + 1.0], [48.75, 13.0, 57.8, 13.0, HALL, MAIN + 1.0], [68.4, -11.75, 68.4, -10.35, HALL, MAIN + 0.9], [69.45, -11.75, 69.45, -10.35, HALL, MAIN + 0.9],
+  [73.2, 13.0, 81.8, 13.0, HALL, MAIN + 1.0], [48.75, 13.0, 57.8, 13.0, HALL, MAIN + 1.0], [68.3, -11.6, 68.3, -10.2, HALL, MAIN + 0.9], [69.6, -11.6, 69.6, -10.2, HALL, MAIN + 0.9],
   // the grandstand: along its sides and round its terraces
   [68.2, tb0, 64.42, tb0, HALL, T1 + 1], [68.2, tb1, 64.42, tb1, HALL, T1 + 1], [TB, tb1, 64.42, tb1, T1, T1 + 1], [TB, 2.4, TB, tb1, T1, T1 + 1], [62.92, tb0, 64.42, tb0, T1, T1 + 1],
   [62.92, tb0, 59.62, tb0, T1, T2 + 1], [62.92, 2.4, 59.62, 2.4, T1, T2 + 1], [TB, 2.4, 59.62, 2.4, T2, T2 + 1], [TB, -0.33, TB, 2.4, T2, T2 + 1], [58.12, tb0, 59.62, tb0, T2, T2 + 1],
   [58.12, tb0, 54.82, tb0, T2, T3 + 1], [58.12, -0.33, 54.82, -0.33, T2, T3 + 1], ...box([TB, 54.82, tb0, -0.33], T3, 1, 'r'),
   // the ramp and the landing outside the west door
-  [-64.0, 5.2, -48.5, 5.2, 0, MAIN + 1], [-48.5, 5.2, -39.0, 5.2, 0, MAIN + 1], [-64.0, 7.4, -48.5, 7.4, 0, MAIN + 1], [-48.5, 7.4, -42.4, 7.4, 0, MAIN + 1], [-42.4, 7.4, -42.4, 13.5, 0, MAIN + 1],
+  [-64.0, 5.2, -48.5, 5.2, 0, MAIN + 1], [-48.5, 5.2, -39.0, 5.2, 0, MAIN + 1], [-64.0, 7.4, -48.5, 7.4, 0, MAIN + 1], [-48.5, 7.4, -43.6, 7.4, 0, MAIN + 1], [-43.6, 7.4, -43.6, 13.5, 0, MAIN + 1],
   // the round steps and the ramps beside them; the decks and the stairs up to them
   ...stage(1), ...stage(-1),
   ...DECKS.flatMap(d => box(d, DECK, 1.05)), ...WELLS.flatMap(([a0, a1, b0, b1]) => { const up = a0 > 0 ? a0 : a1; return [[a0, b0, a1, b0, HALL, DECK + 1.05], [a0, b1, a1, b1, HALL, DECK + 1.05], [up, b0, up, b1, DECK, DECK + 1.05]]; }),
@@ -161,16 +168,16 @@ export const COLUMNS = { south: [18.6, 5.1, -8.4].flatMap(a => [22.5, 33.3, 44.1
 
 // ---- parts of the building that stay closed, from the floor to the roof or from one height to another: [a0, a1, b0, b1, low, high]
 export const CLOSED = [
-  [-38.9, -26, 22.45, 74], [-38.9, -26, -28.8, 12.85], [-91.8, -38.9, -24.1, -10.9], [-91.8, -78.7, -25.3, -5.5], [-57, -38.9, -12, -6.6], [-93.6, -81.4, 36.9, 69.9], [-81.4, -38.9, 51.2, 63.4], [-81.4, -66.9, 45.5, 51.2], [-56.4, -42.5, 13.5, 28.6], [-66.3, -56.4, 13.8, 28.3], [-57, -53.5, 7.8, 13.5],
+  [-38.9, -26, 22.45, 74], [-38.9, -26, -28.8, 12.85], [-91.8, -38.9, -24.1, -10.9], [-91.8, -78.7, -25.3, -5.5], [-57, -38.9, -12, -6.6], [-93.6, -81.4, 36.9, 69.9], [-81.4, -38.9, 51.2, 63.4], [-81.4, -66.9, 45.5, 51.2], [-56.4, -42.4, 13.5, 28.6], [-66.3, -56.4, 13.8, 28.3], [-57, -53.5, 7.8, 13.5],
   [-26, -3.2, 4, 12.7], [24.85, 36, 4, 12.7], [12.9, 24.85, 4, 12.7, C0, FRONT.EAVE], [36, 45, -28.8, 12.85], [45, 48.7, -28.8, -15.75], [36, 48.7, 22.65, 61], [48.7, 76.7, 27.5, 42.9], [63.7, 67.3, 22.3, 27.5],
   [48.7, 128.1, -24.2, -15.75], [94.6, 128.1, -15.75, -11.6], [128.1, 141.5, -25.4, -9], [101, 106.4, -11.6, -5.8], [81.8, 95.1, -11.6, 22.5, C0, FRONT.EAVE], [45, 95.1, -15.75, -11.6, C0, FRONT.EAVE],
-  [14.95, 22.6, 53, 79.1, 0, 5.2], [12.7, 14.95, 53, 59, 0, 5.2], [-11.9, -4.5, 59, 79.1, 0, 5.2],
+  [15.05, 22.6, 53.1, 79.1, 0, HOUSE.low], [12.65, 15.05, 53.1, 59, 0, HOUSE.low], [-11.9, -4.55, 59, 79.1, 0, HOUSE.low],
 ].map(q => [...q, 0, FRONT.EAVE].slice(0, 6));
 // the porch: the stone piers of the three arches and the low walls beside the steps
 export const PORCH = [[-3.2, -1.3, 0.8, 4, 0, 4.6], [1.6, 3.4, 0.8, 2.1, 0, 4.6], [6.3, 8.1, 0.8, 2.1, 0, 4.6], [11, 12.9, 0.8, 4, 0, 4.6], [-3.35, -2.7, -1.2, 0.8, 0, 1.3], [12.4, 13.05, -1.2, 0.8, 0, 1.3]];
 
 // ---- outside: the way up to the west door, a ramp and a landing at floor height
-export const RAMP_W = { ramp: [-64.0, -48.5, 5.2, 7.4], top: [-48.5, -39.0, 5.2, 7.4], way: [-42.4, -39.0, 7.4, 13.72] };
+export const RAMP_W = { ramp: [-64.0, -48.5, 5.2, 7.4], top: [-48.5, -39.0, 5.2, 7.4], way: [-43.6, -39.0, 7.4, 13.72] };
 // where you can go in and out: [name, a, b outside, a, b inside]
 export const DOORS = [['main', 4.85, -2, 4.85, 6], ['east', 97, 14.0, 92.6, 14.0], ['west', -66, 6.3, -40.3, 15], ['orange hall', 59.9, 19, 59.9, 14.6], ['orange hall 2', 70.5, 19, 70.5, 14.6], ['model hall, east', 25.2, 52, 25.2, 48], ['model hall, west', -15, 52, -15, 48]];
 export const STEP_E = [95.1, 97.4, 12.4, 15.6]; // GUESS: a stoop with steps in front of the east door
@@ -186,7 +193,7 @@ export function levels(a, b, out) {
     if (tribuneAt(a, b, out)) return out; const c = stairAt(S.corridor, a, b); if (c !== null) { out.push([c, 0]); return out; }
     out.push([b < 13 ? HALL : a > 73.2 ? HALL + (MAIN - HALL) * (a - 73.2) / 8.6 : a < 57.8 ? HALL + (MAIN - HALL) * Math.min(1, (57.8 - a) / 8.7) : HALL, 0]); return out;
   }
-  if (inBox(SOUTH, a, b) && !(b < 18.3 && a > -3.2 && a < 12.9) && !(b > 49.1 && a > -1.9 && a < 12.4)) {
+  if (inBox(SOUTH, a, b) && !(b < 18.3 && a > -3.2 && a < 12.9) && !(b > 49.1 && a > -2 && a < 12.7)) {
     out.push([stageAt(a, b), 0]); let well = false; for (const s of AT_DECK) { const y = stairAt(s, a, b); if (y !== null) { well = true; out.push([y, Math.max(0, y - 0.4)]); } }
     if (!well) for (const d of DECKS) if (inBox(d, a, b)) out.push([DECK, DECK_LOW]); return out;
   }
