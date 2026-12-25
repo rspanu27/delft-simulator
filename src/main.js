@@ -32,7 +32,7 @@ import { createNet } from './net.js';
 import { createSocial } from './social.js';
 import { installTouch } from './touch.js';
 import { installDebug } from './debug.js';
-import { LANDMARKS, buildLandmarks } from './landmarks/index.js';
+import { LANDMARKS, HALLWAYS, buildLandmarks } from './landmarks/index.js';
 import { PLACES } from './info.js';
 import { _t, setLang } from './lang.js';
 import { createGuide } from './guide.js';
@@ -40,12 +40,11 @@ import { SKINS, HAIRS, CLOTHES, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES, BUILDS, 
 import { toPts, inside, area, closest, passageAt, Grid, pathIndex } from './geom.js';
 import { findJunctions } from './junctions.js';
 import { EDGE } from './edgeline.js';
-import { solidMaterial, U } from './look.js';
+import { solidMaterial, nearRooms, U } from './look.js';
 import { buildCourts, GROUNDS } from './sports/courts.js';
 import { createSports } from './sports/index.js';
 import { createEmotes } from './emotes.js';
 import { at as inX, local as toX, HALL } from './landmarks/x.js';
-import { at as inEcho, WALKWAY } from './landmarks/echo.js';
 import { REMOVE_AREAS, REMOVE_BUILDINGS, SIGN_SIDES, SIGN_SPOTS, PATH_WIDTH, PATH_STYLE, X_PAVING, X_WALK, IDE_SQUARE, AULA_FLOOR, EWI_FLOOR, EWI_RACK, BUILDING_HEIGHT, TPM_WALK } from './overrides.js';
 import { buildSurfaces } from './surfaces.js';
 import { createReaders } from './readers.js';
@@ -108,7 +107,7 @@ async function main() {
   for (const p of data.props) if (p[0] === 'rack' && Math.hypot(p[1] - EWI_RACK[0], p[2] - EWI_RACK[1]) < 0.5) [p[1], p[2], p[3]] = [EWI_RACK[2], EWI_RACK[3], 24];
   for (const p of X_PAVING) data.areas.push({ k: 'paving', id: 'x-paving', rings: [p.flatMap(q => inX(...q))] });
   data.areas.push({ k: 'paving', id: 'tpm-walk', rings: [TPM_WALK.flat()] });
-  data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) }, { k: 'hall', w: 3, id: 'echo-hall', p: WALKWAY.flatMap(q => inEcho(...q)) });
+  data.paths.push({ k: 'hall', w: 4, id: 'x-corridor', p: X_WALK.flatMap(q => inX(...q)) }, ...HALLWAYS.map(h => ({ k: 'hall', w: h.w, id: h.id, p: h.line.flat() })));
   data.props = data.props.filter(p => !(p[0] === 'rack' && p[3] >= 600 && Math.hypot(p[1] - 251.7, p[2] + 42.4) < 1)); // the bicycles of Echo stand in its cellar
   for (const b of data.buildings) if (BUILDING_HEIGHT[b.id]) b.h = BUILDING_HEIGHT[b.id];
   const streetMap = await streetFile || { xy: [], edges: [], lines: [], zebra: [], signals: [], yield: [], stops: [], lamps: [], bins: [], post: [], cabinets: [], glass: [] };
@@ -224,8 +223,8 @@ async function main() {
   if (city) { beyond = buildOuter({ outer: city, texture: cityGround, heightAt, coarse: MOBILE }); scene.add(beyond.group); terrain.userData.outer(beyond.texture, beyond.rect); }
   U.uBounds.value.set(...(city ? city.rect : [field.x0, field.z0, field.x0 + field.W, field.z0 + field.D]));
   let edgeToastAt = -1e9, doorToastAt = -1e9;
-  // inside a building you can walk into: the Library, Echo, the corridor of X. No bikes and no rain there
-  const libraryRes = landmarks.byKey.library?.res, echoRes = landmarks.byKey.echo?.res, indoors = (x, z, y) => { const [w, v] = toX(x, z); return (y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || !!libraryRes?.indoors(x, y, z) || !!echoRes?.indoors(x, y, z); };
+  // inside a building you can walk into: the corridor of X, the Library, Echo... No bikes and no rain there
+  const libraryRes = landmarks.byKey.library?.res, halls = landmarks.halls, inHalls = (x, y, z) => halls.some(h => h.indoors(x, y, z)), indoors = (x, z, y) => { const [w, v] = toX(x, z); return (y < HALL.top && w > HALL.w0 && w < HALL.w1 && v > HALL.v0 && v < HALL.v1) || inHalls(x, y, z); };
   const noBikes = () => { const t = performance.now(); if (t - doorToastAt > 6000) { doorToastAt = t; toast(_t(player.mode === 'bike' ? '<b>No bikes indoors.</b> {E} to get off.' : '<b>No bikes indoors.</b> They wait for you outside.')); } };
   const world = { heightAt, grid: buildings.grid, surfaces: landmarks.surfaces, water: cover.wet, trunks: trees.trunks, settings, edge, crowd, door: (x, z, y) => indoors(x, z, y) && !libraryRes?.onLawn(player.pos.x, player.pos.y, player.pos.z), onDoor: () => noBikes(),
     onEdge: () => { const t = performance.now(); if (t - edgeToastAt > 8000) { edgeToastAt = t; toast(_t('<b>Closed here.</b><br>The rest of Delft lies beyond. Campus is the other way.')); } } };
@@ -258,7 +257,7 @@ async function main() {
   const duckSpots = [];
   const addDuck = (id, xz, hint, y) => { if (xz) duckSpots.push({ id, x: xz[0], z: xz[1], y, hint }); };
   addDuck('aula', aulaSpots?.under, 'Under the Aula, where the concrete hangs overhead.');
-  if (lib) { const x = lib[0] - 17, z = lib[1] + 2; addDuck('library', [x, z], 'High on the Library roof.', landmarks.surfaces[0]?.(x, z) ?? undefined); }
+  if (lib) { const x = lib[0] - 17, z = lib[1] + 2; addDuck('library', [x, z], 'High on the Library roof.', libraryRes.surface(x, z) ?? undefined); }
   addDuck('eemcs', freeNear(-70, 0, 30), 'In the shadow of the EEMCS tower.');
   if (echoRec) { const r = echoRec.rings[0]; addDuck('echo', freeNear((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2 - 1.5, 20), 'Sheltering under the roof of Echo.'); }
   addDuck('x', nearPlace('x', -60, 0), 'Doing laps around X.');
@@ -298,8 +297,8 @@ async function main() {
   ].filter(Boolean);
   const people = buildPeople({ router, heightAt, surfaces: landmarks.surfaces, props, ground, crowd, isFree: inPlay, indoors, count: MOBILE ? 6 : 14, fine: !MOBILE });
   scene.add(people.group);
-  const library = landmarks.byKey.library?.res, readers = createReaders({ scene, places: [...(library?.people || []), ...(echoRes?.people || [])], crowd, fine: !MOBILE });
-  for (const s of [...(library?.seats || []), ...(echoRes?.seats || [])]) props.seats.push(s);
+  const library = landmarks.byKey.library?.res, readers = createReaders({ scene, places: halls.flatMap(h => h.people || []), crowd, fine: !MOBILE });
+  props.seats.push(...halls.flatMap(h => h.seats || []));
   const ui = { toldBike: false };
   const challenges = createChallenges({ scene, spots: duckSpots, trials, groundAt: (x, z) => { const s = landmarks.surfaces.map(f => f(x, z)).filter(v => v !== null); return Math.max(heightAt(x, z), ...s); }, audio, toast, state: ui });
   const seen = new Set(challenges.prog.seen || []);
@@ -318,7 +317,7 @@ async function main() {
   const alone = tram.brake; tram.brake = (k, b) => (net.online ? net.send({ t: 'tram', k, b: +b.toFixed(2) }) : alone(k, b)); tram.taken = net.seated;
   let kit = null; // the shirt, shorts and shoes of your football team, over your own look while you play
   const sports = createSports({ scene, crowd, audio, player, net, toast, mobile: MOBILE, host: landmarks.byKey.x?.res.spots?.host, wear: k => { kit = k; applyLook(); } });
-  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, sports, camera, library: { indoors: (x, y, z) => libraryRes?.indoors(x, y, z) || echoRes?.indoors(x, y, z) } });
+  const soundscape = createSoundscape({ audio, player, env, ground, heightAt, buildings, trees, tram, traffic, sports, camera, library: { indoors: inHalls } });
 
   // ---- UI helpers
   function toast(html, onTap) {
@@ -663,7 +662,7 @@ async function main() {
     const fc = window.toolkit?.freeCam; // debug: { pos: [x, y, z], at: [x, y, z] }
     if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.at); }
     const focus = state === 'play' ? player.pos : camera.position;
-    library?.update(camera.position); echoRes?.update(camera.position, state === 'play' ? player.pos : null, dt); if (state === 'play') readers.update(dt, player.pos, camera.position);
+    nearRooms(camera.position.x, camera.position.z); for (const h of halls) h.update?.(camera.position, state === 'play' ? player.pos : null, dt); if (state === 'play') readers.update(dt, player.pos, camera.position);
     if (env.rain.visible && indoors(camera.position.x, camera.position.z, camera.position.y)) env.rain.visible = false;
     let company = 0; for (const p of net.peers.values()) if (p.d < 150) company++; // with players around there are fewer students
     people.update(dt, focus, hour, player.pos, Math.max(MOBILE ? 1 : 3, (MOBILE ? 6 : 14) - company));

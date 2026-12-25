@@ -4,6 +4,11 @@
 // Parts: counts, steps, library, echo, bikes, crossings, roof, aula, edge, clear, walls, bench, clothes, map, emotes, sports. Each returns { ok, fails, info }.
 export const PARTS = ['counts', 'steps', 'library', 'echo', 'bikes', 'crossings', 'roof', 'aula', 'edge', 'clear', 'walls', 'bench', 'clothes', 'map', 'emotes', 'sports'];
 
+// the buildings you can walk into. key: the landmark; walk: its routes; box and shut: see inside() in walk.js
+const INSIDE = {
+  echo: { key: 'echo', walk: './echo_walk.js', box: [-4, 94, -4, 40], shut: [[60, 20], [10, 20]] },
+};
+
 export async function smoke(part) {
   const T = window.toolkit, fails = [], info = {};
   const check = (ok, msg) => { if (!ok) fails.push(msg); };
@@ -73,11 +78,9 @@ export async function smoke(part) {
       check(low > -0.3, `fell ${low.toFixed(2)} m through the lawn by the cone`); T.step(5);
     }
   }
-  if (part === 'echo') { // through every room, up and down every stair of Echo (tools/echo_walk.js); the students' way through its hall is free, and time trials stay outside
-    const r = await (await import('./echo_walk.js')).run(T); info.sank = r.deep; for (const b of r.bad) check(false, b);
-    const R = T.landmarks.byKey.echo.res, W = (await import('/src/landmarks/echo.js')).WALKWAY, E = await import('/src/landmarks/echoplan.js'); let shut = 0; for (let i = 1; i < W.length; i++) for (let k = 0; k <= 10; k++) if (!T.isFree(...R.at(W[i - 1][0] + (W[i][0] - W[i - 1][0]) * k / 10, W[i - 1][1] + (W[i][1] - W[i - 1][1]) * k / 10))) shut++; check(!shut, `the way through the hall is blocked at ${shut} spots`);
-    check(!T.trials.some(t => t.points.some(([x, z]) => R.indoors(x, R.floor + 1, z))), 'a time trial leads through Echo'); check(!T.isFree(...R.at(60, 20)) && !T.isFree(...R.at(10, 20)), 'things may be put down inside Echo');
-    let high = 0, spot = null; for (let u = -4; u < E.LEN + 14; u += 0.25) for (let v = -4; v < E.WID + 4; v += 0.25) { const [x, z] = R.at(u, v); if (!T.isFree(x, z)) continue; P.travel(x, z); if (P.pos.y > Math.max(T.heightAt(x, z), R.floor + E.F0) + 0.15) { high++; spot = [u, v]; } } check(!high, `the map puts you on top of something at ${high} spots, such as ${spot}`); T.step(5);
+  if (INSIDE[part]) { // a building you can walk into: every room, up and down every stair, and what holds for all of them (tools/walk.js)
+    const { inside } = await import('./walk.js'), { HALLWAYS } = await import('/src/landmarks/index.js'), o = INSIDE[part], R = T.landmarks.halls.find(h => h === T.landmarks.byKey[o.key]?.res || h.name === o.key);
+    for (const b of await inside(T, R, { ...o, run: (await import(o.walk)).run, lines: HALLWAYS.filter(h => h.id.startsWith(o.key + '-')).map(h => h.line) })) check(false, b);
   }
   if (part === 'bikes') { // a bike stops at the doors of the Library, of Echo and of X, can turn round there, and does not appear indoors
     const X = await import('/src/landmarks/x.js'), res = T.landmarks.byKey.library.res, fr = res.spots.frame, echo = T.landmarks.byKey.echo.res, inEcho = () => echo.indoors(P.pos.x, P.pos.y, P.pos.z), down = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c })), inX = () => { const [w, v] = X.local(P.pos.x, P.pos.z); return w > 0 && w < X.HALL.w1 && v > X.HALL.v0 && v < X.HALL.v1; };

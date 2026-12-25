@@ -4,13 +4,15 @@
 //   solids   extra collision blocks { rings, base, top } (the Library cone, the Aula's raised box)
 //   hollow   the footprint itself stops nobody, only the solids do (on columns, or drawn part by part)
 //   surface  (x, z) => height or null: walkable ground over the footprint (the Library's grass roof)
+// and for a building you can walk into also: indoors(x, y, z) (is this spot inside?), update(camera, player or null, dt),
+// seats and people (inside.js makes them).
 import * as THREE from 'three';
 import { solidMaterial } from '../look.js';
 import { hollow } from '../geom.js';
 import eemcs from './eemcs.js';
 import library from './library.js';
 import aula from './aula.js';
-import echo from './echo.js';
+import echo, { at, WALKWAY } from './echo.js';
 import x, { culture } from './x.js';
 import ide from './ide.js';
 import citg from './citg.js';
@@ -70,8 +72,14 @@ export const LANDMARKS = {
   w44384223: { key: 'ridge', build: ridge },
 };
 
+// The ways through buildings you can walk into: students take them like any other path. Points lie more than 2.5 m apart
+// (route.js skips one that is closer), with a straight run up to each door.
+export const HALLWAYS = [
+  { id: 'echo-hall', w: 3, line: WALKWAY.map(q => at(...q)) }, // Echo,
+];
+
 export function buildLandmarks(records, heightAt, coarse = false) {
-  const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], stairs = [], byKey = {};
+  const solidMat = solidMaterial(), group = new THREE.Group(), built = [], solids = [], surfaces = [], stairs = [], halls = [], byKey = {};
   for (const rec of records) {
     const L = LANDMARKS[rec.id];
     if (!L) continue;
@@ -84,6 +92,7 @@ export function buildLandmarks(records, heightAt, coarse = false) {
       for (const s of res.solids || []) solids.push(s);
       if (res.surface) { rec.walkable = true; surfaces.push(res.surface); }
       if (res.steps) stairs.push(res.steps); // stairs up to a door: the building itself stays closed
+      if (res.indoors) halls.push(res);
       if (!L.part) byKey[L.key] = { rec, res };
       built.push(L.key);
     } catch (e) { console.warn(`landmark ${L.key} (${rec.id}) failed to build:`, e); }
@@ -91,5 +100,5 @@ export function buildLandmarks(records, heightAt, coarse = false) {
   surfaces.push(...stairs);
   let triangles = 0, drawCalls = 0;
   group.traverse(o => { if (o.isMesh) { drawCalls++; const g = o.geometry; triangles += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
-  return { group, solids, surfaces, byKey, stats: { landmarks: built, drawCalls, triangles: Math.round(triangles) } };
+  return { group, solids, surfaces, halls, byKey, stats: { landmarks: built, drawCalls, triangles: Math.round(triangles) } };
 }
