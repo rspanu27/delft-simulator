@@ -67,6 +67,12 @@ WASD walk (steer the bike), Shift run / pedal hard, Space jump or stand up, mous
   square to the terrace, and you can get in and out there too. Walls, doors, floors and stairs come from the drawings
   in the building's conservation plan (`src/landmarks/aulaplan.js`); what you see and what stops you are made from the
   same lists. Check: `smoke('aulahall')`.
+- **Inside Pulse** (`src/landmarks/pulsehall.js`): in from the square by the revolving door, past the food market to the
+  lounge under the sloping belly of the big lecture hall and out again on the service road; or up the stair beside the
+  glowing blue wall to the half floor "0+", the coffee corners, the timber seats of the Square and eleven halls. The
+  first floor and "0+" follow the architects' plan; the other floors come from the section, the room pages and
+  photographs, and `src/landmarks/pulseplan.js` says which parts are a guess. The long box outside (`src/landmarks/pulse.js`) juts out
+  11 m over the square and spans the service road. Check: `smoke('pulse')`.
 - **X and its sports grounds:** walk through the hall of X (`src/landmarks/x.js`) to the courts behind it
   (`src/sports/courts.js`) and play tennis, beach volleyball or football. Students play when you do not.
   `tools/games.js` plays the games by itself as a check.
