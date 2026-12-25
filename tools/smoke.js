@@ -143,6 +143,7 @@ export async function smoke(part) {
   }
   // the big map: the whole campus is on it, it zooms and moves under the hand, a click lands where you point, and nothing else in the game zooms along
   if (part === 'map') {
+    const auto = T.settings.quality; T.settings.quality = 'high'; // on 'auto' a slow moment lowers the sharpness by itself, which has nothing to do with the map
     const M = T.map, B = document.getElementById('bigmap'), panel = document.getElementById('panel-map'), opened = () => !panel.classList.contains('hidden'), tick = ms => new Promise(r => setTimeout(r, ms));
     const key = code => dispatchEvent(new KeyboardEvent('keydown', { code })), open = () => { T.setState('play'); if (opened()) key('KeyM'); key('KeyM'); }, rect = () => B.getBoundingClientRect(), W = (x, y) => M.bigToWorld(x, y);
     const V = (x, z) => { const r = rect(), o = W(0, 0), u = W(r.width, 0), v = W(0, r.height), f = (p, n) => ((x - o[0]) * (p[0] - o[0]) + (z - o[1]) * (p[1] - o[1])) / ((p[0] - o[0]) ** 2 + (p[1] - o[1]) ** 2) * n; return [f(u, r.width), f(v, r.height)]; }; // metres to the map
@@ -165,6 +166,7 @@ export async function smoke(part) {
     check(tried > 5, 'too few places to travel to'); check(!far.length, `travelled wrong: ${far.join('; ')}`); if (opened()) key('KeyM'); T.setState('play'); T.step(4);
     check(others() === before, `something else zoomed along: ${before} ${others()}`); const z0 = st.zoom; document.getElementById('view').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); check(st.zoom > z0, 'the wheel no longer moves the camera'); st.zoom = z0;
     check(!window.__errors?.length, `errors: ${window.__errors}`); info.map = { whole: +whole.toFixed(3), tried };
+    T.settings.quality = auto;
   }
   // nothing may stand in a road, on a cycle path or on a footpath: walk all of them, across their full width
   if (part === 'clear') {
