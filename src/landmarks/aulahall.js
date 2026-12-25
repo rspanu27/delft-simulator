@@ -180,7 +180,7 @@ export function buildInside({ frame, y0, coarse = false }) {
     for (let s = 5.2, i = 0; s < 57.8; s += 1.55, i++) for (const [lo, hi] of s > 36.3 ? [[F1, 8.6], [F2, 12.3]] : s > 31 ? [[s > 30.3 ? F1 : MID, 7.2], [MID, 12.3]] : s > 25 && s < 30.4 ? [[slope(Q.STAIRS[6], s, 30.25, 25.14), 12.3]] : [[s < 14.4 ? F2 : MID, 12.3]]) if (s < 42.9 || s > 57.8 || lo > F2 - 0.1) I.box(s, (lo + hi) / 2, 29.68 * k, 0.12, hi - lo, 0.34, WOOD, 4);
     under(rg([[57.9, 22.0], [57.9, 29.75], [4.55, 29.75], [4.55, 25.85], [36.3, 25.85], [40.2, 21.9]], k), 12.3, '#d6d3ca', 0); for (let s = 6.5; s < 42; s += 3.7) lampRow(s, 27.9 * k, 12.28, 2.2);
     // the box in the corridor, notices, the way to the halls
-    sign('Lecture halls', 0.3, 40.0, F1 + 2.5, 21.6 * k, 1, 0, { color: '#ffffff' }); I.box(39.0, F1 + 1.0, 28.9 * k, 2.4, 0.42, 0.6, BLACK, 7); I.box(39.0, F1 + 0.6, 28.9 * k, 2.2, 0.36, 0.5, BLACK); block(rect(37.8, 40.2, 28.6 * k, 29.2 * k), F1, F1 + 1.2);
+    sign('Lecture halls', 0.19, 40.25, F1 + 2.4, 21.27 * k, 1, 0, { color: '#ffffff' }); I.box(39.0, F1 + 1.0, 28.9 * k, 2.4, 0.42, 0.6, BLACK, 7); I.box(39.0, F1 + 0.6, 28.9 * k, 2.2, 0.36, 0.5, BLACK); block(rect(37.8, 40.2, 28.6 * k, 29.2 * k), F1, F1 + 1.2);
     B.block(rg([[19.2, 20.0], [19.2, 25.4], [13, 25.4], [13, 23]], k), F1, 7.2, null); I.box(24.7, F1 + 0.9, 25.2 * k, 1.6, 1.8, 0.4, '#5c6166'); block(rect(23.9, 25.5, 25.0 * k, 25.45 * k), F1, F1 + 1.8);
   }
 
@@ -268,9 +268,9 @@ export function buildInside({ frame, y0, coarse = false }) {
 
   // ================= put together: three meshes, with the material above
   R0.finish([Q.REST.s0, Q.ENTRY.outer, -18.35, 18.35]); { const m = material([Q.REST.s0, Q.ENTRY.outer, -18.35, 18.35]); m.uniforms.uBase = { value: y0 }; for (const o of group.children) if (o.name === 'aula-walls' || o.name === 'aula-inside') o.material = m; }
-  // light for people: boxes that stay inside the walls
+  // light for people: boxes that stay inside the walls, over the concrete of the bowl and under the roof
   const lit = (s0, s1, v, lo, hi, side, lamp, top = 0) => lightRoom({ frame, box: [s0, s1, -v, v], y: [y0 + lo, y0 + hi], side, top, lamp, warm: 0.85 });
-  lit(40.3, 70, 18.2, 0.05, 15.4, 0.9, 0.8, 0.1); lit(10.2, 40.3, 25.4, 0.05, 13, 0.5, 0.82); lit(14, 57.8, 29.5, 7.95, 13, 0.9, 0.8); lit(70.4, 97, 13.9, 6.03, 18.9, 0, 0.9); lit(70, 98, 17.3, 8.7, 18.9, 0, 0.9);
+  lit(40.3, 70, 18.2, 0.05, 14, 0.9, 0.8, 0.1); lit(10.2, 40.3, 25.4, 0.05, 13, 0.5, 0.82); lit(14, 57.8, 29.5, 7.95, 13, 0.9, 0.8); lit(70.4, 97, 11.7, 6.03, 14, 0, 0.9); lit(70, 98, 17.3, 8.12, 14, 0, 0.9);
 
   // ================= the floors under your feet
   const list = [], uvs = (x, z) => uv(x, z), inside0 = (s, v, h) => (s >= 70.2 ? (s < 74.75 && v < 7.05 && h < 4.7) || (s < 75.95 && v > 18.8 && v < 22.05 && h > 9.5) || (h > 5.5 && (Q.inAud(s, v) || (s < 78 && v < 7.1))) : s > 40.2 ? (v < 18.35) || (s < 57.9 && v < 29.75 && h > 4.3) || (v < 22.05 && h > 9.0) : s > 10.1 ? v < 25.7 || (v < 29.75 && h > 4.3 + (s > 31.2 ? 0 : 3.2)) : (v < 25.4 && s > 1.1 && h > (s > 4.9 ? 7 : 9.0)) || (s > 4.6 && v < 29.75 && h > 9.0));
