@@ -57,6 +57,7 @@ export const noiseTex = (() => {
   return t;
 })();
 
+const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4());
 // Shared uniforms: every material spreads these in. env.js updates the values each frame.
 export const U = {
   uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }, uSunTint: { value: new THREE.Vector3(1, 0.97, 0.92) },
@@ -74,8 +75,24 @@ export const U = {
   uHall: { value: new THREE.Vector4(0, 0, 1, 0) }, uHallBox: { value: new THREE.Vector4(1e6, 1e6, 0, 0) }, // the corridor of X (landmarks/x.js): origin and axis, and w0, w1, v0, v1
   uLib: { value: new THREE.Vector4(1e6, 1e6, 1, 0) }, uLibY: { value: 0 }, // the hall of the Library (landmarks/libraryhall.js): its corner and axis, and the ground there
   uEcho: { value: new THREE.Vector4(1e6, 1e6, 1, 0) }, uEchoY: { value: 0 }, // Echo (landmarks/echoplan.js): its north-west corner and long axis, and the ground there
+  uRooms: { value: 0 }, uRoomAt: { value: vec4s(12) }, uRoomBox: { value: vec4s(12) }, uRoomUp: { value: vec4s(12) }, uRoomLit: { value: vec4s(12) }, // rooms with a light of their own: see lightRoom
   uBounds: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) }, // the mapped city (x0, z0, x1, z1): it ends in haze
 };
+
+// A room with light of its own, for everything in it (people and chairs too): a box in a building's measures.
+// frame: { o, u, v }, box: [u0, u1, v0, v1], y: [lowest, highest] in world heights. side: how much daylight comes in through
+// the outer walls (1 = glass all round), falling off toward the middle; top: daylight through a glass roof (1 = all glass);
+// lamp: how bright the lamps are; warm: how yellow they look at night. The sun shines in wherever no wall casts a shadow.
+// Any number of rooms, but no more than 12 near each other: the shader only gets those round the camera (nearRooms).
+const rooms = [], ROOMS = 12;
+export function lightRoom({ frame, box, y, side = 1, top = 0, lamp = 1, warm = 1 }) {
+  const flip = Math.sign(frame.v[0] * frame.u[1] - frame.v[1] * frame.u[0]) || 1, [u, v] = [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]; // the shader measures v along (u.z, -u.x)
+  rooms.push({ x: frame.o[0] + frame.u[0] * u + frame.v[0] * v, z: frame.o[1] + frame.u[1] * u + frame.v[1] * v, r: Math.hypot(box[1] - box[0], box[3] - box[2]) / 2, set: [[...frame.o, ...frame.u], [box[0], box[1], ...(flip > 0 ? [box[2], box[3]] : [-box[3], -box[2]])], [y[0], y[1], warm, 0], [side, top, lamp, 0]] });
+}
+// once a frame: the rooms round (x, z), as far as the inside of a building is drawn at all
+export function nearRooms(x, z) {
+  let n = 0; for (const q of rooms) if (n < ROOMS && Math.hypot(q.x - x, q.z - z) - q.r < 190) { U.uRoomAt.value[n].set(...q.set[0]); U.uRoomBox.value[n].set(...q.set[1]); U.uRoomUp.value[n].set(...q.set[2]); U.uRoomLit.value[n].set(...q.set[3]); n++; } U.uRooms.value = n;
+}
 
 // Two-tone lighting with a sun shadow map. `n` is the world normal, `wp` the world position.
 export const LIGHT = /* glsl */`
@@ -125,7 +142,7 @@ vec3 lampLight(vec3 albedo, vec3 n, vec3 wp) {
 }
 // everything together: sun or shade, plus the lamps
 // Indoors (one box, the corridor of X): an even light from above, day and night, plus the sun that falls through the roof.
-uniform vec4 uHall, uHallBox, uLib, uEcho; uniform float uLibY, uEchoY;
+uniform vec4 uHall, uHallBox, uLib, uEcho; uniform float uLibY, uEchoY; uniform int uRooms; uniform vec4 uRoomAt[12], uRoomBox[12], uRoomUp[12], uRoomLit[12];
 // The Library: under the sloping roof or inside the cone. Light from the ceiling lamps, warm light back from the orange
 // floor, daylight falling in round the cone and through the glass of the north side.
 vec3 libLight(vec3 albedo, vec3 n, vec3 wp, float u, float v, float r) {
@@ -146,7 +163,20 @@ vec3 echoLight(vec3 albedo, vec3 n, vec3 wp, float u, float v) {
   l += day * vec3(0.27, 0.3, 0.33) * exp(-edge * 0.15) * (0.7 + 0.3 * abs(n.y)) + day * vec3(0.17, 0.18, 0.19) * step(${n3(F2 - 0.3)}, y) * smoothstep(9.0, 2.0, abs(v - 18.3));
   return albedo * (l + uSunTint * 0.42 * day * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
 }
+// any other room (lightRoom): lamps, daylight from the sides or through the roof, and the sun
+vec3 roomLight(vec3 albedo, vec3 n, vec3 wp, float edge, vec2 axis, float warm, vec3 lit) {
+  float day = 1.0 - uNight;
+  vec3 l = lit.z * mix(vec3(0.5, 0.485, 0.465), vec3(0.79, 0.77, 0.74), clamp(0.5 + 0.5 * n.y, 0.0, 1.0)) * mix(mix(vec3(0.97, 0.96, 0.95), vec3(0.93, 0.83, 0.69), warm), vec3(1.0), day) * mix(0.93, 1.0, abs(dot(n.xz, axis)));
+  l += day * (lit.x * vec3(0.27, 0.3, 0.33) * exp(-edge * 0.15) * (0.7 + 0.3 * abs(n.y)) + lit.y * vec3(0.3, 0.32, 0.34) * (0.6 + 0.4 * n.y));
+  return albedo * (l + uSunTint * 0.42 * day * max(dot(n, uSunDir), 0.0) * mapShadow(wp, n));
+}
 vec3 lightAt(vec3 albedo, vec3 n, vec3 wp) {
+  for (int i = 0; i < 12; i++) {
+    if (i >= uRooms) break;
+    vec4 b = uRoomBox[i]; if (wp.y < uRoomUp[i].x || wp.y > uRoomUp[i].y) continue;
+    vec2 q = wp.xz - uRoomAt[i].xy, ax = uRoomAt[i].zw, p = vec2(dot(q, ax), dot(q, vec2(ax.y, -ax.x)));
+    if (p.x > b.x && p.x < b.y && p.y > b.z && p.y < b.w) return roomLight(albedo, n, wp, min(min(p.x - b.x, b.y - p.x), min(p.y - b.z, b.w - p.y)), ax, uRoomUp[i].z, uRoomLit[i].xyz);
+  }
   vec2 eq = wp.xz - uEcho.xy; float eu = dot(eq, uEcho.zw), ev = dot(eq, vec2(uEcho.w, -uEcho.z));
   if (eu > 0.03 && ev > 0.03 && ev < ${n3(WID - 0.03)} && eu < ${n3(LINK[1][0])} && wp.y > uEchoY + 0.05 && wp.y < uEchoY + (eu < ${n3(LEN - 0.03)} ? 15.2 : ${n3(F1 - 0.2)}) && (eu < ${n3(LEN - 0.03)} || (ev > 1.1 + (eu - ${n3(LEN)}) * 0.147 && ev < 21.32))) return echoLight(albedo, n, wp, eu, ev);
   vec2 lq = wp.xz - uLib.xy; float lu = dot(lq, uLib.zw);
