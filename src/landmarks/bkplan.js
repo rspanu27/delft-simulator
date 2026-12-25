@@ -162,10 +162,10 @@ export const RAILS = [
 // the walls of the grandstand and of its rooms, with their openings (the sizes of the openings from the drawings, their height from photos)
 const IN = ['white', 'orange'], OUT = ['orange', 'white'], WH = ['white', 'white'];
 export const SHELL = [
-  w('a', tb1 - 0.08, TB, 64.6, 0.16, HALL, T1, IN, [door(51.2, 53.45, 2.3, HALL), door(59.5, 61.75, 2.3, HALL)]), w('a', tb0 + 0.08, TB, 64.6, 0.16, HALL, T1, OUT, [look(51.1, 53.5, HALL + 0.1, HALL + 2.4), door(54.7, 57.0, 2.3, HALL)]),
-  w('b', TB + 0.08, tb0, tb1, 0.16, HALL, T1, OUT, [look(-0.3, 2.0, HALL + 0.1, HALL + 2.4)]), w('b', 54.2, tb0, tb1, 0.16, HALL, T1 - 0.26, WH), w('b', 64.68, tb0, tb1, 0.16, HALL, T1 - 0.4, WH),
-  w('a', 2.32, TB, 60.9, 0.16, T1, T2, IN, [door(51.1, 53.5, 2.3, T1), look(54.7, 57.0, T1 + 0.1, T1 + 2.4)]), w('a', tb0 + 0.08, TB, 60.9, 0.16, T1, T2, OUT, [look(51.1, 53.5, T1 + 0.1, T1 + 2.4), look(54.7, 57.0, T1 + 0.1, T1 + 2.4)]), w('b', TB + 0.08, tb0, 2.4, 0.16, T1, T2, OUT, [look(-3.6, -1.3, T1 + 0.1, T1 + 2.4)]), w('b', 60.8, tb0, 2.4, 0.16, T1, T1 + 1.6, WH),
-  w('a', -0.4, TB, 56.0, 0.16, T2, T3, IN, [door(51.1, 53.5, 2.3, T2)]), w('a', tb0 + 0.08, TB, 56.0, 0.16, T2, T3, OUT, [look(51.1, 53.5, T2 + 0.1, T2 + 2.4)]), w('b', TB + 0.08, tb0, -0.33, 0.16, T2, T3, OUT, [look(-4.2, -1.9, T2 + 0.1, T2 + 2.4)]), w('b', 56.0, tb0, -0.33, 0.16, T2, T2 + 1.6, WH),
+  w('a', tb1 - 0.08, TB + 0.08, 64.42, 0.16, HALL, T1, IN, [door(51.2, 53.45, 2.3, HALL), door(59.5, 61.75, 2.3, HALL)]), w('a', tb0 + 0.08, TB + 0.08, 64.42, 0.16, HALL, T1, OUT, [look(51.1, 53.5, HALL + 0.1, HALL + 2.4), door(54.7, 57.0, 2.3, HALL)]),
+  w('b', TB + 0.08, tb0, tb1, 0.16, HALL, T1, OUT, [look(-0.3, 2.0, HALL + 0.1, HALL + 2.4)]), w('b', 54.2, tb0 + 0.04, tb1 - 0.04, 0.16, HALL, T1 - 0.26, WH), w('b', 64.68, tb0 + 0.04, tb1 - 0.04, 0.16, HALL, T1 - 0.4, WH),
+  w('a', 2.32, TB + 0.08, 59.62, 0.16, T1, T2, IN, [door(51.1, 53.5, 2.3, T1), look(54.7, 57.0, T1 + 0.1, T1 + 2.4)]), w('a', tb0 + 0.08, TB + 0.08, 59.62, 0.16, T1, T2, OUT, [look(51.1, 53.5, T1 + 0.1, T1 + 2.4), look(54.7, 57.0, T1 + 0.1, T1 + 2.4)]), w('b', TB + 0.08, tb0, 2.4, 0.16, T1, T2, OUT, [look(-3.6, -1.3, T1 + 0.1, T1 + 2.4)]), w('b', 60.8, tb0 + 0.04, 2.36, 0.16, T1, T1 + 1.6, WH),
+  w('a', -0.4, TB + 0.08, 54.82, 0.16, T2, T3, IN, [door(51.1, 53.5, 2.3, T2)]), w('a', tb0 + 0.08, TB + 0.08, 54.82, 0.16, T2, T3, OUT, [look(51.1, 53.5, T2 + 0.1, T2 + 2.4)]), w('b', TB + 0.08, tb0, -0.33, 0.16, T2, T3, OUT, [look(-4.2, -1.9, T2 + 0.1, T2 + 2.4)]), w('b', 56.0, tb0 + 0.04, -0.37, 0.16, T2, T2 + 1.6, WH),
 ];
 export const COLUMNS = { south: [18.6, 5.1, -8.4].flatMap(a => [22.5, 33.3, 44.1].map(b => [a, b])), east: [77.3, 65.3, 53.2].flatMap(a => [5.98, -7.35].map(b => [a, b])), lobby: [[45.3, 16.55]], coffee: [[90.2, -12.1], [86.3, -12.1]] }; // the trees of steel in the halls (fork at 8.9 m), the round one of terrazzo by the stair (GUESS: its spot), two square ones
 
