@@ -12,8 +12,9 @@
 //
 // Sure (drawn, or measured by the university): floor heights, everything on the first floor and 0+, the size, the tiers and
 // the doors of all eleven halls, the three stairs, the Square and its seats, columns and trusses. From photos: the voids and the bridge
-// on the second floor, the ground floor's front, lounge and food places. Worked out: which hall lies where on the second floor
-// (only one arrangement fits sizes, doors and views) and how far back the halls on the ground floor start (N0, a guess to 1 m).
+// on the second floor, the ground floor's front, lounge and food places. A best guess: which hall lies where on the second
+// floor (the only order found that fits sizes, doors and views), where the doors in the fronts of the ground floor are and how
+// wide, how far back its halls start (N0, to 1 m), and what the closed blocks hold.
 export const LEN = 51.6, WID = 31.1;                                  // the upper block
 export const FRAME = { o: [-228.6, -277.4], u: [0.3953, 0.91855], v: [0.91855, -0.3953] }; // its north-west corner in the world, u to the south, v to the east
 export const at = (u, v) => [FRAME.o[0] + FRAME.u[0] * u + FRAME.v[0] * v, FRAME.o[1] + FRAME.u[1] * u + FRAME.v[1] * v];
