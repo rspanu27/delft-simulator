@@ -50,6 +50,7 @@ export class Bag {
       p[b] = f.o[0] + f.u[0] * u + f.v[0] * v; p[b + 1] = y0 + P[a + 1]; p[b + 2] = f.o[1] + f.u[1] * u + f.v[1] * v; m[w] = nx / L * qn; m[w + 1] = N[a + 1] / L * qn; m[w + 2] = nz / L * qn; for (let q = 0; q < 3; q++) c[b + q] = Math.min(1, C[a + q]) * qc;
       if (outside) { k[i * 2] = k[i * 2 + 1] = -9999; g[i] = K[j * 2 + 1]; } else { k[i * 4] = K[j * 2]; k[i * 4 + 1] = K[j * 2 + 1]; }
     }
-    const G = new THREE.BufferGeometry(); for (const [name, arr, size, unit] of [['position', p, 3], ['normal', m, wide, !outside], ['color', c, 3, !outside], ['uv', k, outside ? 2 : 4], ...(outside ? [['aGlow', g, 1]] : [])]) G.setAttribute(name, new THREE.BufferAttribute(arr, size, !!unit)); return G; // inside a building: small numbers, a third less memory
+    const G = new THREE.BufferGeometry(); for (const [name, arr, size, unit] of [['position', p, 3], ['normal', m, wide, !outside], ['color', c, 3, !outside], ['uv', k, outside ? 2 : 4], ...(outside ? [['aGlow', g, 1]] : [])]) G.setAttribute(name, new THREE.BufferAttribute(arr, size, !!unit)); // inside a building: small numbers, a third less memory
+    this.P = this.N = this.C = this.K = null; return G; // a bag is emptied once: the building's functions live on and would keep these lists, 20 to 40 MB each
   }
 }
